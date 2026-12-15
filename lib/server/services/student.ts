@@ -1,0 +1,146 @@
+// 학생이 하는 일: 직업 고르기, 기본업무 제출, 저축·찾기. 모든 함수는 로그인한 학생 ID만 받는다.
+import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import type { Db } from "../db/client.ts";
+import { basicJobTasks, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
+import { ECONOMY } from "../../odyssey/config.ts";
+import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
+import { applyMoney, MoneyError } from "./money.ts";
+
+export type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
+
+export async function getStudent(db: Db, studentId: string) {
+  const [row] = await db
+    .select({
+      id: students.id, classId: students.classId, name: students.displayName, number: students.studentNumber,
+      firstLogin: students.firstLogin, status: students.accountStatus, onboarded: students.onboarded,
+      cash: students.cash, savings: students.savings, jobCode: students.jobCode,
+      jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
+    })
+    .from(students)
+    .leftJoin(jobs, eq(jobs.code, students.jobCode))
+    .leftJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey))
+    .where(eq(students.id, studentId));
+  return row ?? null;
+}
+export type StudentRow = NonNullable<Awaited<ReturnType<typeof getStudent>>>;
+
+/** 한 직업을 고를 수 있는 최대 인원: 학급 인원을 직업 수로 나눈 값 + 1 */
+export async function jobChoices(db: Db, classId: string) {
+  const all = await db.select({ code: jobs.code, title: jobs.title, icon: jobs.icon, description: jobs.description, world: jobWorlds.name, worldKey: jobs.worldKey })
+    .from(jobs).innerJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey)).where(eq(jobs.active, true)).orderBy(jobWorlds.sortOrder, jobs.title);
+  const taken = await db.select({ code: students.jobCode, n: count() }).from(students)
+    .where(and(eq(students.classId, classId), isNotNull(students.jobCode))).groupBy(students.jobCode);
+  const [{ n: classSize }] = await db.select({ n: count() }).from(students).where(eq(students.classId, classId));
+  const capacity = Math.ceil(classSize / Math.max(1, all.length)) + 1;
+  const tasks = await db.select().from(basicJobTasks).orderBy(basicJobTasks.sortOrder);
+  return all.map((job) => {
+    const used = taken.find((t) => t.code === job.code)?.n ?? 0;
+    return { ...job, used, capacity, full: used >= capacity, tasks: tasks.filter((t) => t.jobCode === job.code).map((t) => ({ title: t.title, description: t.description })) };
+  });
+}
+
+export async function chooseJob(db: Db, studentId: string, jobCode: string): Promise<Result> {
+  const student = await getStudent(db, studentId);
+  if (!student) return { ok: false, message: "다시 로그인해 주세요." };
+  if (student.jobCode) return { ok: false, message: "이미 직업을 골랐어요. 바꾸고 싶으면 선생님께 말해 주세요." };
+  const choice = (await jobChoices(db, student.classId)).find((job) => job.code === jobCode);
+  if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
+  if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
+  await db.update(students).set({ jobCode, updatedAt: new Date() }).where(and(eq(students.id, studentId), sql`${students.jobCode} is null`));
+  return { ok: true };
+}
+
+export async function finishOnboarding(db: Db, studentId: string): Promise<void> {
+  await db.update(students).set({ onboarded: true, updatedAt: new Date() }).where(and(eq(students.id, studentId), isNotNull(students.jobCode)));
+}
+
+export async function tasksForJob(db: Db, jobCode: string | null) {
+  if (!jobCode) return [];
+  return db.select().from(basicJobTasks).where(eq(basicJobTasks.jobCode, jobCode)).orderBy(basicJobTasks.sortOrder);
+}
+
+export async function mySubmissions(db: Db, studentId: string, limit = 10) {
+  return db.select({ id: taskSubmissions.id, taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, summary: taskSubmissions.summary, status: taskSubmissions.status, day: taskSubmissions.day, feedback: taskSubmissions.feedback, submittedAt: taskSubmissions.submittedAt })
+    .from(taskSubmissions).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+    .where(eq(taskSubmissions.studentId, studentId)).orderBy(desc(taskSubmissions.submittedAt)).limit(limit);
+}
+
+export const DAILY_SUBMISSION_LIMIT = 2;
+
+export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; evidenceUrl?: string }, today: string): Promise<Result> {
+  const student = await getStudent(db, studentId);
+  if (!student) return { ok: false, message: "다시 로그인해 주세요." };
+  const voyage = await classVoyage(db, student.classId, today);
+  if (voyage.phase === "before") return { ok: false, message: "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." };
+  if (voyage.phase === "finished") return { ok: false, message: "40일 항해가 끝났어요." };
+  if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 업무는 학교에 오는 날 기록해요." };
+  const [task] = await db.select().from(basicJobTasks).where(eq(basicJobTasks.key, input.taskKey));
+  if (!task || task.jobCode !== student.jobCode) return { ok: false, message: "내 기본직업의 업무를 골라 주세요." };
+  const summary = input.summary.trim();
+  if (summary.length < 5) return { ok: false, message: "한 일을 5글자 이상 적어 주세요." };
+  if (summary.length > 300) return { ok: false, message: "300글자 안으로 적어 주세요." };
+  let evidenceUrl: string | null = input.evidenceUrl?.trim() || null;
+  if (evidenceUrl && !/^https:\/\/\S+$/.test(evidenceUrl)) return { ok: false, message: "링크는 https://로 시작해야 해요." };
+  if (evidenceUrl && evidenceUrl.length > 500) evidenceUrl = null;
+  const [pending] = await db.select({ n: count() }).from(taskSubmissions)
+    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.taskKey, task.key), eq(taskSubmissions.status, "pending")));
+  if (pending.n > 0) return { ok: false, message: "이 업무는 이미 확인을 기다리고 있어요." };
+  const [todayCount] = await db.select({ n: count() }).from(taskSubmissions)
+    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day)));
+  if (todayCount.n >= DAILY_SUBMISSION_LIMIT) return { ok: false, message: `기본업무는 하루에 ${DAILY_SUBMISSION_LIMIT}번까지 기록해요.` };
+  await db.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, evidenceUrl, day: voyage.day, week: voyage.week });
+  return { ok: true };
+}
+
+async function requireFeature(db: Db, studentId: string, feature: "bank" | "wallet"): Promise<boolean> {
+  return openFeatures(await unlockRows(db, studentId)).has(feature);
+}
+
+export async function saveMoney(db: Db, studentId: string, amount: number, today: string): Promise<Result<{ unlocked: string[] }>> {
+  if (!(await requireFeature(db, studentId, "bank"))) return { ok: false, message: "아직 은행이 열리지 않았어요." };
+  const student = await getStudent(db, studentId);
+  if (!student) return { ok: false, message: "다시 로그인해 주세요." };
+  const check = checkSaving(amount, student.cash);
+  if (!check.ok) return check;
+  try {
+    await db.transaction(async (tx) => {
+      await applyMoney(tx as unknown as Db, { studentId, kind: "saving", cashDelta: -amount, savingsDelta: amount, memo: `${amount}꿈 저축` });
+      const [after] = await tx.select({ savings: students.savings }).from(students).where(eq(students.id, studentId));
+      await tx.update(studentProgress).set({
+        firstSavingDone: true,
+        savingGoalReached: sql`${studentProgress.savingGoalReached} or ${after.savings >= ECONOMY.myRoomSavingGoal}`,
+        updatedAt: new Date(),
+      }).where(eq(studentProgress.studentId, studentId));
+    });
+  } catch (error) {
+    if (error instanceof MoneyError) return { ok: false, message: error.message };
+    throw error;
+  }
+  const voyage = await classVoyage(db, student.classId, today);
+  return { ok: true, unlocked: await syncUnlocks(db, studentId, voyage.day) };
+}
+
+export async function withdrawMoney(db: Db, studentId: string, amount: number): Promise<Result> {
+  if (!(await requireFeature(db, studentId, "bank"))) return { ok: false, message: "아직 은행이 열리지 않았어요." };
+  const student = await getStudent(db, studentId);
+  if (!student) return { ok: false, message: "다시 로그인해 주세요." };
+  const check = checkWithdrawal(amount, student.savings);
+  if (!check.ok) return check;
+  try {
+    await db.transaction(async (tx) => {
+      await applyMoney(tx as unknown as Db, { studentId, kind: "withdrawal", cashDelta: amount, savingsDelta: -amount, memo: `${amount}꿈 찾기` });
+    });
+  } catch (error) {
+    if (error instanceof MoneyError) return { ok: false, message: error.message };
+    throw error;
+  }
+  return { ok: true };
+}
+
+export async function weekTasksConfirmed(db: Db, studentId: string, week: number): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(taskSubmissions)
+    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.week, week), eq(taskSubmissions.status, "confirmed")));
+  return row.n;
+}
+

@@ -1,0 +1,129 @@
+// Future Odyssey 공용 기준값. 숫자를 바꿀 때는 tests/odyssey.test.ts의 40일 시뮬레이션이 통과하는지 확인한다.
+
+export const PROGRAM_DAYS = 40;
+export const PROGRAM_WEEKS = 6;
+/** 한국 표준시(UTC+9). 학교 날짜는 항상 이 기준으로 센다. */
+export const SCHOOL_UTC_OFFSET_HOURS = 9;
+
+export const ECONOMY = {
+  /** 첫 기본업무를 확인받으면 바로 받는 첫 월급 */
+  firstSalary: 800,
+  /** 금요일 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
+  weeklySalary: 800,
+  /** 금요일 정산 때 저축에 붙는 이자 비율 */
+  weeklyInterestRate: 0.02,
+  /** 주거비(자리 월세)는 이 주차의 정산부터 낸다 */
+  rentStartsWeek: 2,
+  savingUnit: 100,
+  maxSavingPerRequest: 3000,
+  /** 마이룸이 열리는 저축 목표 */
+  myRoomSavingGoal: 3000,
+} as const;
+
+export const FEATURES = [
+  "wallet",
+  "bank",
+  "housing",
+  "job_board",
+  "competencies",
+  "badges",
+  "my_room",
+  "community_fund",
+  "voyage_log",
+] as const;
+export type FeatureKey = (typeof FEATURES)[number];
+
+export function isFeatureKey(value: string): value is FeatureKey {
+  return (FEATURES as readonly string[]).includes(value);
+}
+
+export type FeatureInfo = {
+  label: string;
+  path: string;
+  icon: string;
+  /** 해금 때 보여 주는 항해 세계관 문구 */
+  voyage: string;
+  /** 해금 축하 본문 */
+  unlockMessage: string;
+  /** 잠금 화면 제목 */
+  lockedTitle: string;
+  /** 잠금 화면에서 다음 행동 안내 */
+  lockedHint: string;
+  /** 바닥일 없이 개인 성취로만 열리는 기능 */
+  personal: boolean;
+};
+
+export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
+  wallet: {
+    label: "지갑", path: "/s/wallet", icon: "👛", voyage: "첫 항구에 닿았어요",
+    unlockMessage: "첫 월급을 받았습니다! 이제 내가 번 돈을 확인할 수 있어요.",
+    lockedTitle: "아직 지갑을 열 수 없어요", lockedHint: "기본직업 업무를 한 번 확인받으면 첫 월급과 함께 열려요.", personal: false,
+  },
+  bank: {
+    label: "은행", path: "/s/bank", icon: "🏦", voyage: "든든한 항구를 찾았어요",
+    unlockMessage: "은행이 열렸어요. 번 돈의 일부를 저축해 보세요.",
+    lockedTitle: "아직 은행을 이용할 수 없어요", lockedHint: "첫 월급을 받으면 은행이 열려요.", personal: false,
+  },
+  housing: {
+    label: "집·자리", path: "/s/home", icon: "🏠", voyage: "머무를 섬을 발견했어요",
+    unlockMessage: "내가 지내는 자리와 주거비를 확인할 수 있어요.",
+    lockedTitle: "아직 집·자리 메뉴를 볼 수 없어요", lockedHint: "처음으로 저축하면 열려요.", personal: false,
+  },
+  job_board: {
+    label: "일자리 공고", path: "/s/jobs", icon: "🧭", voyage: "새로운 항로를 발견했습니다!",
+    unlockMessage: "새로운 직업의 세계가 열렸어요. 이제 다른 직업의 일에도 도전할 수 있습니다.",
+    lockedTitle: "아직 일자리 공고를 볼 수 없어요", lockedHint: "기본직업 업무를 2번 확인받으면 열려요.", personal: false,
+  },
+  competencies: {
+    label: "나의 역량", path: "/s/growth", icon: "🧩", voyage: "나의 지도가 그려지기 시작했어요",
+    unlockMessage: "여러 일을 해 보며 쌓인 나의 역량을 처음으로 볼 수 있어요.",
+    lockedTitle: "아직 나의 역량을 볼 수 없어요", lockedHint: "서로 다른 업무를 4번 해 보면 열려요.", personal: false,
+  },
+  badges: {
+    label: "배지", path: "/s/badges", icon: "🎖️", voyage: "항해 기념품을 받았어요",
+    unlockMessage: "내가 경험한 활동이 배지로 남아요.",
+    lockedTitle: "아직 받은 배지가 없어요", lockedHint: "공고 업무를 끝내거나 저축하는 등 새로운 경험을 하면 배지를 받아요.", personal: true,
+  },
+  my_room: {
+    label: "마이룸", path: "/s/my-room", icon: "🛋️", voyage: "나만의 섬이 생겼어요",
+    unlockMessage: "저축 목표를 달성했습니다. 나만의 공간이 열렸어요.",
+    lockedTitle: "아직 마이룸을 이용할 수 없습니다", lockedHint: "저축 목표를 달성하면 새로운 공간이 열립니다.", personal: true,
+  },
+  community_fund: {
+    label: "공동체기금", path: "/s/community", icon: "🤝", voyage: "함께 가는 항로가 열렸어요",
+    unlockMessage: "우리 반이 함께 모으는 공동체기금에 참여할 수 있어요.",
+    lockedTitle: "아직 공동체기금에 참여할 수 없어요", lockedHint: "공고 업무 1번과 저축 1번을 경험하면 열려요.", personal: false,
+  },
+  voyage_log: {
+    label: "항해 일지", path: "/s/log", icon: "📔", voyage: "항해의 끝이 보여요",
+    unlockMessage: "40일 동안 내가 해 본 일과 성장을 돌아볼 수 있어요.",
+    lockedTitle: "항해 일지는 마지막 주에 열려요", lockedHint: "6주차가 되면 모두에게 열려요.", personal: false,
+  },
+};
+
+export const GROWTH_STAGES = ["첫걸음", "생활 시작", "직업 탐험", "성장 발견", "나의 세계", "함께하는 사회"] as const;
+
+export const COMPETENCIES = [
+  { key: "self_management", name: "자기관리", color: "#d75d88" },
+  { key: "knowledge_information", name: "지식정보처리", color: "#8b6cc7" },
+  { key: "creative_thinking", name: "창의적 사고", color: "#f08a4b" },
+  { key: "aesthetic_emotion", name: "심미적 감성", color: "#e06f8f" },
+  { key: "collaborative_communication", name: "협력적 소통", color: "#2a9d75" },
+  { key: "community", name: "공동체", color: "#3f7bd9" },
+] as const;
+export type CompetencyKey = (typeof COMPETENCIES)[number]["key"];
+
+export const CURRENCY = "꿈";
+export function won(amount: number): string {
+  return `${amount.toLocaleString("ko-KR")}${CURRENCY}`;
+}
+
+/** 한국어 조사: 받침이 있으면 앞, 없으면 뒤(예: josa("지갑", "이", "가") → "지갑이"). ㄹ 받침+"으로"는 "로". */
+export function josa(word: string, withFinal: string, withoutFinal: string): string {
+  const last = word.trim().at(-1) ?? "";
+  const code = last.charCodeAt(0) - 0xac00;
+  if (code < 0 || code > 11171) return `${word}${withoutFinal}`;
+  const final = code % 28;
+  if (withFinal === "으로" && final === 8) return `${word}${withoutFinal}`;
+  return `${word}${final ? withFinal : withoutFinal}`;
+}

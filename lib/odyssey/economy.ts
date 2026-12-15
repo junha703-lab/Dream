@@ -1,0 +1,60 @@
+// 돈 계산 규칙. 실제 반영은 서버가 한 트랜잭션 안에서 한다.
+import { ECONOMY } from "./config.ts";
+
+export type SavingCheck = { ok: true } | { ok: false; message: string };
+
+export function checkSaving(amount: number, cash: number): SavingCheck {
+  if (!Number.isInteger(amount) || amount <= 0) return { ok: false, message: "저축할 금액을 골라 주세요." };
+  if (amount % ECONOMY.savingUnit !== 0) return { ok: false, message: `${ECONOMY.savingUnit}꿈 단위로 저축할 수 있어요.` };
+  if (amount > ECONOMY.maxSavingPerRequest) return { ok: false, message: `한 번에 ${ECONOMY.maxSavingPerRequest.toLocaleString()}꿈까지 저축할 수 있어요.` };
+  if (amount > cash) return { ok: false, message: "가진 현금보다 많이 저축할 수 없어요." };
+  return { ok: true };
+}
+
+export function checkWithdrawal(amount: number, savings: number): SavingCheck {
+  if (!Number.isInteger(amount) || amount <= 0) return { ok: false, message: "찾을 금액을 골라 주세요." };
+  if (amount % ECONOMY.savingUnit !== 0) return { ok: false, message: `${ECONOMY.savingUnit}꿈 단위로 찾을 수 있어요.` };
+  if (amount > savings) return { ok: false, message: "저축한 돈보다 많이 찾을 수 없어요." };
+  return { ok: true };
+}
+
+export function weeklyInterest(savings: number): number {
+  return Math.floor(Math.max(0, savings) * ECONOMY.weeklyInterestRate);
+}
+
+export type SettlementInput = {
+  week: number;
+  cash: number;
+  savings: number;
+  /** 이번 주에 확인받은 기본업무 수 */
+  tasksConfirmedThisWeek: number;
+  /** 자리 주거비(없으면 0) */
+  rent: number;
+  salary?: number;
+};
+
+export type SettlementResult = {
+  salary: number;
+  rent: number;
+  interest: number;
+  cashAfter: number;
+  savingsAfter: number;
+  flags: ("no_task" | "rent_shortage")[];
+};
+
+/**
+ * 금요일 정산: 주급(그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자.
+ * 주거비를 낼 현금이 부족하면 받지 않고 교사 확인 목록에 올린다.
+ */
+export function settleWeek(input: SettlementInput): SettlementResult {
+  const flags: SettlementResult["flags"] = [];
+  const salary = input.tasksConfirmedThisWeek > 0 ? (input.salary ?? ECONOMY.weeklySalary) : 0;
+  if (!salary) flags.push("no_task");
+  let cash = input.cash + salary;
+  let rent = 0;
+  if (input.week >= ECONOMY.rentStartsWeek && input.rent > 0) {
+    if (cash >= input.rent) { rent = input.rent; cash -= rent; } else flags.push("rent_shortage");
+  }
+  const interest = weeklyInterest(input.savings);
+  return { salary, rent, interest, cashAfter: cash, savingsAfter: input.savings + interest, flags };
+}

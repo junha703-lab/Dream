@@ -1,0 +1,225 @@
+// 교사가 하는 일. 모든 함수는 교사의 학급(classId) 안에서만 동작한다.
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import type { Db } from "../db/client.ts";
+import { basicJobTasks, classrooms, competencyEvents, credentials, featureUnlocks, jobs, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
+import { hashPin, randomPin } from "../pin.ts";
+import { endAllSessions } from "./auth.ts";
+import { applyMoney } from "./money.ts";
+import { classVoyage, syncUnlocks } from "./progress.ts";
+import { weekTasksConfirmed, type Result } from "./student.ts";
+import { isMonday, weekDates } from "../../odyssey/calendar.ts";
+import { ECONOMY, isFeatureKey } from "../../odyssey/config.ts";
+import { settleWeek } from "../../odyssey/economy.ts";
+
+export async function getTeacher(db: Db, teacherId: string) {
+  const [row] = await db.select({ id: teachers.id, name: teachers.displayName, status: teachers.accountStatus, classId: classrooms.id, classCode: classrooms.classCode, className: classrooms.name, startDate: classrooms.startDate })
+    .from(teachers).innerJoin(classrooms, eq(classrooms.id, teachers.classId)).where(eq(teachers.id, teacherId));
+  return row ?? null;
+}
+export type TeacherRow = NonNullable<Awaited<ReturnType<typeof getTeacher>>>;
+
+export async function createClassWithTeacher(db: Db, input: { classCode: string; className: string; teacherName: string; pin: string; startDate?: string | null }) {
+  const pinHash = await hashPin(input.pin);
+  return db.transaction(async (tx) => {
+    const [cls] = await tx.insert(classrooms).values({ classCode: input.classCode, name: input.className, startDate: input.startDate ?? null }).returning();
+    const [teacher] = await tx.insert(teachers).values({ classId: cls.id, displayName: input.teacherName }).returning();
+    await tx.insert(credentials).values({ userId: teacher.id, role: "teacher", pinHash, temporary: false });
+    return { classId: cls.id, teacherId: teacher.id };
+  });
+}
+
+export async function setStartDate(db: Db, classId: string, startDate: string | null): Promise<Result> {
+  if (startDate && (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !isMonday(startDate))) return { ok: false, message: "항해 시작일은 월요일로 정해 주세요." };
+  await db.update(classrooms).set({ startDate }).where(eq(classrooms.id, classId));
+  return { ok: true };
+}
+
+export async function setClassName(db: Db, classId: string, name: string): Promise<Result> {
+  if (name.trim().length < 2) return { ok: false, message: "학급 이름을 2글자 이상 적어 주세요." };
+  await db.update(classrooms).set({ name: name.trim() }).where(eq(classrooms.id, classId));
+  return { ok: true };
+}
+
+async function ownStudent(db: Db, classId: string, studentId: string): Promise<boolean> {
+  const [row] = await db.select({ id: students.id }).from(students).where(and(eq(students.id, studentId), eq(students.classId, classId)));
+  return Boolean(row);
+}
+
+export async function insertStudent(tx: Db, classId: string, name: string, number: number, pin: string): Promise<string> {
+  const [student] = await tx.insert(students).values({ classId, displayName: name, studentNumber: number }).returning({ id: students.id });
+  await tx.insert(studentProgress).values({ studentId: student.id });
+  await tx.insert(credentials).values({ userId: student.id, role: "student", pinHash: await hashPin(pin), temporary: true });
+  return student.id;
+}
+
+export type IssuedPin = { studentId: string; name: string; number: number; pin: string };
+
+/** 명단으로 여러 명을 만든다. 임시 PIN은 이 응답에서만 볼 수 있다. */
+export async function bulkCreateStudents(db: Db, classId: string, roster: { name: string; number: number }[]): Promise<Result<{ issued: IssuedPin[]; skipped: { name: string; number: number; reason: string }[] }>> {
+  if (!roster.length) return { ok: false, message: "학생 명단을 입력해 주세요." };
+  if (roster.length > 40) return { ok: false, message: "한 번에 40명까지 만들 수 있어요." };
+  const existing = await db.select({ number: students.studentNumber }).from(students).where(eq(students.classId, classId));
+  const usedNumbers = new Set(existing.map((s) => s.number));
+  const issued: IssuedPin[] = []; const skipped: { name: string; number: number; reason: string }[] = [];
+  for (const row of roster) {
+    const name = row.name.trim();
+    if (name.length < 2 || name.length > 20 || !Number.isInteger(row.number) || row.number < 1 || row.number > 99) { skipped.push({ ...row, reason: "이름 또는 번호 확인" }); continue; }
+    if (usedNumbers.has(row.number)) { skipped.push({ ...row, reason: "같은 번호가 이미 있음" }); continue; }
+    const pin = randomPin();
+    const studentId = await db.transaction((tx) => insertStudent(tx as unknown as Db, classId, name, row.number, pin));
+    usedNumbers.add(row.number);
+    issued.push({ studentId, name, number: row.number, pin });
+  }
+  return { ok: true, issued, skipped };
+}
+
+export async function resetStudentPin(db: Db, classId: string, studentId: string): Promise<Result<{ issued: IssuedPin }>> {
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  const pin = randomPin();
+  const pinHash = await hashPin(pin);
+  const [student] = await db.transaction(async (tx) => {
+    await tx.update(credentials).set({ pinHash, temporary: true, failedAttempts: 0, lockedUntil: null, updatedAt: new Date() }).where(eq(credentials.userId, studentId));
+    return tx.update(students).set({ firstLogin: true, updatedAt: new Date() }).where(eq(students.id, studentId)).returning({ name: students.displayName, number: students.studentNumber });
+  });
+  await endAllSessions(db, studentId);
+  return { ok: true, issued: { studentId, name: student.name, number: student.number, pin } };
+}
+
+export async function setStudentStatus(db: Db, classId: string, studentId: string, status: "active" | "disabled"): Promise<Result> {
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  await db.update(students).set({ accountStatus: status, updatedAt: new Date() }).where(eq(students.id, studentId));
+  if (status === "disabled") await endAllSessions(db, studentId);
+  else await db.update(credentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(credentials.userId, studentId));
+  return { ok: true };
+}
+
+/** 예외용: 기능 강제 해금 / 다시 잠금. 다시 잠근 기능은 자동 규칙이 열지 않는다. */
+export async function setFeature(db: Db, classId: string, studentId: string, feature: string, open: boolean): Promise<Result> {
+  if (!isFeatureKey(feature)) return { ok: false, message: "기능 이름을 확인해 주세요." };
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  await db.insert(featureUnlocks).values({ studentId, featureKey: feature, unlockReason: "선생님 해금", teacherLocked: !open })
+    .onConflictDoUpdate({ target: [featureUnlocks.studentId, featureUnlocks.featureKey], set: { teacherLocked: !open, ...(open ? { unlockReason: "선생님 해금", seenAt: null } : {}) } });
+  return { ok: true };
+}
+
+export async function setStageOverride(db: Db, classId: string, studentId: string, stage: number | null): Promise<Result> {
+  if (stage !== null && (!Number.isInteger(stage) || stage < 1 || stage > 6)) return { ok: false, message: "성장단계는 1~6이에요." };
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  await db.update(studentProgress).set({ stageOverride: stage, updatedAt: new Date() }).where(eq(studentProgress.studentId, studentId));
+  return { ok: true };
+}
+
+export async function changeStudentJob(db: Db, classId: string, studentId: string, jobCode: string | null): Promise<Result> {
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  if (jobCode) { const [job] = await db.select().from(jobs).where(eq(jobs.code, jobCode)); if (!job) return { ok: false, message: "직업을 확인해 주세요." }; }
+  await db.update(students).set({ jobCode, updatedAt: new Date() }).where(eq(students.id, studentId));
+  return { ok: true };
+}
+
+export async function roster(db: Db, classId: string) {
+  const rows = await db.select({
+    id: students.id, name: students.displayName, number: students.studentNumber, status: students.accountStatus, firstLogin: students.firstLogin,
+    cash: students.cash, savings: students.savings, jobCode: students.jobCode, jobTitle: jobs.title,
+    stage: studentProgress.growthStage, stageOverride: studentProgress.stageOverride, tasks: studentProgress.basicTasksConfirmed, postings: studentProgress.postingsCompleted,
+    lockedUntil: credentials.lockedUntil,
+  }).from(students)
+    .leftJoin(jobs, eq(jobs.code, students.jobCode))
+    .leftJoin(studentProgress, eq(studentProgress.studentId, students.id))
+    .leftJoin(credentials, eq(credentials.userId, students.id))
+    .where(eq(students.classId, classId)).orderBy(asc(students.studentNumber));
+  const ids = rows.map((r) => r.id);
+  const unlocks = ids.length ? await db.select({ studentId: featureUnlocks.studentId, featureKey: featureUnlocks.featureKey, teacherLocked: featureUnlocks.teacherLocked }).from(featureUnlocks).where(inArray(featureUnlocks.studentId, ids)) : [];
+  const now = new Date();
+  return rows.map((r) => ({
+    ...r,
+    securityWait: Boolean(r.lockedUntil && r.lockedUntil > now),
+    stageShown: r.stageOverride ?? r.stage ?? 1,
+    open: unlocks.filter((u) => u.studentId === r.id && !u.teacherLocked).map((u) => u.featureKey),
+    teacherLocked: unlocks.filter((u) => u.studentId === r.id && u.teacherLocked).map((u) => u.featureKey),
+  }));
+}
+export type RosterRow = Awaited<ReturnType<typeof roster>>[number];
+
+export async function pendingSubmissions(db: Db, classId: string) {
+  return db.select({ id: taskSubmissions.id, studentName: students.displayName, studentNumber: students.studentNumber, title: basicJobTasks.title, proofMode: basicJobTasks.proofMode, summary: taskSubmissions.summary, evidenceUrl: taskSubmissions.evidenceUrl, day: taskSubmissions.day, submittedAt: taskSubmissions.submittedAt })
+    .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+    .where(and(eq(students.classId, classId), eq(taskSubmissions.status, "pending"))).orderBy(asc(taskSubmissions.submittedAt));
+}
+
+/** 기본업무 확인. 확인되면 진행도·역량이 쌓이고, 첫 확인이면 첫 월급이 들어간다. */
+export async function reviewSubmission(db: Db, teacher: { id: string; classId: string }, submissionId: string, decision: "confirm" | "return", feedback: string, today: string): Promise<Result<{ firstSalary: boolean }>> {
+  const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, jobCode: basicJobTasks.jobCode, classId: students.classId })
+    .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+    .where(eq(taskSubmissions.id, submissionId));
+  if (!sub || sub.classId !== teacher.classId) return { ok: false, message: "우리 반 제출이 아니에요." };
+  if (sub.status !== "pending") return { ok: false, message: "이미 처리한 제출이에요." };
+  if (decision === "return" && feedback.trim().length < 2) return { ok: false, message: "돌려보내는 까닭을 짧게 적어 주세요." };
+  let firstSalary = false;
+  await db.transaction(async (tx) => {
+    const updated = await tx.update(taskSubmissions).set({ status: decision === "confirm" ? "confirmed" : "returned", reviewedAt: new Date(), reviewerId: teacher.id, feedback: feedback.trim() || null })
+      .where(and(eq(taskSubmissions.id, submissionId), eq(taskSubmissions.status, "pending"))).returning({ id: taskSubmissions.id });
+    if (!updated.length || decision !== "confirm") return;
+    const [progress] = await tx.update(studentProgress).set({ basicTasksConfirmed: sql`${studentProgress.basicTasksConfirmed} + 1`, updatedAt: new Date() })
+      .where(eq(studentProgress.studentId, sub.studentId)).returning({ firstSalaryReceived: studentProgress.firstSalaryReceived });
+    const [job] = await tx.select({ competencies: jobs.competencies }).from(jobs).where(eq(jobs.code, sub.jobCode));
+    const events = Object.entries(job?.competencies ?? {}).map(([competencyKey, points]) => ({ studentId: sub.studentId, competencyKey, points, source: `task:${submissionId}` }));
+    if (events.length) await tx.insert(competencyEvents).values(events);
+    if (!progress.firstSalaryReceived) {
+      firstSalary = await applyMoney(tx as unknown as Db, { studentId: sub.studentId, kind: "first_salary", cashDelta: ECONOMY.firstSalary, memo: "첫 기본업무 확인", idempotencyKey: `first_salary:${sub.studentId}` });
+      await tx.update(studentProgress).set({ firstSalaryReceived: true }).where(eq(studentProgress.studentId, sub.studentId));
+    }
+  });
+  const voyage = await classVoyage(db, teacher.classId, today);
+  await syncUnlocks(db, sub.studentId, voyage.day);
+  return { ok: true, firstSalary };
+}
+
+/** 정산할 수 있는 주차: 그 주 금요일이 지났고 아직 정산하지 않은 주 */
+export async function settleableWeeks(db: Db, classId: string, startDate: string | null, today: string): Promise<number[]> {
+  if (!startDate) return [];
+  const done = new Set((await db.select({ week: weeklySettlements.week }).from(weeklySettlements).where(eq(weeklySettlements.classId, classId))).map((r) => r.week));
+  const weeks: number[] = [];
+  for (let week = 1; week <= 6; week += 1) if (weekDates(startDate, week).friday <= today && !done.has(week)) weeks.push(week);
+  return weeks;
+}
+
+export async function settle(db: Db, teacher: { id: string; classId: string; startDate: string | null }, week: number, today: string): Promise<Result<{ paid: number; flagged: number }>> {
+  const allowed = await settleableWeeks(db, teacher.classId, teacher.startDate, today);
+  if (!allowed.includes(week)) return { ok: false, message: "정산할 수 있는 주가 아니에요. (그 주 금요일부터 한 번만 정산해요)" };
+  let paid = 0; let flagged = 0;
+  await db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
+    const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, salary: jobs.salary })
+      .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode)).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
+    for (const s of list) {
+      const tasks = await weekTasksConfirmed(t, s.id, week);
+      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: 0, salary: s.salary ?? ECONOMY.weeklySalary });
+      if (r.salary) { await applyMoney(t, { studentId: s.id, kind: "salary", cashDelta: r.salary, memo: `${week}주차 주급`, idempotencyKey: `salary:${week}:${s.id}` }); paid += 1; }
+      if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: `rent:${week}:${s.id}` });
+      if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });
+      if (r.interest) await t.update(studentProgress).set({ savingGoalReached: sql`${studentProgress.savingGoalReached} or ${r.savingsAfter >= ECONOMY.myRoomSavingGoal}` }).where(eq(studentProgress.studentId, s.id));
+      for (const flag of r.flags) {
+        flagged += 1;
+        await t.insert(teacherFlags).values({ classId: teacher.classId, studentId: s.id, kind: flag, sourceKey: `${flag}:${week}:${s.id}`,
+          message: flag === "no_task" ? `${s.name}: ${week}주차에 확인받은 기본업무가 없어 주급이 나가지 않았어요.` : `${s.name}: ${week}주차 주거비를 낼 현금이 부족해요.` }).onConflictDoNothing();
+      }
+    }
+  });
+  return { ok: true, paid, flagged };
+}
+
+export async function openFlags(db: Db, classId: string) {
+  return db.select().from(teacherFlags).where(and(eq(teacherFlags.classId, classId), isNull(teacherFlags.resolvedAt))).orderBy(desc(teacherFlags.createdAt));
+}
+
+export async function resolveFlag(db: Db, classId: string, flagId: string): Promise<void> {
+  await db.update(teacherFlags).set({ resolvedAt: new Date() }).where(and(eq(teacherFlags.id, flagId), eq(teacherFlags.classId, classId)));
+}
+
+export async function classCounts(db: Db, classId: string) {
+  const [{ n: studentsCount }] = await db.select({ n: count() }).from(students).where(eq(students.classId, classId));
+  const [{ n: waitingFirstLogin }] = await db.select({ n: count() }).from(students).where(and(eq(students.classId, classId), eq(students.firstLogin, true)));
+  const [{ n: noJob }] = await db.select({ n: count() }).from(students).where(and(eq(students.classId, classId), isNull(students.jobCode)));
+  return { students: studentsCount, waitingFirstLogin, noJob };
+}

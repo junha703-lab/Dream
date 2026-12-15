@@ -1,0 +1,44 @@
+// 운영 DB(Supabase) 준비: 마이그레이션 적용 → 직업·업무 목록 채우기 → (처음 한 번) 학급과 담임 계정 만들기.
+// 사용법(PowerShell):
+//   $env:DATABASE_URL = "postgresql://..."   # Supabase의 Session pooler(5432) 주소를 권장
+//   node scripts/setup-db.ts                                   # 마이그레이션과 목록만
+//   node scripts/setup-db.ts 603 "6학년 3반" 담임 13572468     # 학급코드 학급이름 선생님이름 선생님PIN(4~8자리)
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
+import { eq } from "drizzle-orm";
+import * as schema from "../lib/server/db/schema.ts";
+import { ensureCatalog } from "../lib/server/db/catalog.ts";
+import { createClassWithTeacher } from "../lib/server/services/teacher.ts";
+import type { Db } from "../lib/server/db/client.ts";
+
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("DATABASE_URL 환경변수가 필요해요.");
+  process.exit(1);
+}
+
+const client = postgres(url, { prepare: false, max: 1 });
+const db = drizzle(client, { schema });
+try {
+  await migrate(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1") });
+  console.log("✓ 마이그레이션 적용");
+  await ensureCatalog(db as unknown as Db);
+  console.log("✓ 직업 세계·직업·기본업무 목록");
+
+  const [classCode, className, teacherName, pin] = process.argv.slice(2);
+  if (classCode) {
+    if (!className || !teacherName || !/^\d{4,8}$/.test(pin ?? "")) {
+      throw new Error("학급을 만들려면: 학급코드 학급이름 선생님이름 선생님PIN(4~8자리 숫자)");
+    }
+    const existing = await db.select().from(schema.classrooms).where(eq(schema.classrooms.classCode, classCode));
+    if (existing.length) {
+      console.log(`- 학급코드 ${classCode}은(는) 이미 있어요. 건너뜁니다.`);
+    } else {
+      await createClassWithTeacher(db as unknown as Db, { classCode, className, teacherName, pin });
+      console.log(`✓ 학급 ${className}(${classCode})과 ${teacherName} 선생님 계정`);
+    }
+  }
+} finally {
+  await client.end();
+}

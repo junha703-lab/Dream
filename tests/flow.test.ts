@@ -1,0 +1,162 @@
+// 요청서 완료 기준 시나리오 A~E를 실제 Postgres(PGlite, 메모리)로 돌린다.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { eq } from "drizzle-orm";
+import { openPglite, type Db } from "../lib/server/db/client.ts";
+import { credentials, students } from "../lib/server/db/schema.ts";
+import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
+import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
+import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
+import { openFeatures, syncUnlocks, unlockRows, unseenUnlocks } from "../lib/server/services/progress.ts";
+import { addDays } from "../lib/odyssey/calendar.ts";
+
+const START = "2027-03-08"; // 월요일
+const day = (n: number) => addDays(START, n - 1);
+
+async function setup() {
+  const db: Db = await openPglite();
+  const { classId, teacherId } = await createClassWithTeacher(db, { classCode: "603", className: "6학년 3반", teacherName: "담임", pin: "1357", startDate: START });
+  return { db, classId, teacher: { id: teacherId, classId, startDate: START } };
+}
+
+async function open(db: Db, studentId: string) {
+  return [...openFeatures(await unlockRows(db, studentId))].sort();
+}
+
+test("시나리오 A·B·C: 계정 생성 → 임시 PIN 로그인 → 새 PIN → 재로그인 → PIN 초기화", async () => {
+  const { db, classId } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "김민준", number: 2 }, { name: "박서윤", number: 1 }]);
+  assert.ok(created.ok);
+  assert.equal(created.issued.length, 2, "같은 번호는 건너뜀, 동명이인은 허용");
+  assert.equal(created.skipped[0].reason, "같은 번호가 이미 있음");
+  const minjun = created.issued[0];
+
+  // PIN 원문은 DB에 없다
+  const [cred] = await db.select().from(credentials).where(eq(credentials.userId, minjun.studentId));
+  assert.ok(!cred.pinHash.includes(minjun.pin));
+
+  const first = await loginStudent(db, { classCode: "603", name: "김 민준", pin: minjun.pin });
+  assert.ok(first.ok && first.firstLogin);
+  assert.equal(first.userId, minjun.studentId);
+
+  assert.equal((await changeStudentPin(db, minjun.studentId, "2580", "2581")).ok, false);
+  assert.equal((await changeStudentPin(db, minjun.studentId, minjun.pin, minjun.pin)).ok, false, "임시 PIN 그대로는 안 됨");
+  assert.ok((await changeStudentPin(db, minjun.studentId, "2580", "2580")).ok);
+  assert.equal((await getStudent(db, minjun.studentId))?.firstLogin, false);
+
+  await endSession(db, first.token);
+  assert.equal(await sessionUser(db, first.token), null, "로그아웃하면 세션이 사라짐");
+  assert.equal((await loginStudent(db, { classCode: "603", name: "김민준", pin: minjun.pin })).ok, false, "예전 임시 PIN은 더 이상 안 됨");
+  const again = await loginStudent(db, { classCode: "603", name: "김민준", pin: "2580" });
+  assert.ok(again.ok && !again.firstLogin);
+
+  const reset = await resetStudentPin(db, classId, minjun.studentId);
+  assert.ok(reset.ok);
+  assert.equal(await sessionUser(db, again.token), null, "PIN 초기화하면 로그인 중이던 기기도 로그아웃");
+  const afterReset = await loginStudent(db, { classCode: "603", name: "김민준", pin: reset.issued.pin });
+  assert.ok(afterReset.ok && afterReset.firstLogin);
+  assert.ok((await loginTeacher(db, { classCode: "603", name: "담임", pin: "1357" })).ok);
+});
+
+test("PIN 5회 실패 → 10분 보안 대기 → 대기 후 다시 로그인", async () => {
+  const { db, classId } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "이지우", number: 3 }]);
+  assert.ok(created.ok);
+  const { pin } = created.issued[0];
+  const wrong = pin === "0000" ? "1111" : "0000";
+  const t0 = new Date("2027-03-08T00:00:00Z");
+  for (let i = 0; i < MAX_FAILED; i += 1) await loginStudent(db, { classCode: "603", name: "이지우", pin: wrong }, t0);
+  const locked = await loginStudent(db, { classCode: "603", name: "이지우", pin }, t0);
+  assert.equal(locked.ok, false);
+  assert.equal(!locked.ok && locked.code, "LOCKED", "맞는 PIN이어도 대기 중에는 안 됨");
+  const later = new Date(t0.getTime() + 11 * 60_000);
+  assert.ok((await loginStudent(db, { classCode: "603", name: "이지우", pin }, later)).ok);
+  const rows = await roster(db, classId);
+  assert.equal(rows[0].securityWait, false);
+});
+
+test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저축 → 집 → 공고 → 역량, 학생별로 따로", async () => {
+  const { db, classId, teacher } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "박서윤", number: 2 }]);
+  assert.ok(created.ok);
+  const [a, b] = created.issued.map((x) => x.studentId);
+
+  assert.deepEqual(await open(db, a), [], "처음에는 기본직업만");
+  assert.ok((await chooseJob(db, a, "reporter")).ok);
+  assert.equal((await chooseJob(db, a, "designer")).ok, false, "직업은 한 번만 고름");
+  await finishOnboarding(db, a);
+  const tasks = await tasksForJob(db, "reporter");
+
+  assert.equal((await submitTask(db, a, { taskKey: tasks[0].key, summary: "운동회 소식 기사" }, day(6))).ok, false, "주말은 정박일");
+  assert.equal((await submitTask(db, a, { taskKey: "designer_poster", summary: "남의 직업 업무" }, day(1))).ok, false);
+  assert.ok((await submitTask(db, a, { taskKey: tasks[0].key, summary: "운동회 소식 기사를 썼어요" }, day(1))).ok);
+  assert.equal((await submitTask(db, a, { taskKey: tasks[0].key, summary: "같은 업무 또 제출" }, day(1))).ok, false, "확인 대기 중인 업무는 다시 못 냄");
+
+  const [pending] = await pendingSubmissions(db, classId);
+  const reviewed = await reviewSubmission(db, teacher, pending.id, "confirm", "", day(1));
+  assert.ok(reviewed.ok && reviewed.firstSalary);
+  assert.deepEqual(await open(db, a), ["bank", "wallet"]);
+  assert.deepEqual(await unseenUnlocks(db, a), ["wallet", "bank"], "해금 축하를 보여 줄 기능");
+  assert.equal((await getStudent(db, a))?.cash, 800);
+
+  assert.equal((await saveMoney(db, b, 100, day(1))).ok, false, "은행이 잠긴 학생은 저축 불가");
+  const saved = await saveMoney(db, a, 500, day(1));
+  assert.ok(saved.ok);
+  assert.deepEqual(saved.unlocked, ["housing"]);
+
+  assert.ok((await submitTask(db, a, { taskKey: tasks[1].key, summary: "친구 인터뷰를 했어요" }, day(2))).ok);
+  const [p2] = await pendingSubmissions(db, classId);
+  await reviewSubmission(db, teacher, p2.id, "confirm", "", day(2));
+  assert.ok((await open(db, a)).includes("job_board"), "기본업무 2회 → 일자리 공고");
+  assert.ok(!(await open(db, a)).includes("competencies"));
+
+  assert.deepEqual(await open(db, b), [], "다른 학생은 그대로");
+
+  // 바닥일: D10이 되면 박서윤도 핵심 기능이 열린다
+  await syncUnlocks(db, b, 10);
+  assert.deepEqual(await open(db, b), ["bank", "housing", "job_board", "wallet"]);
+});
+
+test("시나리오 E 준비: 교사가 다시 잠근 기능은 자동 규칙이 다시 열지 않는다", async () => {
+  const { db, classId } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }]);
+  assert.ok(created.ok);
+  const id = created.issued[0].studentId;
+  await syncUnlocks(db, id, 10);
+  assert.ok((await open(db, id)).includes("job_board"));
+  await setFeature(db, classId, id, "job_board", false);
+  await syncUnlocks(db, id, 12);
+  assert.ok(!(await open(db, id)).includes("job_board"));
+  await setFeature(db, classId, id, "my_room", true);
+  assert.ok((await open(db, id)).includes("my_room"), "교사 강제 해금");
+});
+
+test("사용 중지된 계정은 로그인할 수 없다", async () => {
+  const { db, classId } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "최하준", number: 4 }]);
+  assert.ok(created.ok);
+  await setStudentStatus(db, classId, created.issued[0].studentId, "disabled");
+  const r = await loginStudent(db, { classCode: "603", name: "최하준", pin: created.issued[0].pin });
+  assert.equal(!r.ok && r.code, "DISABLED");
+});
+
+test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사 확인 목록", async () => {
+  const { db, classId, teacher } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "박서윤", number: 2 }]);
+  assert.ok(created.ok);
+  const [a] = created.issued.map((x) => x.studentId);
+  await chooseJob(db, a, "reporter");
+  const [task] = await tasksForJob(db, "reporter");
+  await submitTask(db, a, { taskKey: task.key, summary: "학급 뉴스를 썼어요" }, day(1));
+  const [p] = await pendingSubmissions(db, classId);
+  await reviewSubmission(db, teacher, p.id, "confirm", "", day(1));
+
+  assert.equal((await settle(db, teacher, 1, day(4))).ok, false, "금요일 전에는 정산 불가");
+  const r = await settle(db, teacher, 1, day(5));
+  assert.ok(r.ok);
+  assert.equal(r.paid, 1); assert.equal(r.flagged, 1);
+  assert.equal((await getStudent(db, a))?.cash, 1600, "첫 월급 + 주급");
+  assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "같은 주는 한 번만");
+  const [s] = await db.select().from(students).where(eq(students.id, a));
+  assert.equal(s.savings, 0);
+});

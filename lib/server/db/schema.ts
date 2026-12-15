@@ -1,0 +1,186 @@
+// Future Odyssey DB 스키마 (Postgres). 운영은 Supabase, 개발·테스트는 PGlite.
+// 모든 테이블은 서버만 접근한다. Supabase에서는 RLS를 켜고 정책을 두지 않아 공개 키로는 읽을 수 없다(drizzle/0001_rls.sql).
+import { sql } from "drizzle-orm";
+import { bigserial, boolean, date, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+export const classrooms = pgTable("classrooms", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classCode: text("class_code").notNull().unique(),
+  name: text("name").notNull(),
+  /** 항해 시작일(월요일). 비어 있으면 출항 준비 중 */
+  startDate: date("start_date"),
+  createdAt: createdAt(),
+});
+
+export const teachers = pgTable("teachers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  accountStatus: text("account_status").notNull().default("active"),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("teachers_class_name_idx").on(t.classId, t.displayName)]);
+
+export const students = pgTable("students", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** 내부 인증용 고유 ID. 이름은 고유키로 쓰지 않는다 */
+  authUserId: uuid("auth_user_id").notNull().unique().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  studentNumber: integer("student_number").notNull(),
+  displayName: text("display_name").notNull(),
+  role: text("role").notNull().default("student"),
+  firstLogin: boolean("first_login").notNull().default(true),
+  /** active | disabled */
+  accountStatus: text("account_status").notNull().default("active"),
+  /** 기본직업(jobs.code). 비어 있으면 아직 고르지 않음 */
+  jobCode: text("job_code").references(() => jobs.code),
+  onboarded: boolean("onboarded").notNull().default(false),
+  cash: integer("cash").notNull().default(0),
+  savings: integer("savings").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex("students_class_number_idx").on(t.classId, t.studentNumber),
+  index("students_class_name_idx").on(t.classId, t.displayName),
+]);
+
+/** PIN 해시. 일반 데이터 테이블과 분리하고, 어떤 화면 응답에도 싣지 않는다. */
+export const credentials = pgTable("credentials", {
+  userId: uuid("user_id").primaryKey(),
+  /** student | teacher */
+  role: text("role").notNull(),
+  pinHash: text("pin_hash").notNull(),
+  /** 교사가 발급한 임시 PIN인지 */
+  temporary: boolean("temporary").notNull().default(true),
+  failedAttempts: integer("failed_attempts").notNull().default(0),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  updatedAt: updatedAt(),
+});
+
+export const sessions = pgTable("sessions", {
+  tokenHash: text("token_hash").primaryKey(),
+  role: text("role").notNull(),
+  userId: uuid("user_id").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("sessions_user_idx").on(t.userId)]);
+
+export const studentProgress = pgTable("student_progress", {
+  studentId: uuid("student_id").primaryKey().references(() => students.id, { onDelete: "cascade" }),
+  growthStage: smallint("growth_stage").notNull().default(1),
+  /** 교사가 조정한 성장단계(예외). 있으면 이 값을 보여 준다 */
+  stageOverride: smallint("stage_override"),
+  basicTasksConfirmed: integer("basic_job_tasks_completed").notNull().default(0),
+  postingsCompleted: integer("jobs_completed").notNull().default(0),
+  uniqueJobCategoriesExperienced: integer("unique_job_categories_experienced").notNull().default(0),
+  firstSalaryReceived: boolean("first_salary_received").notNull().default(false),
+  firstSavingDone: boolean("first_saving_completed").notNull().default(false),
+  savingGoalReached: boolean("saving_goal_reached").notNull().default(false),
+  donationCount: integer("donation_count").notNull().default(0),
+  totalDonation: integer("total_donation").notNull().default(0),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const featureUnlocks = pgTable("feature_unlocks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  featureKey: text("feature_key").notNull(),
+  unlockedAt: timestamp("unlocked_at", { withTimezone: true }).notNull().defaultNow(),
+  unlockReason: text("unlock_reason").notNull(),
+  /** 교사가 다시 잠근 경우 true. 자동 규칙이 다시 열지 않는다 */
+  teacherLocked: boolean("teacher_locked").notNull().default(false),
+  /** 학생이 해금 축하를 본 시각 */
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("feature_unlocks_student_feature_idx").on(t.studentId, t.featureKey)]);
+
+export const jobWorlds = pgTable("job_worlds", {
+  key: text("key").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const jobs = pgTable("jobs", {
+  code: text("code").primaryKey(),
+  worldKey: text("world_key").notNull().references(() => jobWorlds.key),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull().default("✦"),
+  salary: integer("salary").notNull().default(800),
+  /** 기본업무를 확인받을 때 쌓이는 역량 점수 */
+  competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+  active: boolean("active").notNull().default(true),
+});
+
+export const basicJobTasks = pgTable("basic_job_tasks", {
+  key: text("key").primaryKey(),
+  jobCode: text("job_code").notNull().references(() => jobs.code),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  /** photo | result | peer | checklist | system */
+  proofMode: text("proof_mode").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+});
+
+export const taskSubmissions = pgTable("task_submissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  taskKey: text("task_key").notNull().references(() => basicJobTasks.key),
+  summary: text("summary").notNull(),
+  evidenceUrl: text("evidence_url"),
+  /** pending | confirmed | returned */
+  status: text("status").notNull().default("pending"),
+  day: integer("day").notNull(),
+  week: integer("week").notNull(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  reviewerId: uuid("reviewer_id"),
+  feedback: text("feedback"),
+}, (t) => [index("task_submissions_student_idx").on(t.studentId), index("task_submissions_status_idx").on(t.status)]);
+
+/** 돈 원장. 모든 금액 변화는 여기에 한 줄씩 남는다 */
+export const transactions = pgTable("transactions", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  /** first_salary | salary | job_reward | rent | saving | withdrawal | interest | donation | adjustment */
+  kind: text("kind").notNull(),
+  cashDelta: integer("cash_delta").notNull().default(0),
+  savingsDelta: integer("savings_delta").notNull().default(0),
+  cashAfter: integer("cash_after").notNull(),
+  savingsAfter: integer("savings_after").notNull(),
+  memo: text("memo").notNull().default(""),
+  /** 같은 일이 두 번 반영되지 않도록 하는 키 */
+  idempotencyKey: text("idempotency_key").unique(),
+  createdAt: createdAt(),
+}, (t) => [index("transactions_student_idx").on(t.studentId)]);
+
+export const competencyEvents = pgTable("competency_events", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  competencyKey: text("competency_key").notNull(),
+  points: integer("points").notNull(),
+  source: text("source").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("competency_events_student_idx").on(t.studentId)]);
+
+export const weeklySettlements = pgTable("weekly_settlements", {
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  week: integer("week").notNull(),
+  settledAt: timestamp("settled_at", { withTimezone: true }).notNull().defaultNow(),
+  settledBy: uuid("settled_by"),
+}, (t) => [primaryKey({ columns: [t.classId, t.week] })]);
+
+/** 교사가 확인할 일(주급 미지급, 주거비 부족 등) */
+export const teacherFlags = pgTable("teacher_flags", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").references(() => students.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+  message: text("message").notNull(),
+  sourceKey: text("source_key").unique(),
+  createdAt: createdAt(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+});

@@ -1,0 +1,36 @@
+// 돈 원장. 금액 변화는 반드시 이 함수로, 트랜잭션 안에서만 한다.
+import { eq } from "drizzle-orm";
+import type { Db } from "../db/client.ts";
+import { students, transactions } from "../db/schema.ts";
+
+export type MoneyKind = "first_salary" | "salary" | "job_reward" | "rent" | "saving" | "withdrawal" | "interest" | "donation" | "adjustment";
+
+export const MONEY_KIND_LABEL: Record<string, string> = {
+  first_salary: "첫 월급", salary: "주급", job_reward: "공고 보수", rent: "주거비", saving: "저축", withdrawal: "저축 찾기",
+  interest: "저축 이자", donation: "공동체기금", adjustment: "선생님 조정",
+};
+
+export class MoneyError extends Error {}
+
+/**
+ * 학생 잔액을 바꾸고 원장에 남긴다. idempotencyKey가 이미 있으면 아무것도 하지 않고 false.
+ * 현금이나 저축이 0보다 작아지면 MoneyError.
+ */
+export async function applyMoney(tx: Db, input: { studentId: string; kind: MoneyKind; cashDelta?: number; savingsDelta?: number; memo?: string; idempotencyKey?: string }): Promise<boolean> {
+  if (input.idempotencyKey) {
+    const [dup] = await tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.idempotencyKey, input.idempotencyKey)).limit(1);
+    if (dup) return false;
+  }
+  const [s] = await tx.select({ cash: students.cash, savings: students.savings }).from(students).where(eq(students.id, input.studentId)).for("update");
+  if (!s) throw new MoneyError("학생을 찾을 수 없어요.");
+  const cashAfter = s.cash + (input.cashDelta ?? 0);
+  const savingsAfter = s.savings + (input.savingsDelta ?? 0);
+  if (cashAfter < 0) throw new MoneyError("현금이 부족해요.");
+  if (savingsAfter < 0) throw new MoneyError("저축한 돈이 부족해요.");
+  await tx.update(students).set({ cash: cashAfter, savings: savingsAfter, updatedAt: new Date() }).where(eq(students.id, input.studentId));
+  await tx.insert(transactions).values({
+    studentId: input.studentId, kind: input.kind, cashDelta: input.cashDelta ?? 0, savingsDelta: input.savingsDelta ?? 0,
+    cashAfter, savingsAfter, memo: input.memo ?? "", idempotencyKey: input.idempotencyKey ?? null,
+  });
+  return true;
+}

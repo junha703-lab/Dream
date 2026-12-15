@@ -1,0 +1,37 @@
+import { requireFeature } from "@/lib/server/session.ts";
+import { recentTransactions } from "@/lib/server/services/progress.ts";
+import { MONEY_KIND_LABEL } from "@/lib/server/services/money.ts";
+import { won } from "@/lib/odyssey/config.ts";
+import { LockedView } from "../../_components/locked-view.tsx";
+
+export default async function WalletPage() {
+  const gate = await requireFeature("wallet");
+  if (gate.locked) return <LockedView feature="wallet" requirement={gate.requirement} />;
+  const { db, student } = gate;
+  const rows = await recentTransactions(db, student.id);
+  return (
+    <>
+      <div className="grid-2">
+        <section className="card"><span className="eyebrow">지금 가진 현금</span><p className="big-number">{won(student.cash)}</p><p className="muted">일해서 번 돈이에요. 은행에 저축하면 이자가 붙어요.</p></section>
+        <section className="card"><span className="eyebrow">저축한 돈</span><p className="big-number">{won(student.savings)}</p><p className="muted">매주 금요일 정산 때 이자가 붙어요.</p></section>
+      </div>
+      <section className="card">
+        <div className="card-title"><div><span className="eyebrow">돈의 흐름</span><h2>최근 기록</h2></div></div>
+        {rows.length ? (
+          <div className="ledger">
+            {rows.map((r) => {
+              const delta = r.cashDelta || r.savingsDelta;
+              return (
+                <div key={r.id} className="ledger-row">
+                  <div><strong>{MONEY_KIND_LABEL[r.kind] ?? r.kind}</strong><small>{r.memo} · {r.createdAt.toLocaleDateString("ko-KR", { month: "long", day: "numeric", timeZone: "Asia/Seoul" })}</small></div>
+                  <span className={`money ${delta >= 0 ? "plus" : "minus"}`}>{r.cashDelta ? `현금 ${r.cashDelta > 0 ? "+" : ""}${r.cashDelta.toLocaleString()}` : ""}{r.cashDelta && r.savingsDelta ? " · " : ""}{r.savingsDelta ? `저축 ${r.savingsDelta > 0 ? "+" : ""}${r.savingsDelta.toLocaleString()}` : ""}</span>
+                  <small className="muted">{won(r.cashAfter)}</small>
+                </div>
+              );
+            })}
+          </div>
+        ) : <p className="muted">아직 기록이 없어요.</p>}
+      </section>
+    </>
+  );
+}

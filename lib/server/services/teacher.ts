@@ -7,6 +7,7 @@ import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
 import { weekTasksConfirmed, type Result } from "./student.ts";
+import { rentByStudent } from "./life.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
 import { ECONOMY, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
@@ -174,6 +175,12 @@ export async function reviewSubmission(db: Db, teacher: { id: string; classId: s
   return { ok: true, firstSalary };
 }
 
+const FLAG_MESSAGE: Record<"no_task" | "rent_shortage" | "no_seat", (name: string, week: number) => string> = {
+  no_task: (name, week) => `${name}: ${week}주차에 확인받은 기본업무가 없어 주급이 나가지 않았어요.`,
+  rent_shortage: (name, week) => `${name}: ${week}주차 주거비를 낼 현금이 부족해요.`,
+  no_seat: (name, week) => `${name}: ${week}주차에 배정된 자리가 없어 주거비를 받지 않았어요. 자리를 정해 주세요.`,
+};
+
 /** 정산할 수 있는 주차: 그 주 금요일이 지났고 아직 정산하지 않은 주 */
 export async function settleableWeeks(db: Db, classId: string, startDate: string | null, today: string): Promise<number[]> {
   if (!startDate) return [];
@@ -192,9 +199,10 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
     await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
     const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, salary: jobs.salary })
       .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode)).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
+    const { rents, usesSeats } = await rentByStudent(t, teacher.classId);
     for (const s of list) {
       const tasks = await weekTasksConfirmed(t, s.id, week);
-      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: 0, salary: s.salary ?? ECONOMY.weeklySalary });
+      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary ?? ECONOMY.weeklySalary });
       if (r.salary) { await applyMoney(t, { studentId: s.id, kind: "salary", cashDelta: r.salary, memo: `${week}주차 주급`, idempotencyKey: `salary:${week}:${s.id}` }); paid += 1; }
       if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: `rent:${week}:${s.id}` });
       if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });
@@ -202,7 +210,7 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
       for (const flag of r.flags) {
         flagged += 1;
         await t.insert(teacherFlags).values({ classId: teacher.classId, studentId: s.id, kind: flag, sourceKey: `${flag}:${week}:${s.id}`,
-          message: flag === "no_task" ? `${s.name}: ${week}주차에 확인받은 기본업무가 없어 주급이 나가지 않았어요.` : `${s.name}: ${week}주차 주거비를 낼 현금이 부족해요.` }).onConflictDoNothing();
+          message: FLAG_MESSAGE[flag](s.name, week) }).onConflictDoNothing();
       }
     }
   });

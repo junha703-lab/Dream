@@ -184,3 +184,60 @@ export const teacherFlags = pgTable("teacher_flags", {
   createdAt: createdAt(),
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
 });
+
+/** 교실 자리. 주거비(주 단위)는 자리 종류에 따라 다르다. 한 자리에 한 명만 */
+export const seats = pgTable("seats", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  /** standard | window | wide (lib/odyssey/config.ts SEAT_KINDS) */
+  kind: text("kind").notNull().default("standard"),
+  weeklyRent: integer("weekly_rent").notNull(),
+  occupantId: uuid("occupant_id").unique().references(() => students.id, { onDelete: "set null" }),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("seats_class_label_idx").on(t.classId, t.label)]);
+
+/** 자리 신청. 실제 앉는 자리가 바뀌므로 선생님이 승인한다 */
+export const seatRequests = pgTable("seat_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  seatId: uuid("seat_id").notNull().references(() => seats.id, { onDelete: "cascade" }),
+  /** pending | approved | rejected | cancelled */
+  status: text("status").notNull().default("pending"),
+  createdAt: createdAt(),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+}, (t) => [index("seat_requests_class_status_idx").on(t.classId, t.status)]);
+
+/** 일자리 공고: 기본직업이 아닌 다른 직업의 일을 해 보고 보수를 받는다 */
+export const postings = pgTable("postings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull().default("🧭"),
+  reward: integer("reward").notNull(),
+  capacity: integer("capacity").notNull().default(1),
+  competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+  /** open | closed */
+  status: text("status").notNull().default("open"),
+  createdBy: uuid("created_by"),
+  createdAt: createdAt(),
+}, (t) => [index("postings_class_idx").on(t.classId)]);
+
+/** 공고 지원·수행 기록. working → submitted → confirmed (돌려보내면 다시 working) / cancelled */
+export const postingApplications = pgTable("posting_applications", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  postingId: uuid("posting_id").notNull().references(() => postings.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("working"),
+  summary: text("summary"),
+  evidenceUrl: text("evidence_url"),
+  day: integer("day").notNull(),
+  week: integer("week").notNull(),
+  feedback: text("feedback"),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("posting_applications_posting_student_idx").on(t.postingId, t.studentId), index("posting_applications_student_idx").on(t.studentId)]);

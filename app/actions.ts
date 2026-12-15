@@ -12,6 +12,12 @@ import {
 } from "@/lib/server/services/teacher.ts";
 import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie } from "@/lib/server/session.ts";
 import { parseRoster } from "@/lib/roster.ts";
+import {
+  applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, requestSeat, reviewApplication,
+  reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication,
+} from "@/lib/server/services/life.ts";
+import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
+import { COMPETENCIES, POSTING_TEMPLATES } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
 
@@ -158,4 +164,110 @@ export async function resolveFlagAction(form: FormData): Promise<void> {
   const { db, teacher } = await requireTeacher();
   await resolveFlag(db, teacher.classId, text(form, "flagId"));
   revalidatePath("/t", "layout");
+}
+
+// ── 2단계: 자리·공고 (학생) ───────────────────────────
+
+export async function requestSeatAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student } = await requireStudent("app");
+  const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 옮겨 앉아요." };
+}
+
+export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const op = text(form, "op");
+  const result = op === "apply" ? await applyPosting(db, student.id, text(form, "postingId"), today)
+    : op === "cancel" ? await cancelApplication(db, student.id, text(form, "applicationId"))
+    : op === "submit" ? await submitApplication(db, student.id, text(form, "applicationId"), { summary: text(form, "summary"), evidenceUrl: text(form, "evidenceUrl") }, today)
+    : { ok: false as const, message: "지원하지 않는 요청이에요." };
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: op === "apply" ? "지원했어요! 맡은 일을 해 보고 결과를 제출해요." : op === "cancel" ? "이 공고를 그만뒀어요." : "제출했어요. 선생님이 확인하면 보수가 들어와요." };
+}
+
+// ── 2단계: 자리·공고 (교사) ───────────────────────────
+
+export async function createSeatsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  let list;
+  if (text(form, "mode") === "lines") {
+    const parsed = parseSeatLines(text(form, "lines"));
+    if (parsed.invalid.length) return { ok: false, message: `읽을 수 없거나 겹치는 줄: ${parsed.invalid.slice(0, 3).join(" / ")}` };
+    list = parsed.seats;
+  } else {
+    const existing = new Set((await classSeats(db, teacher.classId)).map((s) => s.label));
+    list = generateSeats({ standard: Number(text(form, "standard")), window: Number(text(form, "window")), wide: Number(text(form, "wide")) }, existing);
+  }
+  const result = await createSeats(db, teacher.classId, list);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: `자리 ${result.created}개를 만들었어요.${result.skipped.length ? ` (이미 있는 이름 ${result.skipped.length}개는 건너뜀)` : ""}` };
+}
+
+export async function seatAdminAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const seatId = text(form, "seatId");
+  const op = text(form, "op");
+  const result = op === "assign" ? await assignSeat(db, teacher.classId, seatId, text(form, "studentId") || null)
+    : op === "kind" ? await setSeatKind(db, teacher.classId, seatId, text(form, "kind"))
+    : op === "delete" ? await deleteSeat(db, teacher.classId, seatId)
+    : { ok: false as const, message: "지원하지 않는 요청이에요." };
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: "반영했어요." };
+}
+
+export async function seatRequestReviewAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const approve = text(form, "decision") === "approve";
+  const result = await reviewSeatRequest(db, teacher.classId, text(form, "requestId"), approve);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: approve ? "자리를 옮겼어요." : "신청을 돌려보냈어요." };
+}
+
+export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const template = text(form, "template");
+  let input;
+  if (template !== "") {
+    const t = POSTING_TEMPLATES[Number(template)];
+    if (!t) return { ok: false, message: "예시를 다시 골라 주세요." };
+    input = { ...t, competencies: { ...t.competencies } as Record<string, number> };
+  } else {
+    const keys = form.getAll("competency").map(String).filter((k) => COMPETENCIES.some((c) => c.key === k));
+    input = { title: text(form, "title"), description: text(form, "description"), icon: text(form, "icon") || "🧭", reward: Number(text(form, "reward")), capacity: Number(text(form, "capacity")),
+      competencies: Object.fromEntries(keys.map((k) => [k, 1])) };
+  }
+  const result = await createPosting(db, teacher, input);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `"${input.title}" 공고를 열었어요.` };
+}
+
+export async function postingStatusAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const status = text(form, "status") === "open" ? "open" : "closed";
+  const result = await setPostingStatus(db, teacher.classId, text(form, "postingId"), status);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: status === "open" ? "다시 열었어요." : "마감했어요." };
+}
+
+export async function reviewApplicationAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const decision = text(form, "decision") === "return" ? "return" : "confirm";
+  const ids = form.getAll("applicationId").map(String);
+  let done = 0; let lastError = "";
+  for (const id of ids) {
+    const r = await reviewApplication(db, teacher, id, decision, text(form, "feedback"), today);
+    if (r.ok) done += 1; else lastError = r.message;
+  }
+  revalidatePath("/t", "layout");
+  if (!done) return { ok: false, message: lastError || "처리할 제출을 골라 주세요." };
+  return { ok: true, message: decision === "confirm" ? `${done}건을 확인하고 보수를 보냈어요.` : "돌려보냈어요." };
 }

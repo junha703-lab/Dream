@@ -31,6 +31,8 @@ export type SettlementInput = {
   /** 자리 주거비(없으면 0) */
   rent: number;
   salary?: number;
+  /** 자리가 있는지. 주거비를 내는 주에 자리가 없으면 교사 확인 목록에 올린다 */
+  hasSeat?: boolean;
 };
 
 export type SettlementResult = {
@@ -39,7 +41,7 @@ export type SettlementResult = {
   interest: number;
   cashAfter: number;
   savingsAfter: number;
-  flags: ("no_task" | "rent_shortage")[];
+  flags: ("no_task" | "rent_shortage" | "no_seat")[];
 };
 
 /**
@@ -52,6 +54,7 @@ export function settleWeek(input: SettlementInput): SettlementResult {
   if (!salary) flags.push("no_task");
   let cash = input.cash + salary;
   let rent = 0;
+  if (input.week >= ECONOMY.rentStartsWeek && input.hasSeat === false) flags.push("no_seat");
   if (input.week >= ECONOMY.rentStartsWeek && input.rent > 0) {
     if (cash >= input.rent) { rent = input.rent; cash -= rent; } else flags.push("rent_shortage");
   }

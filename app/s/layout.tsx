@@ -20,6 +20,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       next: m.state === "next" ? `${m.requirement.label} ${m.requirement.current}/${m.requirement.target}` : undefined,
     })),
   ];
+  if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const unseen = (await unseenUnlocks(db, student.id)).map((f) => ({ feature: f, label: FEATURE_INFO[f].label, voyage: FEATURE_INFO[f].voyage, message: FEATURE_INFO[f].unlockMessage, path: FEATURE_INFO[f].path }));
   const stage = growthStage(open, progress.donations);
   return (

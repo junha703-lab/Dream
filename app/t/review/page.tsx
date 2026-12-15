@@ -1,13 +1,16 @@
 import { requireTeacher } from "@/lib/server/session.ts";
 import { pendingSubmissions } from "@/lib/server/services/teacher.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
-import { reviewAction } from "../../actions.ts";
+import { reviewAction, reviewApplicationAction } from "../../actions.ts";
+import { pendingApplications } from "@/lib/server/services/life.ts";
+import { won } from "@/lib/odyssey/config.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 
 export default async function ReviewPage() {
   const { db, teacher } = await requireTeacher();
-  const items = await pendingSubmissions(db, teacher.classId);
+  const [items, apps] = await Promise.all([pendingSubmissions(db, teacher.classId), pendingApplications(db, teacher.classId)]);
   return (
+    <>
     <section className="card">
       <div className="card-title">
         <div><span className="eyebrow">기본직업 업무</span><h1 style={{ fontSize: 22 }}>확인 기다리는 업무 {items.length}건</h1>
@@ -33,5 +36,31 @@ export default async function ReviewPage() {
         </ActionForm>
       ) : <p className="muted">모두 확인했어요. 👏</p>}
     </section>
+    <section className="card">
+      <div className="card-title">
+        <div><span className="eyebrow">일자리 공고</span><h2>확인 기다리는 공고 업무 {apps.length}건</h2>
+          <p className="muted">확인하면 공고 보수가 바로 들어가고 역량이 쌓여요. 돌려보내면 학생이 다시 해서 제출할 수 있어요.</p></div>
+      </div>
+      {apps.length ? (
+        <ActionForm action={reviewApplicationAction}>
+          {apps.map((app) => (
+            <div key={app.id} className="review-item">
+              <input type="checkbox" name="applicationId" value={app.id} defaultChecked aria-label={`${app.studentName} ${app.title} 고르기`} />
+              <div>
+                <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}</strong> <span className="pill pill--gray">D{app.day}</span> <span className="money">{won(app.reward)}</span>
+                <p>{app.summary}</p>
+                {app.evidenceUrl ? <p className="muted"><a href={app.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></p> : null}
+              </div>
+            </div>
+          ))}
+          <div className="row" style={{ marginTop: 14 }}>
+            <button className="btn" name="decision" value="confirm">고른 공고 업무 확인하기</button>
+            <input className="input" name="feedback" placeholder="돌려보낼 때 한마디" style={{ maxWidth: 360 }} />
+            <button className="btn btn--danger" name="decision" value="return">고른 업무 돌려보내기</button>
+          </div>
+        </ActionForm>
+      ) : <p className="muted">기다리는 공고 업무가 없어요.</p>}
+    </section>
+    </>
   );
 }

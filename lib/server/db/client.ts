@@ -11,7 +11,8 @@ export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 /** drizzle/ 폴더(SQL 마이그레이션)를 찾는다. 보통은 프로젝트 루트에서 실행되지만, 다른 폴더에서 띄워도 찾도록 한다. */
 function findMigrations(): string {
   const candidates = [process.env.ODYSSEY_MIGRATIONS, path.join(process.cwd(), "drizzle")];
-  try { candidates.push(fileURLToPath(new URL("../../../drizzle", import.meta.url))); } catch { /* 번들 환경 */ }
+  // 번들러가 정적 자산으로 해석하지 않도록 경로를 문자열로 조립한다
+  try { candidates.push(fileURLToPath(new URL(["..", "..", "..", "drizzle"].join("/"), import.meta.url))); } catch { /* 번들 환경 */ }
   return candidates.find((dir): dir is string => Boolean(dir && existsSync(path.join(dir, "meta", "_journal.json")))) ?? path.join(process.cwd(), "drizzle");
 }
 const MIGRATIONS = findMigrations();

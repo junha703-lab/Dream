@@ -7,7 +7,7 @@ import { LockedView } from "../../_components/locked-view.tsx";
 import { Radar } from "../../_components/radar.tsx";
 
 const BY_SEGMENT: Record<string, FeatureKey> = {
-  home: "housing", jobs: "job_board", growth: "competencies", badges: "badges", "my-room": "my_room", community: "community_fund", log: "voyage_log",
+  growth: "competencies", badges: "badges", "my-room": "my_room", community: "community_fund", log: "voyage_log",
 };
 
 export default async function FeaturePage({ params }: { params: Promise<{ feature: string }> }) {

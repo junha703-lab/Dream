@@ -1,0 +1,112 @@
+import { requireTeacher } from "@/lib/server/session.ts";
+import { classSeats, pendingSeatRequests } from "@/lib/server/services/life.ts";
+import { roster } from "@/lib/server/services/teacher.ts";
+import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
+import { createSeatsAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
+import { ActionForm } from "../../_components/action-form.tsx";
+
+export default async function SeatsPage() {
+  const { db, teacher } = await requireTeacher();
+  const [seatList, requests, students] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), roster(db, teacher.classId)]);
+  const seated = new Set(seatList.map((s) => s.occupantId).filter(Boolean));
+  const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
+  return (
+    <>
+      <section className="card">
+        <div className="card-title"><div><span className="eyebrow">🏠 집·자리</span><h1 style={{ fontSize: 22 }}>교실 자리와 주거비</h1>
+          <p className="muted">학생은 첫 저축을 하면(늦어도 D7) 집·자리 메뉴가 열리고, 빈 자리를 신청할 수 있어요. 주거비는 {ECONOMY.rentStartsWeek}주차 금요일 정산부터 나가요. 자리를 하나도 만들지 않으면 주거비 없이 운영돼요.</p></div></div>
+        <div className="row">
+          {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}
+          <span className="pill">자리 {seatList.length}개 · 배정 {seated.size}명</span>
+          {unseated.length && seatList.length ? <span className="pill pill--sun">자리 없는 학생 {unseated.length}명</span> : null}
+        </div>
+      </section>
+
+      {requests.length ? (
+        <section className="card stack">
+          <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2></div>
+          {requests.map((r) => (
+            <div key={r.id} className="submission">
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} ({isSeatKind(r.seatKind) ? SEAT_KINDS[r.seatKind].label : r.seatKind}, {won(r.rent)}/주){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
+              <ActionForm action={seatRequestReviewAction} inline>
+                <input type="hidden" name="requestId" value={r.id} />
+                <button className="btn btn--small" name="decision" value="approve">옮겨 주기</button>
+                <button className="btn btn--small btn--ghost" name="decision" value="reject">돌려보내기</button>
+              </ActionForm>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      <div className="grid-2">
+        <section className="card stack">
+          <div><span className="eyebrow">자리 만들기</span><h2 style={{ fontSize: 19 }}>종류별 개수로 만들기</h2><p className="muted">&lsquo;기본 1, 기본 2…&rsquo;처럼 이름을 붙여 만들어요.</p></div>
+          <ActionForm action={createSeatsAction} className="stack">
+            <input type="hidden" name="mode" value="counts" />
+            <div className="row">
+              {Object.entries(SEAT_KINDS).map(([key, k]) => (
+                <label key={key} className="field" style={{ width: 110 }}><span>{k.label}</span><input className="input" type="number" name={key} min={0} max={40} defaultValue={0} /></label>
+              ))}
+            </div>
+            <button className="btn">자리 만들기</button>
+          </ActionForm>
+        </section>
+        <section className="card stack">
+          <div><span className="eyebrow">자리 만들기</span><h2 style={{ fontSize: 19 }}>이름으로 만들기</h2><p className="muted">한 줄에 하나. 끝에 종류(기본자리·창가자리·넓은자리)를 적으면 그 종류로 만들어요.</p></div>
+          <ActionForm action={createSeatsAction} className="stack">
+            <input type="hidden" name="mode" value="lines" />
+            <textarea className="textarea" name="lines" rows={4} placeholder={"1분단 앞 창가자리\n1분단 뒤\n2분단 앞 넓은자리"} />
+            <button className="btn btn--ghost">이 이름으로 만들기</button>
+          </ActionForm>
+        </section>
+      </div>
+
+      <section className="card">
+        <div className="card-title"><div><span className="eyebrow">자리 배치</span><h2>우리 반 자리 {seatList.length}개</h2></div></div>
+        {seatList.length ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>자리</th><th>종류·주거비</th><th>앉은 학생</th><th /></tr></thead>
+              <tbody>
+                {seatList.map((seat) => (
+                  <tr key={seat.id}>
+                    <td><strong>{seat.label}</strong></td>
+                    <td>
+                      <ActionForm action={seatAdminAction} inline>
+                        <input type="hidden" name="op" value="kind" /><input type="hidden" name="seatId" value={seat.id} />
+                        <select className="input input--small" name="kind" defaultValue={seat.kind} aria-label={`${seat.label} 종류`}>
+                          {Object.entries(SEAT_KINDS).map(([key, k]) => <option key={key} value={key}>{k.label} {won(k.rent)}</option>)}
+                        </select>
+                        <button className="btn btn--ghost btn--small">바꾸기</button>
+                      </ActionForm>
+                    </td>
+                    <td>
+                      <ActionForm action={seatAdminAction} inline>
+                        <input type="hidden" name="op" value="assign" /><input type="hidden" name="seatId" value={seat.id} />
+                        <select className="input input--small" name="studentId" defaultValue={seat.occupantId ?? ""} aria-label={`${seat.label}에 앉을 학생`}>
+                          <option value="">(빈 자리)</option>
+                          {seat.occupantId ? <option value={seat.occupantId}>{seat.occupantNumber}. {seat.occupantName}</option> : null}
+                          {unseated.map((s) => <option key={s.id} value={s.id}>{s.number}. {s.name}</option>)}
+                          {students.filter((s) => seated.has(s.id) && s.id !== seat.occupantId).map((s) => <option key={s.id} value={s.id}>{s.number}. {s.name} (옮기기)</option>)}
+                        </select>
+                        <button className="btn btn--ghost btn--small">배정</button>
+                      </ActionForm>
+                    </td>
+                    <td>
+                      {seat.occupantId ? null : (
+                        <ActionForm action={seatAdminAction} inline confirm={`${seat.label} 자리를 지울까요?`}>
+                          <input type="hidden" name="op" value="delete" /><input type="hidden" name="seatId" value={seat.id} />
+                          <button className="btn btn--danger btn--small">지우기</button>
+                        </ActionForm>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : <p className="muted">아직 자리가 없어요. 위에서 만들어 주세요.</p>}
+      </section>
+    </>
+  );
+}

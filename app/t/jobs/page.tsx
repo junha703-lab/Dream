@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { requireTeacher } from "@/lib/server/session.ts";
+import { classPostings } from "@/lib/server/services/life.ts";
+import { COMPETENCIES, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
+import { createPostingAction, postingStatusAction } from "../../actions.ts";
+import { ActionForm } from "../../_components/action-form.tsx";
+
+const APP_LABEL: Record<string, string> = { working: "수행 중", submitted: "확인 대기", confirmed: "완료" };
+
+export default async function TeacherJobsPage() {
+  const { db, teacher } = await requireTeacher();
+  const list = await classPostings(db, teacher.classId);
+  const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
+  return (
+    <>
+      <section className="card">
+        <div className="card-title"><div><span className="eyebrow">🧭 일자리 공고</span><h1 style={{ fontSize: 22 }}>다른 직업의 일을 공고로 열어요</h1>
+          <p className="muted">학생은 기본업무를 2번 확인받으면(늦어도 D10) 공고를 볼 수 있어요. 학생이 결과를 제출하면 <Link href="/t/review">업무 확인</Link>에서 확인하고, 확인하면 보수가 바로 들어가요.</p></div></div>
+        <div className="stack">
+          <strong>예시로 바로 열기</strong>
+          <div className="posting-grid">
+            {POSTING_TEMPLATES.map((t, i) => (
+              <ActionForm key={t.title} action={createPostingAction} className="task-item">
+                <input type="hidden" name="template" value={i} />
+                <div className="row" style={{ justifyContent: "space-between" }}><strong>{t.icon} {t.title}</strong><span className="money">{won(t.reward)}</span></div>
+                <p className="muted">{t.description}</p>
+                <small className="muted">{t.capacity}명 · {competencyNames(t.competencies)}</small>
+                <button className="btn btn--ghost btn--small">이 공고 열기</button>
+              </ActionForm>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="card stack">
+        <div><span className="eyebrow">직접 만들기</span><h2 style={{ fontSize: 19 }}>새 공고</h2></div>
+        <ActionForm action={createPostingAction} className="stack">
+          <input type="hidden" name="template" value="" />
+          <div className="row">
+            <label className="field" style={{ width: 80 }}><span>아이콘</span><input className="input" name="icon" defaultValue="🧭" maxLength={4} /></label>
+            <label className="field" style={{ flex: 1, minWidth: 220 }}><span>공고 이름</span><input className="input" name="title" maxLength={40} required placeholder="예: 체육대회 응원 도구 만들기" /></label>
+          </div>
+          <label className="field"><span>할 일 설명</span><textarea className="textarea" name="description" maxLength={300} required placeholder="무엇을, 어떻게 하면 완료인지 적어 주세요." /></label>
+          <div className="row">
+            <label className="field" style={{ width: 150 }}><span>보수(꿈)</span><input className="input" type="number" name="reward" min={POSTING.minReward} max={POSTING.maxReward} step={POSTING.rewardUnit} defaultValue={300} required /></label>
+            <label className="field" style={{ width: 120 }}><span>모집 인원</span><input className="input" type="number" name="capacity" min={1} max={POSTING.maxCapacity} defaultValue={2} required /></label>
+          </div>
+          <fieldset className="field" style={{ border: 0, padding: 0 }}>
+            <span>기를 수 있는 역량 (1~2개 권장)</span>
+            <div className="row">{COMPETENCIES.map((c) => <label key={c.key} className="pill pill--gray"><input type="checkbox" name="competency" value={c.key} /> {c.name}</label>)}</div>
+          </fieldset>
+          <button className="btn">공고 열기</button>
+        </ActionForm>
+      </section>
+
+      <section className="card stack">
+        <div><span className="eyebrow">우리 반 공고</span><h2>공고 {list.length}개</h2></div>
+        {list.length ? list.map((p) => (
+          <article key={p.id} className="task-item">
+            <div className="row" style={{ justifyContent: "space-between" }}>
+              <strong>{p.icon} {p.title} <span className={`pill ${p.status === "open" ? "pill--leaf" : "pill--gray"}`}>{p.status === "open" ? "모집 중" : "마감"}</span></strong>
+              <span className="row"><span className="money">{won(p.reward)}</span><span className="pill pill--gray">{p.applicants.length}/{p.capacity}명</span></span>
+            </div>
+            <p className="muted">{p.description}</p>
+            {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {APP_LABEL[a.status] ?? a.status}</span>)}</div> : null}
+            <ActionForm action={postingStatusAction} inline>
+              <input type="hidden" name="postingId" value={p.id} />
+              <input type="hidden" name="status" value={p.status === "open" ? "closed" : "open"} />
+              <button className="btn btn--ghost btn--small">{p.status === "open" ? "마감하기" : "다시 열기"}</button>
+            </ActionForm>
+          </article>
+        )) : <p className="muted">아직 연 공고가 없어요.</p>}
+      </section>
+    </>
+  );
+}

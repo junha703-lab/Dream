@@ -272,3 +272,16 @@ button, input, select, textarea { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
+
+/* ── 2단계: 자리·공고 ── */
+.seat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.seat { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; border-radius: 16px; border: 1.5px solid var(--line); background: #fff; text-align: center; }
+.seat-icon { font-size: 22px; }
+.seat small { color: var(--muted); }
+.seat--mine { border-color: var(--sea); background: var(--sea-soft); }
+.seat--pending { border-color: #e9b949; background: var(--sun-soft); }
+.seat--taken { opacity: .55; background: #f4f7f8; }
+.seat-state { font-weight: 800; }
+.posting-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.checklist { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.input--small { padding: 6px 10px; font-size: 14px; width: auto; min-height: 0; }

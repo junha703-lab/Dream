@@ -31,7 +31,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
               return (
                 <ActionForm key={f} action={studentAdminAction} inline>
                   <input type="hidden" name="studentId" value={id} /><input type="hidden" name="op" value="feature" /><input type="hidden" name="feature" value={f} /><input type="hidden" name="value" value={isOpen ? "lock" : "open"} />
-                  <button className={`btn btn--small ${isOpen ? "" : "btn--ghost"}`} title={isOpen ? "누르면 다시 잠가요" : "누르면 열어요"}>{isOpen ? "✓" : student.teacherLocked.includes(f) ? "⛔" : "🔒"} {FEATURE_INFO[f].label}</button>
+                  <button className={`btn btn--small ${isOpen ? "" : "btn--ghost"}`} title={isOpen ? "누르면 다시 잠가요" : "누르면 열어요"} aria-label={`${FEATURE_INFO[f].label} ${isOpen ? "열림, 누르면 다시 잠가요" : "잠김, 누르면 열어요"}`}>{isOpen ? "✓" : student.teacherLocked.includes(f) ? "⛔" : "🔒"} {FEATURE_INFO[f].label}</button>
                 </ActionForm>
               );
             })}

@@ -127,3 +127,34 @@ export function josa(word: string, withFinal: string, withoutFinal: string): str
   if (withFinal === "으로" && final === 8) return `${word}${withoutFinal}`;
   return `${word}${final ? withFinal : withoutFinal}`;
 }
+
+/** 자리 종류와 주거비(주 단위, 2주차 정산부터) */
+export const SEAT_KINDS = {
+  standard: { label: "기본 자리", rent: 200, icon: "🪑" },
+  window: { label: "창가 자리", rent: 300, icon: "🪟" },
+  wide: { label: "넓은 자리", rent: 400, icon: "🛋️" },
+} as const;
+export type SeatKind = keyof typeof SEAT_KINDS;
+export function isSeatKind(value: string): value is SeatKind {
+  return Object.hasOwn(SEAT_KINDS, value);
+}
+
+/** 일자리 공고 기준 */
+export const POSTING = {
+  minReward: 100,
+  maxReward: 1000,
+  rewardUnit: 100,
+  maxCapacity: 10,
+  /** 한 학생이 동시에 맡을 수 있는 공고 수(수행 중 + 확인 대기) */
+  maxActivePerStudent: 2,
+} as const;
+
+/** 선생님이 바로 열 수 있는 공고 예시 */
+export const POSTING_TEMPLATES = [
+  { icon: "📚", title: "학급 문고 정리", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 300, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "🖍️", title: "행사 포스터 만들기", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 400, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
+  { icon: "📢", title: "아침 안내 방송", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 300, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
+  { icon: "♻️", title: "분리수거 도우미", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 200, capacity: 2, competencies: { community: 1, self_management: 1 } },
+  { icon: "🔎", title: "교실 불편 조사", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 400, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
+  { icon: "🎂", title: "축하 카드 만들기", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 200, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+] as const;

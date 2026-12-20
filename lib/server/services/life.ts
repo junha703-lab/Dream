@@ -148,7 +148,7 @@ export async function createPosting(db: Db, teacher: { id: string; classId: stri
   if (!check.ok) return check;
   await db.insert(postings).values({
     classId: teacher.classId, title: input.title.trim(), description: input.description.trim(), icon: (input.icon || "🧭").slice(0, 4),
-    reward: input.reward, capacity: input.capacity, competencies: input.competencies, createdBy: teacher.id,
+    reward: input.reward, capacity: input.capacity, worldKey: input.worldKey, competencies: input.competencies, createdBy: teacher.id,
   });
   return { ok: true };
 }
@@ -177,7 +177,7 @@ export async function jobBoard(db: Db, studentId: string, classId: string) {
   const mine = await db.select().from(postingApplications).where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt));
   const byPosting = new Map(mine.map((a) => [a.postingId, a]));
   const items = list.map((p) => ({
-    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, competencies: p.competencies,
+    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies,
     open: p.status === "open", left: slotsLeft(p.capacity, taken.get(p.id) ?? 0), application: byPosting.get(p.id) ?? null,
   }));
   return {

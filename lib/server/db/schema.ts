@@ -37,6 +37,8 @@ export const students = pgTable("students", {
   /** 기본직업(jobs.code). 비어 있으면 아직 고르지 않음 */
   jobCode: text("job_code").references(() => jobs.code),
   onboarded: boolean("onboarded").notNull().default(false),
+  /** 이름 옆에 보여 줄 대표 배지(받은 배지만) */
+  displayedBadgeKey: text("displayed_badge_key"),
   cash: integer("cash").notNull().default(0),
   savings: integer("savings").notNull().default(0),
   createdAt: createdAt(),
@@ -95,6 +97,17 @@ export const featureUnlocks = pgTable("feature_unlocks", {
   /** 학생이 해금 축하를 본 시각 */
   seenAt: timestamp("seen_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("feature_unlocks_student_feature_idx").on(t.studentId, t.featureKey)]);
+
+/** 받은 배지. 경험의 기록이라 한 번 받으면 지우지 않는다(lib/odyssey/badges.ts) */
+export const studentBadges = pgTable("student_badges", {
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  badgeKey: text("badge_key").notNull(),
+  /** 받은 날(항해 몇째 날) */
+  day: integer("day").notNull(),
+  awardedAt: timestamp("awarded_at", { withTimezone: true }).notNull().defaultNow(),
+  /** 학생이 배지 축하를 본 시각 */
+  seenAt: timestamp("seen_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.studentId, t.badgeKey] })]);
 
 export const jobWorlds = pgTable("job_worlds", {
   key: text("key").primaryKey(),
@@ -217,6 +230,8 @@ export const postings = pgTable("postings", {
   title: text("title").notNull(),
   description: text("description").notNull(),
   icon: text("icon").notNull().default("🧭"),
+  /** 어느 직업 세계의 일인지. 3단계 전에 만든 공고는 비어 있을 수 있다 */
+  worldKey: text("world_key").references(() => jobWorlds.key),
   reward: integer("reward").notNull(),
   capacity: integer("capacity").notNull().default(1),
   competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),

@@ -27,8 +27,9 @@ test("자리 이름 읽기: 종류는 영어·한글 모두, 겹치는 이름은
 test("공고 입력 검사와 지원 조건", () => {
   assert.ok(checkPosting({ ...POSTING_TEMPLATES[0], competencies: { ...POSTING_TEMPLATES[0].competencies } }).ok, "예시 공고는 모두 통과");
   for (const t of POSTING_TEMPLATES) assert.ok(checkPosting({ ...t, competencies: { ...t.competencies } }).ok, t.title);
-  assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 250, capacity: 1, competencies: { community: 1 } }).ok, false, "100꿈 단위");
-  assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 200, capacity: 1, competencies: {} }).ok, false, "역량 필요");
+  assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 250, capacity: 1, worldKey: "space", competencies: { community: 1 } }).ok, false, "100꿈 단위");
+  assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 200, capacity: 1, worldKey: "space", competencies: {} }).ok, false, "역량 필요");
+  assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 200, capacity: 1, worldKey: "", competencies: { community: 1 } }).ok, false, "직업 세계 필요");
   assert.equal(slotsLeft(2, 3), 0);
   const base = { postingOpen: true, slotsLeft: 1, alreadyApplied: false, activeCount: 0, phase: "sailing" as const, weekend: false };
   assert.ok(checkApply(base).ok);
@@ -104,7 +105,7 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
 test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·역량·공동체기금 조건) / 돌려보내기", async () => {
   const { db, classId, ids, teacher } = await classWithStudents(3);
   const [a, b, c] = ids;
-  assert.ok((await createPosting(db, teacher, { title: "행사 포스터", description: "학급 행사 포스터 만들기", reward: 400, capacity: 1, competencies: { aesthetic_emotion: 1 } })).ok);
+  assert.ok((await createPosting(db, teacher, { title: "행사 포스터", description: "학급 행사 포스터 만들기", reward: 400, capacity: 1, worldKey: "express", competencies: { aesthetic_emotion: 1 } })).ok);
   const postingId = (await jobBoard(db, a, classId)).open[0].id;
 
   assert.equal((await applyPosting(db, a, postingId, day(10))).ok, false, "공고 메뉴가 열리기 전");

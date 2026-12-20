@@ -1,5 +1,5 @@
 // 2단계 생활 규칙: 자리·주거비, 일자리 공고. 순수 함수라 DB 없이 테스트한다.
-import { COMPETENCIES, POSTING, SEAT_KINDS, isSeatKind, type SeatKind } from "./config.ts";
+import { COMPETENCIES, POSTING, SEAT_KINDS, isSeatKind, isWorldKey, type SeatKind } from "./config.ts";
 
 export type Check = { ok: true } | { ok: false; message: string };
 
@@ -43,7 +43,7 @@ export function generateSeats(counts: Partial<Record<SeatKind, number>>, existin
   return out;
 }
 
-export type PostingInput = { title: string; description: string; reward: number; capacity: number; competencies: Record<string, number> };
+export type PostingInput = { title: string; description: string; reward: number; capacity: number; worldKey: string; competencies: Record<string, number> };
 
 export function checkPosting(input: PostingInput): Check {
   const title = input.title.trim();
@@ -53,6 +53,7 @@ export function checkPosting(input: PostingInput): Check {
     return { ok: false, message: `보수는 ${POSTING.minReward}~${POSTING.maxReward}꿈, ${POSTING.rewardUnit}꿈 단위로 정해 주세요.` };
   }
   if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > POSTING.maxCapacity) return { ok: false, message: `모집 인원은 1~${POSTING.maxCapacity}명이에요.` };
+  if (!isWorldKey(input.worldKey)) return { ok: false, message: "어느 직업 세계의 일인지 골라 주세요." };
   const keys = Object.keys(input.competencies);
   const known = new Set<string>(COMPETENCIES.map((c) => c.key));
   if (!keys.length) return { ok: false, message: "이 일로 기를 수 있는 역량을 하나 이상 골라 주세요." };

@@ -285,3 +285,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .posting-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .checklist { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .input--small { padding: 6px 10px; font-size: 14px; width: auto; min-height: 0; }
+
+/* ── 3단계: 배지·역량 ── */
+.badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.badge-card { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 18px 12px; border-radius: 18px; border: 1.5px solid var(--line); background: #fff; text-align: center; }
+.badge-card .badge-icon { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: var(--sun-soft); font-size: 32px; }
+.badge-card--on { border-color: var(--sea); background: var(--sea-soft); }
+.badge-card--next .badge-icon { background: #eef3f5; filter: grayscale(1); opacity: .6; }
+.badge-card .progress { width: 100%; }
+.world-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); }
+.world-row .pill { flex: 0 0 auto; }
+.world-row--on { border-color: #a9dfd5; background: var(--leaf-soft); }

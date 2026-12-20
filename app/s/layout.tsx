@@ -2,11 +2,13 @@ import type { ReactNode } from "react";
 import { studentGate } from "@/lib/server/session.ts";
 import { unseenUnlocks } from "@/lib/server/services/progress.ts";
 import { menuFor, stageName, growthStage } from "@/lib/odyssey/unlocks.ts";
-import { FEATURE_INFO, won } from "@/lib/odyssey/config.ts";
+import { FEATURE_INFO, josa, won } from "@/lib/odyssey/config.ts";
+import { BADGE_INFO, isBadgeKey } from "@/lib/odyssey/badges.ts";
+import { unseenBadges } from "@/lib/server/services/growth.ts";
 import { voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { logoutAction } from "../actions.ts";
 import { StudentNav, type NavItem } from "../_components/student-nav.tsx";
-import { UnlockCelebration } from "../_components/unlock-celebration.tsx";
+import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +23,16 @@ export default async function StudentLayout({ children }: { children: ReactNode 
     })),
   ];
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
-  const unseen = (await unseenUnlocks(db, student.id)).map((f) => ({ feature: f, label: FEATURE_INFO[f].label, voyage: FEATURE_INFO[f].voyage, message: FEATURE_INFO[f].unlockMessage, path: FEATURE_INFO[f].path }));
-  const stage = student.stageOverride ?? growthStage(open, progress.donations);
+  const newBadges = open.has("badges") ? await unseenBadges(db, student.id) : [];
+  const unseen: Celebration[] = [
+    // 배지 메뉴는 첫 배지와 함께 열리므로, 새 배지가 있으면 배지 축하 하나로 합친다
+    ...(await unseenUnlocks(db, student.id)).filter((f) => f !== "badges" || !newBadges.length).map((f) => ({
+      key: f, icon: "🧭", eyebrow: `🔓 ${FEATURE_INFO[f].voyage}`, title: `${josa(FEATURE_INFO[f].label, "이", "가")} 열렸어요`, message: FEATURE_INFO[f].unlockMessage, path: FEATURE_INFO[f].path,
+    })),
+    ...newBadges.map((b) => ({ key: `badge:${b}`, icon: BADGE_INFO[b].icon, eyebrow: "🎖️ 새 배지를 받았어요", title: BADGE_INFO[b].name, message: BADGE_INFO[b].description, path: FEATURE_INFO.badges.path })),
+  ];
+  const badge = open.has("badges") && student.displayedBadgeKey && isBadgeKey(student.displayedBadgeKey) ? BADGE_INFO[student.displayedBadgeKey] : null;
+  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
   return (
     <div className="app-shell">
       <aside className="side-nav" aria-label="학생 메뉴">
@@ -30,7 +40,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
         <StudentNav items={items} variant="side" />
         <div className="side-foot">
           <div className="card" style={{ padding: 14 }}>
-            <strong>{student.name}</strong>
+            <strong>{student.name}{badge ? <span title={`대표 배지: ${badge.name}`}> {badge.icon}</span> : null}</strong>
             <p className="muted">{student.jobIcon} {student.jobTitle} · {stageName(stage)}</p>
             {open.has("wallet") ? <p className="money" style={{ marginTop: 6 }}>{won(student.cash)}</p> : null}
           </div>
@@ -48,7 +58,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       </div>
       <nav className="bottom-nav" aria-label="학생 메뉴"><StudentNav items={items.filter((i) => !i.next)} variant="bottom" /></nav>
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}
-      <UnlockCelebration key={unseen.map((u) => u.feature).join()} unlocks={unseen} />
+      <UnlockCelebration key={unseen.map((u) => u.key).join()} unlocks={unseen} badges={newBadges} />
     </div>
   );
 }

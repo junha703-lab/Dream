@@ -102,7 +102,7 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   assert.equal((await saveMoney(db, b, 100, day(1))).ok, false, "은행이 잠긴 학생은 저축 불가");
   const saved = await saveMoney(db, a, 500, day(1));
   assert.ok(saved.ok);
-  assert.deepEqual(saved.unlocked, ["housing"]);
+  assert.deepEqual(saved.unlocked, ["housing", "badges"], "첫 저축 → 집·자리, 금융 경험 배지 → 배지 메뉴");
 
   assert.ok((await submitTask(db, a, { taskKey: tasks[1].key, summary: "친구 인터뷰를 했어요" }, day(2))).ok);
   const [p2] = await pendingSubmissions(db, classId);

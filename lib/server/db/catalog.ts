@@ -1,16 +1,8 @@
 // 직업 세계·직업·기본업무 기본 목록. ensureCatalog가 매번 같은 내용으로 맞춘다(덮어쓰기).
 import { sql } from "drizzle-orm";
+import { JOB_WORLDS } from "../../odyssey/config.ts";
 import type { Db } from "./client.ts";
 import { basicJobTasks, jobWorlds, jobs } from "./schema.ts";
-
-export const JOB_WORLDS = [
-  { key: "help", name: "사람을 돕는 일", description: "배움과 마음을 살피며 서로의 성장을 돕는 세계", sortOrder: 1 },
-  { key: "make", name: "만들고 해결하는 일", description: "아이디어를 만들고 불편을 해결하는 세계", sortOrder: 2 },
-  { key: "info", name: "정보와 돈을 다루는 일", description: "정보와 경제 흐름을 정확히 다루는 세계", sortOrder: 3 },
-  { key: "express", name: "알리고 표현하는 일", description: "생각과 소식을 매력적으로 전하는 세계", sortOrder: 4 },
-  { key: "organize", name: "조직하고 운영하는 일", description: "사람과 일정을 연결해 함께 움직이는 세계", sortOrder: 5 },
-  { key: "space", name: "환경과 공간을 관리하는 일", description: "모두가 지내는 공간을 안전하고 쾌적하게 만드는 세계", sortOrder: 6 },
-];
 
 type JobSeed = { code: string; worldKey: string; title: string; description: string; icon: string; competencies: Record<string, number> };
 export const JOBS: JobSeed[] = [
@@ -64,7 +56,7 @@ export const PROOF_MODE_LABEL: Record<string, string> = {
 };
 
 export async function ensureCatalog(db: Db): Promise<void> {
-  await db.insert(jobWorlds).values(JOB_WORLDS).onConflictDoUpdate({
+  await db.insert(jobWorlds).values([...JOB_WORLDS]).onConflictDoUpdate({
     target: jobWorlds.key, set: { name: sql`excluded.name`, description: sql`excluded.description`, sortOrder: sql`excluded.sort_order` },
   });
   await db.insert(jobs).values(JOBS).onConflictDoUpdate({

@@ -4,6 +4,7 @@ import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
 import { growthStage, stageName } from "@/lib/odyssey/unlocks.ts";
 import { koreanDate } from "@/lib/odyssey/calendar.ts";
 import { GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
+import { BADGE_INFO, isBadgeKey } from "@/lib/odyssey/badges.ts";
 import { TaskForm } from "../_components/task-form.tsx";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -15,7 +16,8 @@ export default async function TodayPage() {
   const tasks = await tasksForJob(db, student.jobCode);
   const subs = await mySubmissions(db, student.id, 8);
   const pendingKeys = new Set(subs.filter((s) => s.status === "pending").map((s) => s.taskKey));
-  const stage = student.stageOverride ?? growthStage(open, progress.donations);
+  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const badge = open.has("badges") && student.displayedBadgeKey && isBadgeKey(student.displayedBadgeKey) ? BADGE_INFO[student.displayedBadgeKey] : null;
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
     voyage.phase === "finished" ? "40일 항해가 끝났어요. 수고했어요!" :
@@ -30,6 +32,7 @@ export default async function TodayPage() {
           <p className="muted">{student.jobDescription}</p>
           <div className="row">
             <span className="pill">성장단계 {stage}. {stageName(stage)}</span>
+            {badge ? <span className="pill">{badge.icon} {badge.name}</span> : null}
             {open.has("wallet") ? <span className="pill pill--sun">현금 {won(student.cash)}</span> : null}
             {open.has("bank") ? <span className="pill pill--leaf">저축 {won(student.savings)}</span> : null}
           </div>

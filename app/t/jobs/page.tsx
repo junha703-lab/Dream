@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { classPostings } from "@/lib/server/services/life.ts";
-import { COMPETENCIES, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
+import { COMPETENCIES, JOB_WORLDS, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
 import { createPostingAction, postingStatusAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 
@@ -11,6 +11,7 @@ export default async function TeacherJobsPage() {
   const { db, teacher } = await requireTeacher();
   const list = await classPostings(db, teacher.classId);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
+  const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
   return (
     <>
       <section className="card">
@@ -24,7 +25,7 @@ export default async function TeacherJobsPage() {
                 <input type="hidden" name="template" value={i} />
                 <div className="row" style={{ justifyContent: "space-between" }}><strong>{t.icon} {t.title}</strong><span className="money">{won(t.reward)}</span></div>
                 <p className="muted">{t.description}</p>
-                <small className="muted">{t.capacity}명 · {competencyNames(t.competencies)}</small>
+                <small className="muted">{t.capacity}명 · {worldName(t.worldKey)} · {competencyNames(t.competencies)}</small>
                 <button className="btn btn--ghost btn--small">이 공고 열기</button>
               </ActionForm>
             ))}
@@ -44,6 +45,7 @@ export default async function TeacherJobsPage() {
           <div className="row">
             <label className="field" style={{ width: 150 }}><span>보수(꿈)</span><input className="input" type="number" name="reward" min={POSTING.minReward} max={POSTING.maxReward} step={POSTING.rewardUnit} defaultValue={300} required /></label>
             <label className="field" style={{ width: 120 }}><span>모집 인원</span><input className="input" type="number" name="capacity" min={1} max={POSTING.maxCapacity} defaultValue={2} required /></label>
+            <label className="field" style={{ flex: 1, minWidth: 220 }}><span>직업 세계</span><select className="select" name="worldKey" required defaultValue=""><option value="" disabled>어떤 종류의 일인가요?</option>{JOB_WORLDS.map((w) => <option key={w.key} value={w.key}>{w.name}</option>)}</select></label>
           </div>
           <fieldset className="field" style={{ border: 0, padding: 0 }}>
             <span>기를 수 있는 역량 (1~2개 권장)</span>
@@ -61,7 +63,7 @@ export default async function TeacherJobsPage() {
               <strong>{p.icon} {p.title} <span className={`pill ${p.status === "open" ? "pill--leaf" : "pill--gray"}`}>{p.status === "open" ? "모집 중" : "마감"}</span></strong>
               <span className="row"><span className="money">{won(p.reward)}</span><span className="pill pill--gray">{p.applicants.length}/{p.capacity}명</span></span>
             </div>
-            <p className="muted">{p.description}</p>
+            <p className="muted">{p.description}{worldName(p.worldKey) ? ` · ${worldName(p.worldKey)}` : ""}</p>
             {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {APP_LABEL[a.status] ?? a.status}</span>)}</div> : null}
             <ActionForm action={postingStatusAction} inline>
               <input type="hidden" name="postingId" value={p.id} />

@@ -1,10 +1,11 @@
 // 학생 진행도를 모아 해금 규칙을 적용한다. 페이지를 열 때마다 불러도 안전하다(이미 열린 기능은 건너뜀).
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, competencyEvents, featureUnlocks, studentProgress, students, taskSubmissions, transactions } from "../db/schema.ts";
+import { classrooms, competencyEvents, featureUnlocks, studentBadges, studentProgress, students, taskSubmissions, transactions } from "../db/schema.ts";
 import { voyageDay, type VoyageDay } from "../../odyssey/calendar.ts";
 import { dueUnlocks, growthStage, type ProgressSnapshot } from "../../odyssey/unlocks.ts";
 import { isFeatureKey, type FeatureKey } from "../../odyssey/config.ts";
+import { awardBadges } from "./growth.ts";
 
 export async function classVoyage(db: Db, classId: string, today: string): Promise<VoyageDay> {
   const [row] = await db.select({ startDate: classrooms.startDate }).from(classrooms).where(eq(classrooms.id, classId));
@@ -18,6 +19,7 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
     .select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int` })
     .from(taskSubmissions)
     .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.status, "confirmed")));
+  const [badges] = await db.select({ n: sql<number>`count(*)::int` }).from(studentBadges).where(eq(studentBadges.studentId, studentId));
   return {
     basicTasksConfirmed: p?.basicTasksConfirmed ?? 0,
     postingsCompleted: p?.postingsCompleted ?? 0,
@@ -27,7 +29,7 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
     firstSavingDone: p?.firstSavingDone ?? false,
     savings: s?.savings ?? 0,
     savingGoalReached: p?.savingGoalReached ?? false,
-    badgesEarned: 0,
+    badgesEarned: badges?.n ?? 0,
     donations: p?.donationCount ?? 0,
     day,
   };
@@ -42,8 +44,9 @@ export function openFeatures(rows: { featureKey: string; teacherLocked: boolean 
   return new Set(rows.filter((r) => !r.teacherLocked && isFeatureKey(r.featureKey)).map((r) => r.featureKey as FeatureKey));
 }
 
-/** 해금 규칙을 적용하고 성장단계를 다시 계산한다. 새로 열린 기능을 돌려준다. */
+/** 배지를 지급한 뒤 해금 규칙을 적용하고 성장단계를 다시 계산한다. 새로 열린 기능을 돌려준다. */
 export async function syncUnlocks(db: Db, studentId: string, day: number): Promise<FeatureKey[]> {
+  await awardBadges(db, studentId, day);
   const rows = await unlockRows(db, studentId);
   const known = new Set(rows.map((r) => r.featureKey)); // 교사가 잠근 것도 자동으로 다시 열지 않는다
   const snapshot = await progressSnapshot(db, studentId, day);
@@ -54,7 +57,7 @@ export async function syncUnlocks(db: Db, studentId: string, day: number): Promi
       .onConflictDoNothing();
   }
   const open = openFeatures([...rows, ...due.map((d) => ({ featureKey: d.feature, teacherLocked: false }))]);
-  const stage = growthStage(open, snapshot.donations);
+  const stage = growthStage(open, snapshot.donations, snapshot.badgesEarned);
   await db.update(studentProgress).set({ growthStage: stage, updatedAt: new Date() }).where(eq(studentProgress.studentId, studentId));
   return due.map((d) => d.feature);
 }

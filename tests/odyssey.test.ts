@@ -69,11 +69,19 @@ test("메뉴에는 열린 기능과 다음 기능 최대 2개만, 진행도와 �
   assert.equal(menu.filter((m) => m.state === "open").length, 2);
 });
 
+test("조건을 채웠는데 선생님이 닫은 기능은 다음 기능으로 안내하지 않는다", () => {
+  const menu = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, badgesEarned: 2 }));
+  assert.ok(!menu.some((m) => m.feature === "badges" || m.feature === "job_board"));
+});
+
 test("성장단계는 해금 범위를 따른다", () => {
   assert.equal(growthStage(new Set(), 0), 1);
   assert.equal(growthStage(new Set(["wallet", "bank"]), 0), 2);
   assert.equal(growthStage(new Set(["wallet", "bank", "job_board"]), 0), 3);
-  assert.equal(growthStage(new Set(["wallet", "job_board", "competencies", "badges"]), 0), 5);
+  const found = new Set(["wallet", "job_board", "competencies", "badges"]);
+  assert.equal(growthStage(found, 0, 1), 4, "첫 배지만으로는 5단계가 되지 않음");
+  assert.equal(growthStage(found, 0, 3), 5);
+  assert.equal(growthStage(new Set([...found, "my_room"]), 0, 1), 5);
   assert.equal(growthStage(new Set(["wallet", "job_board", "competencies", "community_fund"]), 1), 6);
 });
 

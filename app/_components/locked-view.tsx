@@ -6,6 +6,17 @@ import type { Requirement } from "@/lib/odyssey/unlocks.ts";
 export function LockedView({ feature, requirement }: { feature: FeatureKey; requirement: Requirement & { floorDay: number | null } }) {
   const info = FEATURE_INFO[feature];
   const pct = requirement.target ? Math.round((requirement.current / requirement.target) * 100) : 0;
+  // 조건을 채웠는데 잠겨 있으면 선생님이 다시 잠근 것이다
+  if (requirement.current >= requirement.target) {
+    return (
+      <section className="card locked-page">
+        <span className="lock-icon" aria-hidden="true">🔒</span>
+        <h1 style={{ fontSize: 22 }}>지금은 {info.label} 메뉴를 쉬고 있어요</h1>
+        <p className="muted">선생님이 잠시 닫아 두었어요. 내 기록은 그대로 있으니 선생님께 여쭤보세요.</p>
+        <Link className="btn btn--ghost" href="/s">오늘의 항해로 돌아가기</Link>
+      </section>
+    );
+  }
   return (
     <section className="card locked-page">
       <span className="lock-icon" aria-hidden="true">🔒</span>

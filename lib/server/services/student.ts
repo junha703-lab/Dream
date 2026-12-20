@@ -14,7 +14,7 @@ export async function getStudent(db: Db, studentId: string) {
     .select({
       id: students.id, classId: students.classId, name: students.displayName, number: students.studentNumber,
       firstLogin: students.firstLogin, status: students.accountStatus, onboarded: students.onboarded,
-      cash: students.cash, savings: students.savings, jobCode: students.jobCode,
+      cash: students.cash, savings: students.savings, jobCode: students.jobCode, displayedBadgeKey: students.displayedBadgeKey,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
       stageOverride: studentProgress.stageOverride,
     })

@@ -104,14 +104,27 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
 export const GROWTH_STAGES = ["첫걸음", "생활 시작", "직업 탐험", "성장 발견", "나의 세계", "함께하는 사회"] as const;
 
 export const COMPETENCIES = [
-  { key: "self_management", name: "자기관리", color: "#d75d88" },
-  { key: "knowledge_information", name: "지식정보처리", color: "#8b6cc7" },
-  { key: "creative_thinking", name: "창의적 사고", color: "#f08a4b" },
-  { key: "aesthetic_emotion", name: "심미적 감성", color: "#e06f8f" },
-  { key: "collaborative_communication", name: "협력적 소통", color: "#2a9d75" },
-  { key: "community", name: "공동체", color: "#3f7bd9" },
+  { key: "self_management", name: "자기관리", color: "#d75d88", description: "내 삶과 진로를 스스로 계획하고 꾸준히 해 나가는 힘" },
+  { key: "knowledge_information", name: "지식정보처리", color: "#8b6cc7", description: "정보를 찾아 정확히 이해하고 문제를 푸는 데 쓰는 힘" },
+  { key: "creative_thinking", name: "창의적 사고", color: "#f08a4b", description: "아는 것과 경험을 엮어 새로운 것을 만들어 내는 힘" },
+  { key: "aesthetic_emotion", name: "심미적 감성", color: "#e06f8f", description: "느낌과 생각에 공감하고 아름다움을 즐기고 표현하는 힘" },
+  { key: "collaborative_communication", name: "협력적 소통", color: "#2a9d75", description: "서로 다른 생각을 듣고 내 생각을 전하며 함께 일하는 힘" },
+  { key: "community", name: "공동체", color: "#3f7bd9", description: "우리 모두를 위해 책임감 있게 참여하는 힘" },
 ] as const;
 export type CompetencyKey = (typeof COMPETENCIES)[number]["key"];
+
+/** 직업 세계. 기본직업과 공고가 어느 세계의 일인지 나타낸다 */
+export const JOB_WORLDS = [
+  { key: "help", name: "사람을 돕는 일", description: "배움과 마음을 살피며 서로의 성장을 돕는 세계", sortOrder: 1 },
+  { key: "make", name: "만들고 해결하는 일", description: "아이디어를 만들고 불편을 해결하는 세계", sortOrder: 2 },
+  { key: "info", name: "정보와 돈을 다루는 일", description: "정보와 경제 흐름을 정확히 다루는 세계", sortOrder: 3 },
+  { key: "express", name: "알리고 표현하는 일", description: "생각과 소식을 매력적으로 전하는 세계", sortOrder: 4 },
+  { key: "organize", name: "조직하고 운영하는 일", description: "사람과 일정을 연결해 함께 움직이는 세계", sortOrder: 5 },
+  { key: "space", name: "환경과 공간을 관리하는 일", description: "모두가 지내는 공간을 안전하고 쾌적하게 만드는 세계", sortOrder: 6 },
+] as const;
+export function isWorldKey(value: string): boolean {
+  return JOB_WORLDS.some((w) => w.key === value);
+}
 
 export const CURRENCY = "꿈";
 export function won(amount: number): string {
@@ -151,10 +164,10 @@ export const POSTING = {
 
 /** 선생님이 바로 열 수 있는 공고 예시 */
 export const POSTING_TEMPLATES = [
-  { icon: "📚", title: "학급 문고 정리", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 300, capacity: 2, competencies: { self_management: 1, community: 1 } },
-  { icon: "🖍️", title: "행사 포스터 만들기", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 400, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
-  { icon: "📢", title: "아침 안내 방송", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 300, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
-  { icon: "♻️", title: "분리수거 도우미", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 200, capacity: 2, competencies: { community: 1, self_management: 1 } },
-  { icon: "🔎", title: "교실 불편 조사", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 400, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
-  { icon: "🎂", title: "축하 카드 만들기", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 200, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+  { icon: "📚", title: "학급 문고 정리", worldKey: "info", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 300, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "🖍️", title: "행사 포스터 만들기", worldKey: "express", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 400, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
+  { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 300, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
+  { icon: "♻️", title: "분리수거 도우미", worldKey: "space", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 200, capacity: 2, competencies: { community: 1, self_management: 1 } },
+  { icon: "🔎", title: "교실 불편 조사", worldKey: "make", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 400, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
+  { icon: "🎂", title: "축하 카드 만들기", worldKey: "help", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 200, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
 ] as const;

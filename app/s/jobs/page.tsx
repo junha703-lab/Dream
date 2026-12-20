@@ -1,11 +1,12 @@
 import { requireFeature } from "@/lib/server/session.ts";
 import { jobBoard } from "@/lib/server/services/life.ts";
-import { COMPETENCIES, POSTING, won } from "@/lib/odyssey/config.ts";
+import { COMPETENCIES, JOB_WORLDS, POSTING, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { postingAction } from "../../actions.ts";
 
 const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name);
+const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
 const STATUS = { working: { label: "수행 중", pill: "pill--sun" }, submitted: { label: "확인 기다리는 중", pill: "pill--gray" }, confirmed: { label: "완료", pill: "pill--leaf" } } as const;
 
 export default async function JobsPage() {
@@ -66,7 +67,7 @@ export default async function JobsPage() {
               <article key={p.id} className="task-item">
                 <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="money">{won(p.reward)}</span></div>
                 <p className="muted">{p.description}</p>
-                <div className="row">{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
+                <div className="row">{worldName(p.worldKey) ? <span className="pill pill--sun">{worldName(p.worldKey)}</span> : null}{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
                 <ActionForm action={postingAction}>
                   <input type="hidden" name="op" value="apply" />
                   <input type="hidden" name="postingId" value={p.id} />

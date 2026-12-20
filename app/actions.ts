@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/server/db/client.ts";
 import { changeStudentPin, endSession, loginStudent, loginTeacher } from "@/lib/server/services/auth.ts";
 import { chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
-import { markUnlocksSeen } from "@/lib/server/services/progress.ts";
+import { markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
+import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
 import {
   bulkCreateStudents, changeStudentJob, resetStudentPin, resolveFlag, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
@@ -77,10 +78,20 @@ export async function bankAction(_prev: FormState, form: FormData): Promise<Form
   return { ok: true, message: text(form, "kind") === "withdraw" ? `${amount.toLocaleString()}꿈을 찾았어요.` : `${amount.toLocaleString()}꿈을 저축했어요.` };
 }
 
-export async function markUnlocksSeenAction(): Promise<void> {
+export async function markUnlocksSeenAction(badges: string[] = []): Promise<void> {
   const { db, student } = await requireStudent("app");
   await markUnlocksSeen(db, student.id);
+  await markBadgesSeen(db, student.id, Array.isArray(badges) ? badges.map(String).slice(0, 20) : []);
   revalidatePath("/s", "layout");
+}
+
+export async function displayBadgeAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student } = await requireStudent("app");
+  if (!openFeatures(await unlockRows(db, student.id)).has("badges")) return { ok: false, message: "지금은 배지가 잠겨 있어요." };
+  const result = await setDisplayedBadge(db, student.id, text(form, "badge") || null);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true };
 }
 
 // ── 교사 ──────────────────────────────────────────────
@@ -239,7 +250,7 @@ export async function createPostingAction(_prev: FormState, form: FormData): Pro
     input = { ...t, competencies: { ...t.competencies } as Record<string, number> };
   } else {
     const keys = form.getAll("competency").map(String).filter((k) => COMPETENCIES.some((c) => c.key === k));
-    input = { title: text(form, "title"), description: text(form, "description"), icon: text(form, "icon") || "🧭", reward: Number(text(form, "reward")), capacity: Number(text(form, "capacity")),
+    input = { title: text(form, "title"), description: text(form, "description"), icon: text(form, "icon") || "🧭", reward: Number(text(form, "reward")), capacity: Number(text(form, "capacity")), worldKey: text(form, "worldKey"),
       competencies: Object.fromEntries(keys.map((k) => [k, 1])) };
   }
   const result = await createPosting(db, teacher, input);

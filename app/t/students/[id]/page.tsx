@@ -4,6 +4,8 @@ import { requireTeacher } from "@/lib/server/session.ts";
 import { roster } from "@/lib/server/services/teacher.ts";
 import { jobChoices, mySubmissions } from "@/lib/server/services/student.ts";
 import { FEATURES, FEATURE_INFO, GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
+import { myBadges } from "@/lib/server/services/growth.ts";
+import { BADGE_INFO } from "@/lib/odyssey/badges.ts";
 import { studentAdminAction } from "../../../actions.ts";
 import { ActionForm } from "../../../_components/action-form.tsx";
 
@@ -12,7 +14,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
   const { db, teacher } = await requireTeacher();
   const student = (await roster(db, teacher.classId)).find((r) => r.id === id);
   if (!student) notFound();
-  const [jobs, subs] = await Promise.all([jobChoices(db, teacher.classId), mySubmissions(db, id, 10)]);
+  const [jobs, subs, badges] = await Promise.all([jobChoices(db, teacher.classId), mySubmissions(db, id, 10), myBadges(db, id)]);
   return (
     <>
       <Link href="/t/accounts" className="muted">← 학생 계정</Link>
@@ -20,6 +22,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
         <span className="eyebrow">학생 진행 상황</span>
         <h1 style={{ fontSize: 24 }}>{student.number}. {student.name}</h1>
         <p className="muted">{student.jobTitle ?? "직업 고르기 전"} · 기본업무 {student.tasks}회 · 공고 {student.postings}회 · 현금 {won(student.cash)} · 저축 {won(student.savings)}</p>
+        <div className="row" style={{ marginTop: 8 }}>{badges.length ? badges.map((b) => <span key={b.key} className="pill">{BADGE_INFO[b.key].icon} {BADGE_INFO[b.key].name}{b.day >= 1 ? ` · D${b.day}` : ""}</span>) : <span className="muted">받은 배지가 아직 없어요.</span>}</div>
       </section>
       <p className="notice notice--info">자동 규칙이 기본이에요. 아래 기능은 결석·기기 문제 같은 예외 상황에서만 사용하세요.</p>
       <div className="grid-2">

@@ -88,19 +88,25 @@ export function menuFor(unlocked: ReadonlySet<string>, progress: ProgressSnapsho
     const ratio = requirement.target ? requirement.current / requirement.target : 0;
     return { feature, requirement, order, ratio };
   });
-  candidates.sort((a, b) => b.ratio - a.ratio || a.order - b.order);
-  const next: MenuEntry[] = candidates.slice(0, maxNext).map(({ feature, requirement }) => ({ feature, state: "next" as const, requirement }));
+  // 조건을 채웠는데도 잠긴 기능은 선생님이 닫은 것이라 '다음 기능'으로 안내하지 않는다
+  const waiting = candidates.filter((c) => c.ratio < 1);
+  waiting.sort((a, b) => b.ratio - a.ratio || a.order - b.order);
+  const next: MenuEntry[] = waiting.slice(0, maxNext).map(({ feature, requirement }) => ({ feature, state: "next" as const, requirement }));
   // 원래 순서대로 보여 준다
   return [...open, ...next].sort((a, b) => FEATURES.indexOf(a.feature) - FEATURES.indexOf(b.feature));
 }
 
+/** 배지를 이만큼 모으면 마이룸이 없어도 5단계 */
+export const STAGE5_BADGES = 3;
+
 /** 성장단계(1~6). 순위가 아니라 어디까지 경험했는지를 나타낸다. */
-export function growthStage(unlocked: ReadonlySet<string>, donations: number): number {
+export function growthStage(unlocked: ReadonlySet<string>, donations: number, badgesEarned = 0): number {
   let stage = 1;
   if (unlocked.has("wallet")) stage = 2;
   if (unlocked.has("job_board")) stage = 3;
   if (unlocked.has("competencies")) stage = 4;
-  if (stage >= 4 && (unlocked.has("my_room") || unlocked.has("badges"))) stage = 5;
+  // 첫 배지는 첫 저축만 해도 받으므로, 배지로 5단계가 되려면 여러 경험이 쌓여야 한다
+  if (stage >= 4 && (unlocked.has("my_room") || badgesEarned >= STAGE5_BADGES)) stage = 5;
   if (stage >= 4 && unlocked.has("community_fund") && donations >= 1) stage = 6;
   return stage;
 }

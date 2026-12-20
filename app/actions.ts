@@ -6,6 +6,7 @@ import { getDb } from "@/lib/server/db/client.ts";
 import { changeStudentPin, endSession, loginStudent, loginTeacher } from "@/lib/server/services/auth.ts";
 import { chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
 import { markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
+import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate, saveReflection, saveTemplate, setSalaries } from "@/lib/server/services/journey.ts";
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
 import { donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
@@ -64,10 +65,11 @@ export async function finishOnboardingAction(): Promise<void> {
 
 export async function submitTaskAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, student, today } = await requireStudent("app");
-  const result = await submitTask(db, student.id, { taskKey: text(form, "taskKey"), summary: text(form, "summary"), evidenceUrl: text(form, "evidenceUrl") }, today);
+  const friend = text(form, "friendId") === "teacher" ? "" : text(form, "friendId");
+  const result = await submitTask(db, student.id, { taskKey: text(form, "taskKey"), summary: text(form, "summary"), evidenceUrl: text(form, "evidenceUrl"), friendId: friend }, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: "기록했어요! 선생님이 확인하면 완료돼요." };
+  return { ok: true, message: friend ? "기록했어요! 친구가 확인하면 완료돼요." : "기록했어요! 선생님이 확인하면 완료돼요." };
 }
 
 export async function bankAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -120,6 +122,45 @@ export async function donateAction(_prev: FormState, form: FormData): Promise<Fo
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true, message: result.achieved ? "우리 반 목표를 이뤘어요! 🎉" : `${amount.toLocaleString()}꿈을 보탰어요. 고마워요!` };
+}
+
+// ── 5단계: 친구 확인·이번 주 생각 (학생) ──────────────
+
+export async function friendReviewAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const decision = text(form, "decision") === "return" ? "return" : "confirm";
+  const result = await reviewAsFriend(db, student.id, text(form, "submissionId"), decision, text(form, "feedback"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: decision === "confirm" ? "확인했어요." : "다시 해 보라고 알려 줬어요." };
+}
+
+export async function reflectionAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const result = await saveReflection(db, student.id, text(form, "body"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: "이번 주 생각을 남겼어요." };
+}
+
+// ── 5단계: 주급·공고 템플릿 (교사) ────────────────────
+
+export async function salaryAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const input = Object.fromEntries([...form.entries()].filter(([key]) => key.startsWith("salary:")).map(([key, value]) => [key.slice(7), Number(value)]));
+  const result = await setSalaries(db, teacher.classId, input);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: "주급을 저장했어요. 다음 정산부터 적용돼요." };
+}
+
+export async function templateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const op = text(form, "op"); const id = text(form, "id");
+  const result = op === "save" ? await savePostingAsTemplate(db, teacher.classId, id) : op === "delete" ? await deleteTemplate(db, teacher.classId, id) : await openFromTemplate(db, teacher, id);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: op === "save" ? "템플릿으로 저장했어요." : op === "delete" ? "템플릿을 지웠어요." : "공고를 열었어요." };
 }
 
 // ── 4단계: 공동체 목표 (교사) ─────────────────────────
@@ -301,9 +342,10 @@ export async function createPostingAction(_prev: FormState, form: FormData): Pro
   }
   const result = await createPosting(db, teacher, input);
   if (!result.ok) return { ok: false, message: result.message };
+  const saved = text(form, "saveTemplate") ? await saveTemplate(db, teacher.classId, input) : null;
   revalidatePath("/t", "layout");
   revalidatePath("/s", "layout");
-  return { ok: true, message: `"${input.title}" 공고를 열었어요.` };
+  return { ok: true, message: `"${input.title}" 공고를 열었어요.${saved ? (saved.ok ? " 템플릿으로도 저장했어요." : ` 템플릿은 저장하지 못했어요: ${saved.message}`) : ""}` };
 }
 
 export async function postingStatusAction(_prev: FormState, form: FormData): Promise<FormState> {

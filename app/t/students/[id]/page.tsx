@@ -6,6 +6,8 @@ import { jobChoices, mySubmissions } from "@/lib/server/services/student.ts";
 import { FEATURES, FEATURE_INFO, GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
 import { myBadges } from "@/lib/server/services/growth.ts";
 import { BADGE_INFO } from "@/lib/odyssey/badges.ts";
+import { myReflections } from "@/lib/server/services/journey.ts";
+import { weeklyQuestion } from "@/lib/odyssey/journey.ts";
 import { studentAdminAction } from "../../../actions.ts";
 import { ActionForm } from "../../../_components/action-form.tsx";
 
@@ -14,7 +16,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
   const { db, teacher } = await requireTeacher();
   const student = (await roster(db, teacher.classId)).find((r) => r.id === id);
   if (!student) notFound();
-  const [jobs, subs, badges] = await Promise.all([jobChoices(db, teacher.classId), mySubmissions(db, id, 10), myBadges(db, id)]);
+  const [jobs, subs, badges, thoughts] = await Promise.all([jobChoices(db, teacher.classId), mySubmissions(db, id, 10), myBadges(db, id), myReflections(db, id)]);
   return (
     <>
       <Link href="/t/accounts" className="muted">← 학생 계정</Link>
@@ -69,6 +71,10 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">최근 업무 기록</span></div></div>
         {subs.length ? <div className="submission-list">{subs.map((s) => <div key={s.id} className="submission"><span><strong>{s.title}</strong> · D{s.day} · {s.summary}</span><span className="pill pill--gray">{s.status === "confirmed" ? "확인" : s.status === "pending" ? "대기" : "돌려보냄"}</span></div>)}</div> : <p className="muted">아직 기록이 없어요.</p>}
+      </section>
+      <section className="card stack">
+        <div><span className="eyebrow">이번 주 생각</span></div>
+        {thoughts.length ? thoughts.map((t) => <div key={t.week} className="thought"><small className="muted">{t.week}주차 · {weeklyQuestion(t.week)}</small><p>{t.body}</p></div>) : <p className="muted">아직 쓴 생각이 없어요.</p>}
       </section>
     </>
   );

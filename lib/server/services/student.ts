@@ -1,7 +1,8 @@
 // 학생이 하는 일: 직업 고르기, 기본업무 제출, 저축·찾기. 모든 함수는 로그인한 학생 ID만 받는다.
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
 import { ECONOMY } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
@@ -17,11 +18,13 @@ export async function getStudent(db: Db, studentId: string) {
       cash: students.cash, savings: students.savings, jobCode: students.jobCode, displayedBadgeKey: students.displayedBadgeKey,
       avatarHair: students.avatarHair, avatarBackground: students.avatarBackground,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
+      salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int`,
       stageOverride: studentProgress.stageOverride,
     })
     .from(students)
     .leftJoin(jobs, eq(jobs.code, students.jobCode))
     .leftJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey))
+    .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode)))
     .leftJoin(studentProgress, eq(studentProgress.studentId, students.id))
     .where(eq(students.id, studentId));
   return row ?? null;
@@ -63,15 +66,22 @@ export async function tasksForJob(db: Db, jobCode: string | null) {
   return db.select().from(basicJobTasks).where(eq(basicJobTasks.jobCode, jobCode)).orderBy(basicJobTasks.sortOrder);
 }
 
+/** 친구 확인을 부탁할 수 있는 우리 반 친구(이름만) */
+export async function classmates(db: Db, studentId: string, classId: string) {
+  return db.select({ id: students.id, name: students.displayName }).from(students)
+    .where(and(eq(students.classId, classId), ne(students.id, studentId), eq(students.accountStatus, "active"), eq(students.onboarded, true))).orderBy(asc(students.studentNumber));
+}
+
 export async function mySubmissions(db: Db, studentId: string, limit = 10) {
-  return db.select({ id: taskSubmissions.id, taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, summary: taskSubmissions.summary, status: taskSubmissions.status, day: taskSubmissions.day, feedback: taskSubmissions.feedback, submittedAt: taskSubmissions.submittedAt })
-    .from(taskSubmissions).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+  const friend = alias(students, "friend");
+  return db.select({ id: taskSubmissions.id, taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, summary: taskSubmissions.summary, status: taskSubmissions.status, day: taskSubmissions.day, feedback: taskSubmissions.feedback, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName })
+    .from(taskSubmissions).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey)).leftJoin(friend, eq(friend.id, taskSubmissions.verifierStudentId))
     .where(eq(taskSubmissions.studentId, studentId)).orderBy(desc(taskSubmissions.submittedAt)).limit(limit);
 }
 
 export const DAILY_SUBMISSION_LIMIT = 2;
 
-export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; evidenceUrl?: string }, today: string): Promise<Result> {
+export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; evidenceUrl?: string; friendId?: string }, today: string): Promise<Result> {
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const voyage = await classVoyage(db, student.classId, today);
@@ -86,13 +96,19 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
   let evidenceUrl: string | null = input.evidenceUrl?.trim() || null;
   if (evidenceUrl && !/^https:\/\/\S+$/.test(evidenceUrl)) return { ok: false, message: "링크는 https://로 시작해야 해요." };
   if (evidenceUrl && evidenceUrl.length > 500) evidenceUrl = null;
+  // 친구와 함께하는 업무만 친구에게 확인을 부탁할 수 있다. 고르지 않으면 선생님이 확인한다
+  const friendId = input.friendId || null;
+  if (friendId) {
+    if (task.proofMode !== "peer") return { ok: false, message: "이 업무는 선생님이 확인해요." };
+    if (!(await classmates(db, studentId, student.classId)).some((f) => f.id === friendId)) return { ok: false, message: "함께한 친구를 다시 골라 주세요." };
+  }
   const [pending] = await db.select({ n: count() }).from(taskSubmissions)
     .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.taskKey, task.key), eq(taskSubmissions.status, "pending")));
   if (pending.n > 0) return { ok: false, message: "이 업무는 이미 확인을 기다리고 있어요." };
   const [todayCount] = await db.select({ n: count() }).from(taskSubmissions)
     .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day)));
   if (todayCount.n >= DAILY_SUBMISSION_LIMIT) return { ok: false, message: `기본업무는 하루에 ${DAILY_SUBMISSION_LIMIT}번까지 기록해요.` };
-  await db.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, evidenceUrl, day: voyage.day, week: voyage.week });
+  await db.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, evidenceUrl, verifierStudentId: friendId, day: voyage.day, week: voyage.week });
   return { ok: true };
 }
 

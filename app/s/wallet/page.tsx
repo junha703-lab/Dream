@@ -12,7 +12,7 @@ export default async function WalletPage() {
   return (
     <>
       <div className="grid-2">
-        <section className="card"><span className="eyebrow">지금 가진 현금</span><p className="big-number">{won(student.cash)}</p><p className="muted">일해서 번 돈이에요. 은행에 저축하면 이자가 붙어요.</p></section>
+        <section className="card"><span className="eyebrow">지금 가진 현금</span><p className="big-number">{won(student.cash)}</p><p className="muted">{student.jobTitle} 주급은 {won(student.salary)}이에요. 그 주에 기본업무를 확인받으면 금요일 정산 때 들어와요.</p></section>
         <section className="card"><span className="eyebrow">저축한 돈</span><p className="big-number">{won(student.savings)}</p><p className="muted">매주 금요일 정산 때 이자가 붙어요.</p></section>
       </div>
       <section className="card">

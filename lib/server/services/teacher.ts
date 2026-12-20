@@ -1,7 +1,8 @@
 // 교사가 하는 일. 모든 함수는 교사의 학급(classId) 안에서만 동작한다.
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classrooms, competencyEvents, credentials, featureUnlocks, jobs, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
 import { hashPin, randomPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
@@ -146,23 +147,31 @@ export async function roster(db: Db, classId: string) {
 }
 export type RosterRow = Awaited<ReturnType<typeof roster>>[number];
 
+/** 확인을 기다리는 업무. 친구에게 부탁한 업무도 선생님이 대신 확인할 수 있다 */
 export async function pendingSubmissions(db: Db, classId: string) {
-  return db.select({ id: taskSubmissions.id, studentName: students.displayName, studentNumber: students.studentNumber, title: basicJobTasks.title, proofMode: basicJobTasks.proofMode, summary: taskSubmissions.summary, evidenceUrl: taskSubmissions.evidenceUrl, day: taskSubmissions.day, submittedAt: taskSubmissions.submittedAt })
+  const friend = alias(students, "friend");
+  return db.select({ id: taskSubmissions.id, studentName: students.displayName, studentNumber: students.studentNumber, title: basicJobTasks.title, proofMode: basicJobTasks.proofMode, summary: taskSubmissions.summary, evidenceUrl: taskSubmissions.evidenceUrl, day: taskSubmissions.day, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName })
     .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+    .leftJoin(friend, eq(friend.id, taskSubmissions.verifierStudentId))
     .where(and(eq(students.classId, classId), eq(taskSubmissions.status, "pending"))).orderBy(asc(taskSubmissions.submittedAt));
 }
 
-/** 기본업무 확인. 확인되면 진행도·역량이 쌓이고, 첫 확인이면 첫 월급이 들어간다. */
 export async function reviewSubmission(db: Db, teacher: { id: string; classId: string }, submissionId: string, decision: "confirm" | "return", feedback: string, today: string): Promise<Result<{ firstSalary: boolean }>> {
   const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, jobCode: basicJobTasks.jobCode, classId: students.classId })
     .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
     .where(eq(taskSubmissions.id, submissionId));
   if (!sub || sub.classId !== teacher.classId) return { ok: false, message: "우리 반 제출이 아니에요." };
+  return decideSubmission(db, sub, teacher.id, decision, feedback, (await classVoyage(db, teacher.classId, today)).day);
+}
+
+/** 기본업무 확인(선생님·친구 공통). 확인되면 진행도·역량이 쌓이고, 첫 확인이면 첫 월급이 들어간다. 확인할 자격은 부르는 쪽에서 먼저 살핀다 */
+export async function decideSubmission(db: Db, sub: { id: string; studentId: string; status: string; jobCode: string }, reviewerId: string, decision: "confirm" | "return", feedback: string, day: number): Promise<Result<{ firstSalary: boolean }>> {
+  const submissionId = sub.id;
   if (sub.status !== "pending") return { ok: false, message: "이미 처리한 제출이에요." };
   if (decision === "return" && feedback.trim().length < 2) return { ok: false, message: "돌려보내는 까닭을 짧게 적어 주세요." };
   let firstSalary = false;
   await db.transaction(async (tx) => {
-    const updated = await tx.update(taskSubmissions).set({ status: decision === "confirm" ? "confirmed" : "returned", reviewedAt: new Date(), reviewerId: teacher.id, feedback: feedback.trim() || null })
+    const updated = await tx.update(taskSubmissions).set({ status: decision === "confirm" ? "confirmed" : "returned", reviewedAt: new Date(), reviewerId, feedback: feedback.trim() || null })
       .where(and(eq(taskSubmissions.id, submissionId), eq(taskSubmissions.status, "pending"))).returning({ id: taskSubmissions.id });
     if (!updated.length || decision !== "confirm") return;
     const [progress] = await tx.update(studentProgress).set({ basicTasksConfirmed: sql`${studentProgress.basicTasksConfirmed} + 1`, updatedAt: new Date() })
@@ -175,8 +184,7 @@ export async function reviewSubmission(db: Db, teacher: { id: string; classId: s
       await tx.update(studentProgress).set({ firstSalaryReceived: true }).where(eq(studentProgress.studentId, sub.studentId));
     }
   });
-  const voyage = await classVoyage(db, teacher.classId, today);
-  await syncUnlocks(db, sub.studentId, voyage.day);
+  await syncUnlocks(db, sub.studentId, day);
   return { ok: true, firstSalary };
 }
 
@@ -202,12 +210,13 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
-    const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, salary: jobs.salary })
-      .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode)).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
+    const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int` })
+      .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode))
+      .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode))).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
     const { rents, usesSeats } = await rentByStudent(t, teacher.classId);
     for (const s of list) {
       const tasks = await weekTasksConfirmed(t, s.id, week);
-      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary ?? ECONOMY.weeklySalary });
+      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary });
       if (r.salary) { await applyMoney(t, { studentId: s.id, kind: "salary", cashDelta: r.salary, memo: `${week}주차 주급`, idempotencyKey: `salary:${week}:${s.id}` }); paid += 1; }
       if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: `rent:${week}:${s.id}` });
       if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });

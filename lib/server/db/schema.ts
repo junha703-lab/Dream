@@ -180,13 +180,32 @@ export const taskSubmissions = pgTable("task_submissions", {
   evidenceUrl: text("evidence_url"),
   /** pending | confirmed | returned */
   status: text("status").notNull().default("pending"),
+  /** 확인을 부탁한 친구. 비어 있으면 선생님이 확인한다 */
+  verifierStudentId: uuid("verifier_student_id").references(() => students.id, { onDelete: "set null" }),
   day: integer("day").notNull(),
   week: integer("week").notNull(),
   submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewerId: uuid("reviewer_id"),
   feedback: text("feedback"),
-}, (t) => [index("task_submissions_student_idx").on(t.studentId), index("task_submissions_status_idx").on(t.status)]);
+}, (t) => [index("task_submissions_student_idx").on(t.studentId), index("task_submissions_status_idx").on(t.status), index("task_submissions_verifier_idx").on(t.verifierStudentId)]);
+
+/** 학급별 직업 주급. 없으면 jobs.salary를 쓴다 */
+export const classJobSalaries = pgTable("class_job_salaries", {
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  jobCode: text("job_code").notNull().references(() => jobs.code),
+  salary: integer("salary").notNull(),
+  updatedAt: updatedAt(),
+}, (t) => [primaryKey({ columns: [t.classId, t.jobCode] })]);
+
+/** 이번 주 생각. 본인과 선생님만 본다(6주차 문장은 수료 카드에 들어감) */
+export const weeklyReflections = pgTable("weekly_reflections", {
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  week: integer("week").notNull(),
+  body: text("body").notNull(),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [primaryKey({ columns: [t.studentId, t.week] })]);
 
 /** 돈 원장. 모든 금액 변화는 여기에 한 줄씩 남는다 */
 export const transactions = pgTable("transactions", {
@@ -274,6 +293,20 @@ export const postings = pgTable("postings", {
   createdBy: uuid("created_by"),
   createdAt: createdAt(),
 }, (t) => [index("postings_class_idx").on(t.classId)]);
+
+/** 선생님이 저장해 둔 공고 템플릿. 같은 이름은 하나만 */
+export const postingTemplates = pgTable("posting_templates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull().default("🧭"),
+  worldKey: text("world_key").notNull().references(() => jobWorlds.key),
+  reward: integer("reward").notNull(),
+  capacity: integer("capacity").notNull().default(1),
+  competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("posting_templates_class_title_idx").on(t.classId, t.title)]);
 
 /** 공고 지원·수행 기록. working → submitted → confirmed (돌려보내면 다시 working) / cancelled */
 export const postingApplications = pgTable("posting_applications", {

@@ -1,15 +1,16 @@
 import Link from "next/link";
 import { requireTeacher } from "@/lib/server/session.ts";
+import { postingTemplateList } from "@/lib/server/services/journey.ts";
 import { classPostings } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
-import { createPostingAction, postingStatusAction } from "../../actions.ts";
+import { createPostingAction, postingStatusAction, templateAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 
 const APP_LABEL: Record<string, string> = { working: "수행 중", submitted: "확인 대기", confirmed: "완료" };
 
 export default async function TeacherJobsPage() {
   const { db, teacher } = await requireTeacher();
-  const list = await classPostings(db, teacher.classId);
+  const [list, templates] = await Promise.all([classPostings(db, teacher.classId), postingTemplateList(db, teacher.classId)]);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
   const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
   return (
@@ -18,6 +19,22 @@ export default async function TeacherJobsPage() {
         <div className="card-title"><div><span className="eyebrow">🧭 일자리 공고</span><h1 style={{ fontSize: 22 }}>다른 직업의 일을 공고로 열어요</h1>
           <p className="muted">학생은 기본업무를 2번 확인받으면(늦어도 D10) 공고를 볼 수 있어요. 학생이 결과를 제출하면 <Link href="/t/review">업무 확인</Link>에서 확인하고, 확인하면 보수가 바로 들어가요.</p></div></div>
         <div className="stack">
+          {templates.length ? (
+            <>
+              <strong>내 템플릿</strong>
+              <div className="posting-grid">
+                {templates.map((t) => (
+                  <ActionForm key={t.id} action={templateAction} className="task-item">
+                    <input type="hidden" name="id" value={t.id} />
+                    <div className="row" style={{ justifyContent: "space-between" }}><strong>{t.icon} {t.title}</strong><span className="money">{won(t.reward)}</span></div>
+                    <p className="muted">{t.description}</p>
+                    <small className="muted">{t.capacity}명 · {worldName(t.worldKey)} · {competencyNames(t.competencies)}</small>
+                    <div className="row"><button className="btn btn--ghost btn--small" name="op" value="open">이 공고 열기</button><button className="btn btn--ghost btn--small" name="op" value="delete" aria-label={`${t.title} 템플릿 지우기`}>지우기</button></div>
+                  </ActionForm>
+                ))}
+              </div>
+            </>
+          ) : null}
           <strong>예시로 바로 열기</strong>
           <div className="posting-grid">
             {POSTING_TEMPLATES.map((t, i) => (
@@ -51,6 +68,7 @@ export default async function TeacherJobsPage() {
             <span>기를 수 있는 역량 (1~2개 권장)</span>
             <div className="row">{COMPETENCIES.map((c) => <label key={c.key} className="pill pill--gray"><input type="checkbox" name="competency" value={c.key} /> {c.name}</label>)}</div>
           </fieldset>
+          <label className="row"><input type="checkbox" name="saveTemplate" value="1" /> 다음에도 쓰게 템플릿으로 저장 (같은 이름이면 새 내용으로 바뀌어요)</label>
           <button className="btn">공고 열기</button>
         </ActionForm>
       </section>
@@ -69,7 +87,8 @@ export default async function TeacherJobsPage() {
               <input type="hidden" name="postingId" value={p.id} />
               <input type="hidden" name="status" value={p.status === "open" ? "closed" : "open"} />
               <button className="btn btn--ghost btn--small">{p.status === "open" ? "마감하기" : "다시 열기"}</button>
-            </ActionForm>
+            </ActionForm>{" "}
+            {p.worldKey && !templates.some((t) => t.title === p.title) ? <ActionForm action={templateAction} inline><input type="hidden" name="id" value={p.id} /><button className="btn btn--ghost btn--small" name="op" value="save">템플릿으로 저장</button></ActionForm> : null}
           </article>
         )) : <p className="muted">아직 연 공고가 없어요.</p>}
       </section>

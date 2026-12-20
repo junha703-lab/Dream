@@ -54,7 +54,7 @@ export function AccountTools({ classCode, students }: { classCode: string; stude
           <textarea className="textarea" name="roster" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={"1 김민준\n2 박서윤\n3 이지우"} aria-label="학생 명단" />
           <p className="muted">{preview.rows.length}명 준비{preview.invalid.length ? ` · 읽을 수 없는 줄 ${preview.invalid.length}개` : ""}</p>
           {bulk.message ? <p className={`notice ${bulk.ok ? "notice--ok" : "notice--error"}`}>{bulk.message}{bulk.skipped?.length ? ` 건너뜀: ${bulk.skipped.join(", ")}` : ""}</p> : null}
-          <button className="btn" disabled={bulkPending || !preview.rows.length}>{bulkPending ? "만드는 중…" : `${preview.rows.length || ""}명 계정 만들기`}</button>
+          <button className="btn" disabled={bulkPending || !preview.rows.length}>{bulkPending ? "만드는 중…" : preview.rows.length ? `${preview.rows.length}명 계정 만들기` : "계정 만들기"}</button>
         </form>
         <form action={resetAction} className="card stack" onSubmit={(e) => { if (!window.confirm("이 학생의 PIN을 초기화할까요? 지금 쓰는 PIN은 더 이상 쓸 수 없어요.")) e.preventDefault(); }}>
           <div><span className="eyebrow">PIN을 잊어버렸을 때</span><h2 style={{ fontSize: 19 }}>PIN 초기화 / 임시 PIN 재발급</h2><p className="muted">새 임시 PIN을 만들고, 학생은 다음 로그인 때 다시 자기 PIN을 정해요. 로그인 중이던 기기도 로그아웃돼요.</p></div>

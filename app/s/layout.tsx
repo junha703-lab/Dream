@@ -22,7 +22,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   ];
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const unseen = (await unseenUnlocks(db, student.id)).map((f) => ({ feature: f, label: FEATURE_INFO[f].label, voyage: FEATURE_INFO[f].voyage, message: FEATURE_INFO[f].unlockMessage, path: FEATURE_INFO[f].path }));
-  const stage = growthStage(open, progress.donations);
+  const stage = student.stageOverride ?? growthStage(open, progress.donations);
   return (
     <div className="app-shell">
       <aside className="side-nav" aria-label="학생 메뉴">
@@ -47,7 +47,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
         </main>
       </div>
       <nav className="bottom-nav" aria-label="학생 메뉴"><StudentNav items={items.filter((i) => !i.next)} variant="bottom" /></nav>
-      <UnlockCelebration unlocks={unseen} />
+      {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}
+      <UnlockCelebration key={unseen.map((u) => u.feature).join()} unlocks={unseen} />
     </div>
   );
 }

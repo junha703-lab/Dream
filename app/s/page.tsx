@@ -15,7 +15,7 @@ export default async function TodayPage() {
   const tasks = await tasksForJob(db, student.jobCode);
   const subs = await mySubmissions(db, student.id, 8);
   const pendingKeys = new Set(subs.filter((s) => s.status === "pending").map((s) => s.taskKey));
-  const stage = growthStage(open, progress.donations);
+  const stage = student.stageOverride ?? growthStage(open, progress.donations);
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
     voyage.phase === "finished" ? "40일 항해가 끝났어요. 수고했어요!" :

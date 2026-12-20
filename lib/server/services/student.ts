@@ -16,10 +16,12 @@ export async function getStudent(db: Db, studentId: string) {
       firstLogin: students.firstLogin, status: students.accountStatus, onboarded: students.onboarded,
       cash: students.cash, savings: students.savings, jobCode: students.jobCode,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
+      stageOverride: studentProgress.stageOverride,
     })
     .from(students)
     .leftJoin(jobs, eq(jobs.code, students.jobCode))
     .leftJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey))
+    .leftJoin(studentProgress, eq(studentProgress.studentId, students.id))
     .where(eq(students.id, studentId));
   return row ?? null;
 }

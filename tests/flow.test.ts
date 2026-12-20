@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite, type Db } from "../lib/server/db/client.ts";
 import { credentials, students } from "../lib/server/db/schema.ts";
 import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
-import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
+import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { openFeatures, syncUnlocks, unlockRows, unseenUnlocks } from "../lib/server/services/progress.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
@@ -159,4 +159,27 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "같은 주는 한 번만");
   const [s] = await db.select().from(students).where(eq(students.id, a));
   assert.equal(s.savings, 0);
+});
+
+test("교사 예외: 성장단계 조정은 학생 화면 값에도 반영, 직업을 비우면 직업 고르기부터 다시", async () => {
+  const { db, classId } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }]);
+  assert.ok(created.ok);
+  const id = created.issued[0].studentId;
+  assert.ok((await chooseJob(db, id, "reporter")).ok);
+  await finishOnboarding(db, id);
+  assert.ok((await setStageOverride(db, classId, id, 5)).ok);
+  assert.equal((await getStudent(db, id))?.stageOverride, 5);
+  assert.ok((await changeStudentJob(db, classId, id, "banker")).ok);
+  assert.equal((await getStudent(db, id))?.onboarded, true, "다른 직업으로 바꾸면 그대로 이어감");
+  assert.ok((await changeStudentJob(db, classId, id, null)).ok);
+  assert.equal((await getStudent(db, id))?.onboarded, false);
+  assert.ok((await chooseJob(db, id, "reporter")).ok, "다시 고를 수 있음");
+});
+
+test("운영 DB 준비 스크립트: 한글 경로에서도 마이그레이션 폴더를 찾는다", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const script = await readFile(new URL("../scripts/setup-db.ts", import.meta.url), "utf8");
+  assert.ok(script.includes("fileURLToPath(new URL(\"../drizzle\""));
+  assert.ok(!script.includes(".pathname"));
 });

@@ -120,6 +120,9 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
 
   const appB = (await jobBoard(db, b, classId)).mine[0].application!;
   assert.equal((await submitApplication(db, c, appB.id, { summary: "남의 공고 제출" }, day(11))).ok, false, "다른 학생 제출 불가");
+  await setFeature(db, classId, b, "job_board", false);
+  assert.equal((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(11))).ok, false, "선생님이 다시 잠그면 제출도 막힘");
+  await setFeature(db, classId, b, "job_board", true);
   assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(11))).ok);
   const [pending] = await pendingApplications(db, classId);
   assert.ok((await reviewApplication(db, teacher, pending.id, "return", "사진을 붙여 주세요", day(11))).ok);

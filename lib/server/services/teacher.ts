@@ -113,7 +113,8 @@ export async function setStageOverride(db: Db, classId: string, studentId: strin
 export async function changeStudentJob(db: Db, classId: string, studentId: string, jobCode: string | null): Promise<Result> {
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
   if (jobCode) { const [job] = await db.select().from(jobs).where(eq(jobs.code, jobCode)); if (!job) return { ok: false, message: "직업을 확인해 주세요." }; }
-  await db.update(students).set({ jobCode, updatedAt: new Date() }).where(eq(students.id, studentId));
+  // 직업을 비우면 다음 접속 때 직업 고르기(/welcome)부터 다시 한다
+  await db.update(students).set({ jobCode, ...(jobCode ? {} : { onboarded: false }), updatedAt: new Date() }).where(eq(students.id, studentId));
   return { ok: true };
 }
 

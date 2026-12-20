@@ -3,6 +3,7 @@
 //   $env:DATABASE_URL = "postgresql://..."   # Supabase의 Session pooler(5432) 주소를 권장
 //   node scripts/setup-db.ts                                   # 마이그레이션과 목록만
 //   node scripts/setup-db.ts 603 "6학년 3반" 담임 13572468     # 학급코드 학급이름 선생님이름 선생님PIN(4~8자리)
+import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -21,7 +22,7 @@ if (!url) {
 const client = postgres(url, { prepare: false, max: 1 });
 const db = drizzle(client, { schema });
 try {
-  await migrate(db, { migrationsFolder: new URL("../drizzle", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1") });
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
   console.log("✓ 마이그레이션 적용");
   await ensureCatalog(db as unknown as Db);
   console.log("✓ 직업 세계·직업·기본업무 목록");

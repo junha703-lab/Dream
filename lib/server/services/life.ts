@@ -218,6 +218,7 @@ export async function cancelApplication(db: Db, studentId: string, applicationId
 }
 
 export async function submitApplication(db: Db, studentId: string, applicationId: string, input: { summary: string; evidenceUrl?: string }, today: string): Promise<Result> {
+  if (!(await hasFeature(db, studentId, "job_board"))) return { ok: false, message: "지금은 일자리 공고가 잠겨 있어요." };
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const voyage = await classVoyage(db, student.classId, today);

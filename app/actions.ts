@@ -7,6 +7,7 @@ import { changeStudentPin, endSession, loginStudent, loginTeacher } from "@/lib/
 import { chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
 import { markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
+import { donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
   bulkCreateStudents, changeStudentJob, resetStudentPin, resolveFlag, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
@@ -92,6 +93,51 @@ export async function displayBadgeAction(_prev: FormState, form: FormData): Prom
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true };
+}
+
+// ── 4단계: 마이룸·캐릭터·공동체기금 (학생) ─────────────
+
+export async function roomAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student } = await requireStudent("app");
+  const result = await toggleRoomItem(db, student.id, text(form, "item"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true };
+}
+
+export async function avatarAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student } = await requireStudent("app");
+  const result = await updateAvatar(db, student.id, { hair: text(form, "hair"), background: text(form, "background") });
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: "내 모습을 저장했어요." };
+}
+
+export async function donateAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const amount = Number(text(form, "amount"));
+  const result = await donate(db, student.id, text(form, "goalId"), amount, today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: result.achieved ? "우리 반 목표를 이뤘어요! 🎉" : `${amount.toLocaleString()}꿈을 보탰어요. 고마워요!` };
+}
+
+// ── 4단계: 공동체 목표 (교사) ─────────────────────────
+
+export async function saveGoalAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await saveGoal(db, teacher.classId, { title: text(form, "title"), description: text(form, "description"), target: Number(text(form, "target")), minDonations: Number(text(form, "minDonations")) });
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: result.achieved ? "저장했어요. 조건이 모두 채워져 목표를 이뤘어요!" : result.created ? "우리 반 목표를 정했어요." : "목표를 고쳤어요." };
+}
+
+export async function finishGoalAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await finishGoal(db, teacher.classId, text(form, "goalId"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: "목표 달성으로 마무리했어요." };
 }
 
 // ── 교사 ──────────────────────────────────────────────

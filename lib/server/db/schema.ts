@@ -39,6 +39,9 @@ export const students = pgTable("students", {
   onboarded: boolean("onboarded").notNull().default(false),
   /** 이름 옆에 보여 줄 대표 배지(받은 배지만) */
   displayedBadgeKey: text("displayed_badge_key"),
+  /** 캐릭터 모습(lib/odyssey/world.ts AVATAR_*) */
+  avatarHair: text("avatar_hair").notNull().default("short"),
+  avatarBackground: text("avatar_background").notNull().default("sky"),
   cash: integer("cash").notNull().default(0),
   savings: integer("savings").notNull().default(0),
   createdAt: createdAt(),
@@ -108,6 +111,37 @@ export const studentBadges = pgTable("student_badges", {
   /** 학생이 배지 축하를 본 시각 */
   seenAt: timestamp("seen_at", { withTimezone: true }),
 }, (t) => [primaryKey({ columns: [t.studentId, t.badgeKey] })]);
+
+/** 마이룸에 놓은 소품. 자리(slot)마다 하나, 기본 소품은 저장하지 않는다(lib/odyssey/world.ts) */
+export const studentRoom = pgTable("student_room", {
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  slot: text("slot").notNull(),
+  itemKey: text("item_key").notNull(),
+  equippedAt: timestamp("equipped_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.studentId, t.slot] })]);
+
+/** 우리 반 공동체 목표. 진행 중인 목표는 학급에 하나뿐 */
+export const communityGoals = pgTable("community_goals", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  targetAmount: integer("target_amount").notNull(),
+  /** 모든 학생이 이 횟수만큼 참여해야 달성 */
+  minDonations: integer("min_donations_per_student").notNull().default(2),
+  /** active | achieved */
+  status: text("status").notNull().default("active"),
+  achievedAt: timestamp("achieved_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("community_goals_class_idx").on(t.classId), uniqueIndex("community_goals_one_active_idx").on(t.classId).where(sql`status = 'active'`)]);
+
+export const donations = pgTable("donations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  goalId: uuid("goal_id").notNull().references(() => communityGoals.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  amount: integer("amount").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("donations_goal_student_idx").on(t.goalId, t.studentId)]);
 
 export const jobWorlds = pgTable("job_worlds", {
   key: text("key").primaryKey(),

@@ -8,6 +8,7 @@ import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
 import { weekTasksConfirmed, type Result } from "./student.ts";
 import { rentByStudent } from "./life.ts";
+import { refreshGoal } from "./world.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
 import { ECONOMY, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
@@ -89,7 +90,10 @@ export async function resetStudentPin(db: Db, classId: string, studentId: string
 export async function setStudentStatus(db: Db, classId: string, studentId: string, status: "active" | "disabled"): Promise<Result> {
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
   await db.update(students).set({ accountStatus: status, updatedAt: new Date() }).where(eq(students.id, studentId));
-  if (status === "disabled") await endAllSessions(db, studentId);
+  if (status === "disabled") {
+    await endAllSessions(db, studentId);
+    await refreshGoal(db, classId); // 남은 학생이 모두 참여했다면 공동체 목표가 이뤄진다
+  }
   else await db.update(credentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(credentials.userId, studentId));
   return { ok: true };
 }

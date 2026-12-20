@@ -1,11 +1,11 @@
-// 아직 화면을 만들지 않은 기능(4~5단계). 잠겨 있으면 데이터 없이 잠금 안내만 보여 준다.
+// 아직 화면을 만들지 않은 기능(5단계). 잠겨 있으면 데이터 없이 잠금 안내만 보여 준다.
 import { notFound } from "next/navigation";
 import { requireFeature } from "@/lib/server/session.ts";
 import { FEATURE_INFO, type FeatureKey } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 
 const BY_SEGMENT: Record<string, FeatureKey> = {
-  "my-room": "my_room", community: "community_fund", log: "voyage_log",
+  log: "voyage_log",
 };
 
 export default async function FeaturePage({ params }: { params: Promise<{ feature: string }> }) {

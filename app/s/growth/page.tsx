@@ -3,6 +3,8 @@ import { requireFeature } from "@/lib/server/session.ts";
 import { competencyStory, worldCounts } from "@/lib/server/services/growth.ts";
 import { COMPETENCIES, JOB_WORLDS, josa } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { AvatarEditor } from "../../_components/avatar-editor.tsx";
+import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { Radar } from "../../_components/radar.tsx";
 
 export default async function GrowthPage() {
@@ -14,6 +16,7 @@ export default async function GrowthPage() {
   const rows = COMPETENCIES.map((c) => ({ ...c, total: story[c.key]?.total ?? 0, sources: story[c.key]?.sources ?? [] }));
   const max = Math.max(...rows.map((r) => r.total));
   const strongest = max > 0 ? rows.filter((r) => r.total === max) : [];
+  const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   return (
     <>
       <section className="card stack">
@@ -53,6 +56,7 @@ export default async function GrowthPage() {
           {open.has("job_board") ? <Link className="btn btn--ghost" href="/s/jobs">새로운 세계의 공고 보러 가기</Link> : null}
         </section>
       </div>
+      <AvatarEditor hair={student.avatarHair} background={student.avatarBackground} icon={student.jobIcon} badgeIcon={badge?.icon ?? null} />
     </>
   );
 }

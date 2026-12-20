@@ -3,7 +3,7 @@ import { studentGate } from "@/lib/server/session.ts";
 import { unseenUnlocks } from "@/lib/server/services/progress.ts";
 import { menuFor, stageName, growthStage } from "@/lib/odyssey/unlocks.ts";
 import { FEATURE_INFO, josa, won } from "@/lib/odyssey/config.ts";
-import { BADGE_INFO, isBadgeKey } from "@/lib/odyssey/badges.ts";
+import { BADGE_INFO, badgeFor } from "@/lib/odyssey/badges.ts";
 import { unseenBadges } from "@/lib/server/services/growth.ts";
 import { voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { logoutAction } from "../actions.ts";
@@ -31,7 +31,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
     })),
     ...newBadges.map((b) => ({ key: `badge:${b}`, icon: BADGE_INFO[b].icon, eyebrow: "🎖️ 새 배지를 받았어요", title: BADGE_INFO[b].name, message: BADGE_INFO[b].description, path: FEATURE_INFO.badges.path })),
   ];
-  const badge = open.has("badges") && student.displayedBadgeKey && isBadgeKey(student.displayedBadgeKey) ? BADGE_INFO[student.displayedBadgeKey] : null;
+  const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
   return (
     <div className="app-shell">

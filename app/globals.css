@@ -296,3 +296,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .world-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); }
 .world-row .pill { flex: 0 0 auto; }
 .world-row--on { border-color: #a9dfd5; background: var(--leaf-soft); }
+
+/* ── 4단계: 마이룸·캐릭터 ── */
+.avatar { display: block; flex: 0 0 auto; }
+.avatar-editor { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: center; }
+.swatch { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--line); }
+.room-scene { display: block; width: 100%; max-width: 760px; margin: 0 auto; border-radius: 20px; border: 1.5px solid var(--line); }
+.room-slot { display: grid; grid-template-columns: 76px 1fr; gap: 10px; align-items: center; }
+@media (max-width: 560px) {
+  .avatar-editor { grid-template-columns: 1fr; justify-items: center; }
+  .room-slot { grid-template-columns: 1fr; }
+}

@@ -46,6 +46,11 @@ export const BADGE_INFO: Record<BadgeKey, BadgeInfo> = {
     requirement: (s) => upTo("공동체기금 참여", s.donations, 2) },
 };
 
+/** 대표 배지 정보. 고르지 않았거나 알 수 없는 값이면 null */
+export function badgeFor(key: string | null | undefined): BadgeInfo | null {
+  return key && isBadgeKey(key) ? BADGE_INFO[key] : null;
+}
+
 /** 조건을 채웠지만 아직 받지 않은 배지 */
 export function dueBadges(stats: BadgeStats, earned: ReadonlySet<string>): BadgeKey[] {
   return BADGES.filter((key) => {

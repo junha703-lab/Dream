@@ -1,12 +1,12 @@
 {
-  "id": "035ea3d1-6300-469f-8e65-d51bd9c82179",
+  "id": "b3359653-4b9b-469b-af10-6d0f55c2a063",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.basic_job_tasks": {
+    "odyssey.basic_job_tasks": {
       "name": "basic_job_tasks",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "key": {
           "name": "key",
@@ -52,6 +52,7 @@
           "name": "basic_job_tasks_job_code_jobs_code_fk",
           "tableFrom": "basic_job_tasks",
           "tableTo": "jobs",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "job_code"
           ],
@@ -68,9 +69,84 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.classrooms": {
+    "odyssey.class_job_salaries": {
+      "name": "class_job_salaries",
+      "schema": "odyssey",
+      "columns": {
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_code": {
+          "name": "job_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "salary": {
+          "name": "salary",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "class_job_salaries_class_id_classrooms_id_fk": {
+          "name": "class_job_salaries_class_id_classrooms_id_fk",
+          "tableFrom": "class_job_salaries",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "class_job_salaries_job_code_jobs_code_fk": {
+          "name": "class_job_salaries_job_code_jobs_code_fk",
+          "tableFrom": "class_job_salaries",
+          "tableTo": "jobs",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "job_code"
+          ],
+          "columnsTo": [
+            "code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "class_job_salaries_class_id_job_code_pk": {
+          "name": "class_job_salaries_class_id_job_code_pk",
+          "columns": [
+            "class_id",
+            "job_code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.classrooms": {
       "name": "classrooms",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -121,9 +197,127 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.competency_events": {
+    "odyssey.community_goals": {
+      "name": "community_goals",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_amount": {
+          "name": "target_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "min_donations_per_student": {
+          "name": "min_donations_per_student",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 2
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "achieved_at": {
+          "name": "achieved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "community_goals_class_idx": {
+          "name": "community_goals_class_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "community_goals_one_active_idx": {
+          "name": "community_goals_one_active_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "status = 'active'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "community_goals_class_id_classrooms_id_fk": {
+          "name": "community_goals_class_id_classrooms_id_fk",
+          "tableFrom": "community_goals",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.competency_events": {
       "name": "competency_events",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -185,6 +379,7 @@
           "name": "competency_events_student_id_students_id_fk",
           "tableFrom": "competency_events",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -201,9 +396,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.credentials": {
+    "odyssey.credentials": {
       "name": "credentials",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -259,9 +454,105 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.feature_unlocks": {
+    "odyssey.donations": {
+      "name": "donations",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "donations_goal_student_idx": {
+          "name": "donations_goal_student_idx",
+          "columns": [
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "donations_goal_id_community_goals_id_fk": {
+          "name": "donations_goal_id_community_goals_id_fk",
+          "tableFrom": "donations",
+          "tableTo": "community_goals",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "goal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "donations_student_id_students_id_fk": {
+          "name": "donations_student_id_students_id_fk",
+          "tableFrom": "donations",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.feature_unlocks": {
       "name": "feature_unlocks",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -337,6 +628,7 @@
           "name": "feature_unlocks_student_id_students_id_fk",
           "tableFrom": "feature_unlocks",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -353,9 +645,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.job_worlds": {
+    "odyssey.job_worlds": {
       "name": "job_worlds",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "key": {
           "name": "key",
@@ -391,9 +683,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.jobs": {
+    "odyssey.jobs": {
       "name": "jobs",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "code": {
           "name": "code",
@@ -454,6 +746,7 @@
           "name": "jobs_world_key_job_worlds_key_fk",
           "tableFrom": "jobs",
           "tableTo": "job_worlds",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "world_key"
           ],
@@ -470,9 +763,675 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.sessions": {
+    "odyssey.posting_applications": {
+      "name": "posting_applications",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "posting_id": {
+          "name": "posting_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'working'"
+        },
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "evidence_url": {
+          "name": "evidence_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "day": {
+          "name": "day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "week": {
+          "name": "week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "feedback": {
+          "name": "feedback",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_at": {
+          "name": "applied_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "posting_applications_posting_student_idx": {
+          "name": "posting_applications_posting_student_idx",
+          "columns": [
+            {
+              "expression": "posting_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "posting_applications_student_idx": {
+          "name": "posting_applications_student_idx",
+          "columns": [
+            {
+              "expression": "student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "posting_applications_posting_id_postings_id_fk": {
+          "name": "posting_applications_posting_id_postings_id_fk",
+          "tableFrom": "posting_applications",
+          "tableTo": "postings",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "posting_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "posting_applications_student_id_students_id_fk": {
+          "name": "posting_applications_student_id_students_id_fk",
+          "tableFrom": "posting_applications",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.posting_templates": {
+      "name": "posting_templates",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'🧭'"
+        },
+        "world_key": {
+          "name": "world_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reward": {
+          "name": "reward",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "posting_templates_class_title_idx": {
+          "name": "posting_templates_class_title_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "title",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "posting_templates_class_id_classrooms_id_fk": {
+          "name": "posting_templates_class_id_classrooms_id_fk",
+          "tableFrom": "posting_templates",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "posting_templates_world_key_job_worlds_key_fk": {
+          "name": "posting_templates_world_key_job_worlds_key_fk",
+          "tableFrom": "posting_templates",
+          "tableTo": "job_worlds",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "world_key"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.postings": {
+      "name": "postings",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'🧭'"
+        },
+        "world_key": {
+          "name": "world_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reward": {
+          "name": "reward",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "capacity": {
+          "name": "capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "postings_class_idx": {
+          "name": "postings_class_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "postings_class_id_classrooms_id_fk": {
+          "name": "postings_class_id_classrooms_id_fk",
+          "tableFrom": "postings",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "postings_world_key_job_worlds_key_fk": {
+          "name": "postings_world_key_job_worlds_key_fk",
+          "tableFrom": "postings",
+          "tableTo": "job_worlds",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "world_key"
+          ],
+          "columnsTo": [
+            "key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.seat_requests": {
+      "name": "seat_requests",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seat_id": {
+          "name": "seat_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "seat_requests_class_status_idx": {
+          "name": "seat_requests_class_status_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "seat_requests_class_id_classrooms_id_fk": {
+          "name": "seat_requests_class_id_classrooms_id_fk",
+          "tableFrom": "seat_requests",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "seat_requests_student_id_students_id_fk": {
+          "name": "seat_requests_student_id_students_id_fk",
+          "tableFrom": "seat_requests",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "seat_requests_seat_id_seats_id_fk": {
+          "name": "seat_requests_seat_id_seats_id_fk",
+          "tableFrom": "seat_requests",
+          "tableTo": "seats",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "seat_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.seats": {
+      "name": "seats",
+      "schema": "odyssey",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "class_id": {
+          "name": "class_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'standard'"
+        },
+        "weekly_rent": {
+          "name": "weekly_rent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occupant_id": {
+          "name": "occupant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "seats_class_label_idx": {
+          "name": "seats_class_label_idx",
+          "columns": [
+            {
+              "expression": "class_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "seats_class_id_classrooms_id_fk": {
+          "name": "seats_class_id_classrooms_id_fk",
+          "tableFrom": "seats",
+          "tableTo": "classrooms",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "class_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "seats_occupant_id_students_id_fk": {
+          "name": "seats_occupant_id_students_id_fk",
+          "tableFrom": "seats",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "occupant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "seats_occupant_id_unique": {
+          "name": "seats_occupant_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "occupant_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.sessions": {
       "name": "sessions",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "token_hash": {
           "name": "token_hash",
@@ -530,9 +1489,76 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.student_progress": {
+    "odyssey.student_badges": {
+      "name": "student_badges",
+      "schema": "odyssey",
+      "columns": {
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "badge_key": {
+          "name": "badge_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "awarded_at": {
+          "name": "awarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "student_badges_student_id_students_id_fk": {
+          "name": "student_badges_student_id_students_id_fk",
+          "tableFrom": "student_badges",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "student_badges_student_id_badge_key_pk": {
+          "name": "student_badges_student_id_badge_key_pk",
+          "columns": [
+            "student_id",
+            "badge_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.student_progress": {
       "name": "student_progress",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "student_id": {
           "name": "student_id",
@@ -630,6 +1656,7 @@
           "name": "student_progress_student_id_students_id_fk",
           "tableFrom": "student_progress",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -646,9 +1673,70 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.students": {
+    "odyssey.student_room": {
+      "name": "student_room",
+      "schema": "odyssey",
+      "columns": {
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot": {
+          "name": "slot",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_key": {
+          "name": "item_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "equipped_at": {
+          "name": "equipped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "student_room_student_id_students_id_fk": {
+          "name": "student_room_student_id_students_id_fk",
+          "tableFrom": "student_room",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "student_room_student_id_slot_pk": {
+          "name": "student_room_student_id_slot_pk",
+          "columns": [
+            "student_id",
+            "slot"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.students": {
       "name": "students",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -715,6 +1803,26 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "displayed_badge_key": {
+          "name": "displayed_badge_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "avatar_hair": {
+          "name": "avatar_hair",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'short'"
+        },
+        "avatar_background": {
+          "name": "avatar_background",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'sky'"
         },
         "cash": {
           "name": "cash",
@@ -794,6 +1902,7 @@
           "name": "students_class_id_classrooms_id_fk",
           "tableFrom": "students",
           "tableTo": "classrooms",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "class_id"
           ],
@@ -807,6 +1916,7 @@
           "name": "students_job_code_jobs_code_fk",
           "tableFrom": "students",
           "tableTo": "jobs",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "job_code"
           ],
@@ -831,9 +1941,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.task_submissions": {
+    "odyssey.task_submissions": {
       "name": "task_submissions",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -872,6 +1982,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'pending'"
+        },
+        "verifier_student_id": {
+          "name": "verifier_student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "day": {
           "name": "day",
@@ -941,6 +2057,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "task_submissions_verifier_idx": {
+          "name": "task_submissions_verifier_idx",
+          "columns": [
+            {
+              "expression": "verifier_student_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -948,6 +2079,7 @@
           "name": "task_submissions_student_id_students_id_fk",
           "tableFrom": "task_submissions",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -961,6 +2093,7 @@
           "name": "task_submissions_task_key_basic_job_tasks_key_fk",
           "tableFrom": "task_submissions",
           "tableTo": "basic_job_tasks",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "task_key"
           ],
@@ -968,6 +2101,20 @@
             "key"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "task_submissions_verifier_student_id_students_id_fk": {
+          "name": "task_submissions_verifier_student_id_students_id_fk",
+          "tableFrom": "task_submissions",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "verifier_student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -977,9 +2124,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.teacher_flags": {
+    "odyssey.teacher_flags": {
       "name": "teacher_flags",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -1038,6 +2185,7 @@
           "name": "teacher_flags_class_id_classrooms_id_fk",
           "tableFrom": "teacher_flags",
           "tableTo": "classrooms",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "class_id"
           ],
@@ -1051,6 +2199,7 @@
           "name": "teacher_flags_student_id_students_id_fk",
           "tableFrom": "teacher_flags",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -1075,9 +2224,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.teachers": {
+    "odyssey.teachers": {
       "name": "teachers",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -1141,6 +2290,7 @@
           "name": "teachers_class_id_classrooms_id_fk",
           "tableFrom": "teachers",
           "tableTo": "classrooms",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "class_id"
           ],
@@ -1157,9 +2307,9 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.transactions": {
+    "odyssey.transactions": {
       "name": "transactions",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "id": {
           "name": "id",
@@ -1248,6 +2398,7 @@
           "name": "transactions_student_id_students_id_fk",
           "tableFrom": "transactions",
           "tableTo": "students",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "student_id"
           ],
@@ -1272,9 +2423,77 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.weekly_settlements": {
+    "odyssey.weekly_reflections": {
+      "name": "weekly_reflections",
+      "schema": "odyssey",
+      "columns": {
+        "student_id": {
+          "name": "student_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "week": {
+          "name": "week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "weekly_reflections_student_id_students_id_fk": {
+          "name": "weekly_reflections_student_id_students_id_fk",
+          "tableFrom": "weekly_reflections",
+          "tableTo": "students",
+          "schemaTo": "odyssey",
+          "columnsFrom": [
+            "student_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "weekly_reflections_student_id_week_pk": {
+          "name": "weekly_reflections_student_id_week_pk",
+          "columns": [
+            "student_id",
+            "week"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "odyssey.weekly_settlements": {
       "name": "weekly_settlements",
-      "schema": "",
+      "schema": "odyssey",
       "columns": {
         "class_id": {
           "name": "class_id",
@@ -1308,6 +2527,7 @@
           "name": "weekly_settlements_class_id_classrooms_id_fk",
           "tableFrom": "weekly_settlements",
           "tableTo": "classrooms",
+          "schemaTo": "odyssey",
           "columnsFrom": [
             "class_id"
           ],
@@ -1334,7 +2554,9 @@
     }
   },
   "enums": {},
-  "schemas": {},
+  "schemas": {
+    "odyssey": "odyssey"
+  },
   "sequences": {},
   "roles": {},
   "policies": {},

@@ -1,4 +1,5 @@
 // 운영 DB(Supabase) 준비: 마이그레이션 적용 → 직업·업무 목록 채우기 → (처음 한 번) 학급과 담임 계정 만들기.
+// 새 앱의 표는 모두 odyssey 스키마에 만든다. 예전 앱이 쓰는 public의 표는 읽지도 바꾸지도 않는다.
 // 사용법(PowerShell):
 //   $env:DATABASE_URL = "postgresql://..."   # Supabase의 Session pooler(5432) 주소를 권장
 //   node scripts/setup-db.ts                                   # 마이그레이션과 목록만
@@ -19,10 +20,10 @@ if (!url) {
   process.exit(1);
 }
 
-const client = postgres(url, { prepare: false, max: 1 });
+const client = postgres(url, { prepare: false, max: 1, onnotice: () => {} });
 const db = drizzle(client, { schema });
 try {
-  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)) });
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)), migrationsTable: schema.MIGRATIONS_TABLE });
   console.log("✓ 마이그레이션 적용");
   await ensureCatalog(db as unknown as Db);
   console.log("✓ 직업 세계·직업·기본업무 목록");

@@ -38,6 +38,7 @@ pnpm dev
 ## DB 스키마와 보안
 
 - 스키마: [lib/server/db/schema.ts](lib/server/db/schema.ts), SQL: [drizzle/](drizzle/)
+- 새 앱의 표는 모두 `odyssey` 스키마에 있습니다. 예전 앱이 쓰는 `public`의 표와 이름이 같아도 섞이지 않으므로, 같은 Supabase 프로젝트를 그대로 쓸 수 있습니다.
 - 모든 표에 RLS를 켜고 정책을 두지 않았습니다. 공개 키(anon)로는 아무것도 읽거나 쓸 수 없고, 서버만 소유자 권한으로 접근합니다.
 - 학생은 내부 고유 ID로 구분하고 이름을 키로 쓰지 않습니다.
 - PIN은 scrypt 해시로만 `credentials` 표에 저장합니다. 선생님도 PIN을 볼 수 없고 초기화만 할 수 있습니다. 5번 틀리면 10분 잠깁니다.

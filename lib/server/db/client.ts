@@ -34,7 +34,7 @@ export async function openPglite(dataDir?: string): Promise<Db> {
   if (dataDir) mkdirSync(path.dirname(dataDir), { recursive: true });
   const client = dataDir ? new PGlite(dataDir) : new PGlite();
   const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: MIGRATIONS });
+  await migrate(db, { migrationsFolder: MIGRATIONS, migrationsTable: schema.MIGRATIONS_TABLE });
   await ensureCatalog(db as unknown as Db);
   return db as unknown as Db;
 }

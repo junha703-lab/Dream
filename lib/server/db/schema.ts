@@ -1,12 +1,20 @@
 // Future Odyssey DB 스키마 (Postgres). 운영은 Supabase, 개발·테스트는 PGlite.
-// 모든 테이블은 서버만 접근한다. Supabase에서는 RLS를 켜고 정책을 두지 않아 공개 키로는 읽을 수 없다(drizzle/0001_rls.sql).
+// 모든 테이블은 서버만 접근한다. Supabase에서는 RLS를 켜고 정책을 두지 않아 공개 키로는 읽을 수 없다(drizzle/0000_init.sql 끝부분).
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, date, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+import { bigserial, boolean, date, integer, jsonb, pgSchema, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+
+/**
+ * 새 앱 전용 공간. 예전 앱이 같은 Supabase의 public에 이름이 같은 표(classrooms, jobs, seats …)를 쓰고 있어 섞이지 않게 나눈다.
+ * 새 표도 반드시 odyssey.table(…)로 만들고, 마이그레이션에 RLS 켜기를 함께 넣는다.
+ */
+export const odyssey = pgSchema("odyssey");
+/** 적용한 마이그레이션 기록 표 이름(drizzle 스키마). 다른 앱의 기록과 섞이지 않게 따로 둔다 */
+export const MIGRATIONS_TABLE = "odyssey_migrations";
 
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
 
-export const classrooms = pgTable("classrooms", {
+export const classrooms = odyssey.table("classrooms", {
   id: uuid("id").primaryKey().defaultRandom(),
   classCode: text("class_code").notNull().unique(),
   name: text("name").notNull(),
@@ -15,7 +23,7 @@ export const classrooms = pgTable("classrooms", {
   createdAt: createdAt(),
 });
 
-export const teachers = pgTable("teachers", {
+export const teachers = odyssey.table("teachers", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   displayName: text("display_name").notNull(),
@@ -23,7 +31,7 @@ export const teachers = pgTable("teachers", {
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("teachers_class_name_idx").on(t.classId, t.displayName)]);
 
-export const students = pgTable("students", {
+export const students = odyssey.table("students", {
   id: uuid("id").primaryKey().defaultRandom(),
   /** 내부 인증용 고유 ID. 이름은 고유키로 쓰지 않는다 */
   authUserId: uuid("auth_user_id").notNull().unique().defaultRandom(),
@@ -52,7 +60,7 @@ export const students = pgTable("students", {
 ]);
 
 /** PIN 해시. 일반 데이터 테이블과 분리하고, 어떤 화면 응답에도 싣지 않는다. */
-export const credentials = pgTable("credentials", {
+export const credentials = odyssey.table("credentials", {
   userId: uuid("user_id").primaryKey(),
   /** student | teacher */
   role: text("role").notNull(),
@@ -64,7 +72,7 @@ export const credentials = pgTable("credentials", {
   updatedAt: updatedAt(),
 });
 
-export const sessions = pgTable("sessions", {
+export const sessions = odyssey.table("sessions", {
   tokenHash: text("token_hash").primaryKey(),
   role: text("role").notNull(),
   userId: uuid("user_id").notNull(),
@@ -72,7 +80,7 @@ export const sessions = pgTable("sessions", {
   createdAt: createdAt(),
 }, (t) => [index("sessions_user_idx").on(t.userId)]);
 
-export const studentProgress = pgTable("student_progress", {
+export const studentProgress = odyssey.table("student_progress", {
   studentId: uuid("student_id").primaryKey().references(() => students.id, { onDelete: "cascade" }),
   growthStage: smallint("growth_stage").notNull().default(1),
   /** 교사가 조정한 성장단계(예외). 있으면 이 값을 보여 준다 */
@@ -89,7 +97,7 @@ export const studentProgress = pgTable("student_progress", {
   updatedAt: updatedAt(),
 });
 
-export const featureUnlocks = pgTable("feature_unlocks", {
+export const featureUnlocks = odyssey.table("feature_unlocks", {
   id: uuid("id").primaryKey().defaultRandom(),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   featureKey: text("feature_key").notNull(),
@@ -102,7 +110,7 @@ export const featureUnlocks = pgTable("feature_unlocks", {
 }, (t) => [uniqueIndex("feature_unlocks_student_feature_idx").on(t.studentId, t.featureKey)]);
 
 /** 받은 배지. 경험의 기록이라 한 번 받으면 지우지 않는다(lib/odyssey/badges.ts) */
-export const studentBadges = pgTable("student_badges", {
+export const studentBadges = odyssey.table("student_badges", {
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   badgeKey: text("badge_key").notNull(),
   /** 받은 날(항해 몇째 날) */
@@ -113,7 +121,7 @@ export const studentBadges = pgTable("student_badges", {
 }, (t) => [primaryKey({ columns: [t.studentId, t.badgeKey] })]);
 
 /** 마이룸에 놓은 소품. 자리(slot)마다 하나, 기본 소품은 저장하지 않는다(lib/odyssey/world.ts) */
-export const studentRoom = pgTable("student_room", {
+export const studentRoom = odyssey.table("student_room", {
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   slot: text("slot").notNull(),
   itemKey: text("item_key").notNull(),
@@ -121,7 +129,7 @@ export const studentRoom = pgTable("student_room", {
 }, (t) => [primaryKey({ columns: [t.studentId, t.slot] })]);
 
 /** 우리 반 공동체 목표. 진행 중인 목표는 학급에 하나뿐 */
-export const communityGoals = pgTable("community_goals", {
+export const communityGoals = odyssey.table("community_goals", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
@@ -135,7 +143,7 @@ export const communityGoals = pgTable("community_goals", {
   createdAt: createdAt(),
 }, (t) => [index("community_goals_class_idx").on(t.classId), uniqueIndex("community_goals_one_active_idx").on(t.classId).where(sql`status = 'active'`)]);
 
-export const donations = pgTable("donations", {
+export const donations = odyssey.table("donations", {
   id: uuid("id").primaryKey().defaultRandom(),
   goalId: uuid("goal_id").notNull().references(() => communityGoals.id, { onDelete: "cascade" }),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
@@ -143,14 +151,14 @@ export const donations = pgTable("donations", {
   createdAt: createdAt(),
 }, (t) => [index("donations_goal_student_idx").on(t.goalId, t.studentId)]);
 
-export const jobWorlds = pgTable("job_worlds", {
+export const jobWorlds = odyssey.table("job_worlds", {
   key: text("key").primaryKey(),
   name: text("name").notNull(),
   description: text("description").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const jobs = pgTable("jobs", {
+export const jobs = odyssey.table("jobs", {
   code: text("code").primaryKey(),
   worldKey: text("world_key").notNull().references(() => jobWorlds.key),
   title: text("title").notNull(),
@@ -162,7 +170,7 @@ export const jobs = pgTable("jobs", {
   active: boolean("active").notNull().default(true),
 });
 
-export const basicJobTasks = pgTable("basic_job_tasks", {
+export const basicJobTasks = odyssey.table("basic_job_tasks", {
   key: text("key").primaryKey(),
   jobCode: text("job_code").notNull().references(() => jobs.code),
   title: text("title").notNull(),
@@ -172,7 +180,7 @@ export const basicJobTasks = pgTable("basic_job_tasks", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
-export const taskSubmissions = pgTable("task_submissions", {
+export const taskSubmissions = odyssey.table("task_submissions", {
   id: uuid("id").primaryKey().defaultRandom(),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   taskKey: text("task_key").notNull().references(() => basicJobTasks.key),
@@ -191,7 +199,7 @@ export const taskSubmissions = pgTable("task_submissions", {
 }, (t) => [index("task_submissions_student_idx").on(t.studentId), index("task_submissions_status_idx").on(t.status), index("task_submissions_verifier_idx").on(t.verifierStudentId)]);
 
 /** 학급별 직업 주급. 없으면 jobs.salary를 쓴다 */
-export const classJobSalaries = pgTable("class_job_salaries", {
+export const classJobSalaries = odyssey.table("class_job_salaries", {
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   jobCode: text("job_code").notNull().references(() => jobs.code),
   salary: integer("salary").notNull(),
@@ -199,7 +207,7 @@ export const classJobSalaries = pgTable("class_job_salaries", {
 }, (t) => [primaryKey({ columns: [t.classId, t.jobCode] })]);
 
 /** 이번 주 생각. 본인과 선생님만 본다(6주차 문장은 수료 카드에 들어감) */
-export const weeklyReflections = pgTable("weekly_reflections", {
+export const weeklyReflections = odyssey.table("weekly_reflections", {
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   week: integer("week").notNull(),
   body: text("body").notNull(),
@@ -208,7 +216,7 @@ export const weeklyReflections = pgTable("weekly_reflections", {
 }, (t) => [primaryKey({ columns: [t.studentId, t.week] })]);
 
 /** 돈 원장. 모든 금액 변화는 여기에 한 줄씩 남는다 */
-export const transactions = pgTable("transactions", {
+export const transactions = odyssey.table("transactions", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   /** first_salary | salary | job_reward | rent | saving | withdrawal | interest | donation | adjustment */
@@ -223,7 +231,7 @@ export const transactions = pgTable("transactions", {
   createdAt: createdAt(),
 }, (t) => [index("transactions_student_idx").on(t.studentId)]);
 
-export const competencyEvents = pgTable("competency_events", {
+export const competencyEvents = odyssey.table("competency_events", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   competencyKey: text("competency_key").notNull(),
@@ -232,7 +240,7 @@ export const competencyEvents = pgTable("competency_events", {
   createdAt: createdAt(),
 }, (t) => [index("competency_events_student_idx").on(t.studentId)]);
 
-export const weeklySettlements = pgTable("weekly_settlements", {
+export const weeklySettlements = odyssey.table("weekly_settlements", {
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   week: integer("week").notNull(),
   settledAt: timestamp("settled_at", { withTimezone: true }).notNull().defaultNow(),
@@ -240,7 +248,7 @@ export const weeklySettlements = pgTable("weekly_settlements", {
 }, (t) => [primaryKey({ columns: [t.classId, t.week] })]);
 
 /** 교사가 확인할 일(주급 미지급, 주거비 부족 등) */
-export const teacherFlags = pgTable("teacher_flags", {
+export const teacherFlags = odyssey.table("teacher_flags", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   studentId: uuid("student_id").references(() => students.id, { onDelete: "cascade" }),
@@ -252,7 +260,7 @@ export const teacherFlags = pgTable("teacher_flags", {
 });
 
 /** 교실 자리. 주거비(주 단위)는 자리 종류에 따라 다르다. 한 자리에 한 명만 */
-export const seats = pgTable("seats", {
+export const seats = odyssey.table("seats", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   label: text("label").notNull(),
@@ -265,7 +273,7 @@ export const seats = pgTable("seats", {
 }, (t) => [uniqueIndex("seats_class_label_idx").on(t.classId, t.label)]);
 
 /** 자리 신청. 실제 앉는 자리가 바뀌므로 선생님이 승인한다 */
-export const seatRequests = pgTable("seat_requests", {
+export const seatRequests = odyssey.table("seat_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
@@ -277,7 +285,7 @@ export const seatRequests = pgTable("seat_requests", {
 }, (t) => [index("seat_requests_class_status_idx").on(t.classId, t.status)]);
 
 /** 일자리 공고: 기본직업이 아닌 다른 직업의 일을 해 보고 보수를 받는다 */
-export const postings = pgTable("postings", {
+export const postings = odyssey.table("postings", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
@@ -295,7 +303,7 @@ export const postings = pgTable("postings", {
 }, (t) => [index("postings_class_idx").on(t.classId)]);
 
 /** 선생님이 저장해 둔 공고 템플릿. 같은 이름은 하나만 */
-export const postingTemplates = pgTable("posting_templates", {
+export const postingTemplates = odyssey.table("posting_templates", {
   id: uuid("id").primaryKey().defaultRandom(),
   classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
@@ -309,7 +317,7 @@ export const postingTemplates = pgTable("posting_templates", {
 }, (t) => [uniqueIndex("posting_templates_class_title_idx").on(t.classId, t.title)]);
 
 /** 공고 지원·수행 기록. working → submitted → confirmed (돌려보내면 다시 working) / cancelled */
-export const postingApplications = pgTable("posting_applications", {
+export const postingApplications = odyssey.table("posting_applications", {
   id: uuid("id").primaryKey().defaultRandom(),
   postingId: uuid("posting_id").notNull().references(() => postings.id, { onDelete: "cascade" }),
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),

@@ -5,43 +5,8 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797306933700,
+      "when": 1797772852456,
       "tag": "0000_init",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1797306942124,
-      "tag": "0001_rls",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1797312773793,
-      "tag": "0002_phase2_life",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797768599013,
-      "tag": "0003_phase3_badges",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1797769628533,
-      "tag": "0004_phase4_world",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1797770316004,
-      "tag": "0005_phase5_journey",
       "breakpoints": true
     }
   ]

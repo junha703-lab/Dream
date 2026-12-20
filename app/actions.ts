@@ -19,6 +19,7 @@ import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, requestSeat, reviewApplication,
   reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication,
 } from "@/lib/server/services/life.ts";
+import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { COMPETENCIES, POSTING_TEMPLATES } from "@/lib/odyssey/config.ts";
 
@@ -33,6 +34,14 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   if (!result.ok) return { ok: false, message: result.message };
   await setSessionCookie(result.token);
   return { ok: true, redirect: result.role === "teacher" ? "/t" : result.firstLogin ? "/pin" : "/s" };
+}
+
+export async function firstSetupAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const result = await createFirstClass(await getDb(), {
+    classCode: text(form, "classCode"), className: text(form, "className"), teacherName: text(form, "teacherName"), pin: text(form, "pin"), confirm: text(form, "confirm"),
+  });
+  if (!result.ok) return { ok: false, message: result.message };
+  redirect("/");
 }
 
 export async function logoutAction(): Promise<void> {

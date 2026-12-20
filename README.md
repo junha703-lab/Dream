@@ -30,6 +30,7 @@ pnpm dev
 | 이름 | 필요한 곳 | 설명 |
 |---|---|---|
 | `DATABASE_URL` | Vercel(Production·Preview) | Supabase Postgres 주소. 앱은 Transaction pooler(6543) 주소를 권장합니다. **비밀값이므로 저장소에 넣지 않습니다.** |
+| `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING` | Vercel | Supabase 연동이 자동으로 넣는 주소. `DATABASE_URL`이 없으면 이 값을 씁니다. |
 | `ODYSSEY_TODAY` | 로컬 전용(선택) | `2026-12-21`처럼 넣으면 그 날짜로 가정하고 동작합니다. 운영에서는 무시됩니다. |
 | `PGLITE_DIR` | 로컬 전용(선택) | 로컬 DB 폴더 위치 |
 
@@ -46,6 +47,10 @@ pnpm dev
 - 잠긴 기능은 서버에서 막습니다. 주소를 직접 입력해도 데이터 없이 안내 화면만 보입니다.
 
 ## 운영 DB 준비
+
+Vercel에 Supabase 연동이 있으면 `main`과 `rebuild/40-day`를 배포할 때 마이그레이션과 직업 목록이 자동으로 적용됩니다. 다른 브랜치는 DB를 바꾸지 않습니다. 첫 학급과 담임 계정은 미리보기의 `/setup`에서 한 번만 만들 수 있고, 학급이 생기면 이 화면은 닫힙니다. 실제 사이트에서는 항상 닫혀 있습니다.
+
+직접 준비하려면:
 
 ```bash
 # DATABASE_URL을 이 터미널에만 설정한 뒤

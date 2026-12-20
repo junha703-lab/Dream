@@ -1,10 +1,11 @@
-// DB 연결. DATABASE_URL이 있으면 Supabase Postgres, 없으면 이 컴퓨터 안의 PGlite(개발용)를 쓴다.
+// DB 연결. 접속 주소(url.ts)가 있으면 Supabase Postgres, 없으면 이 컴퓨터 안의 PGlite(개발용)를 쓴다.
 import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema.ts";
 import { ensureCatalog } from "./catalog.ts";
+import { appDbUrl } from "./url.ts";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
@@ -43,12 +44,12 @@ const globalForDb = globalThis as unknown as { __odysseyDb?: Promise<Db> };
 
 export function getDb(): Promise<Db> {
   if (!globalForDb.__odysseyDb) {
-    const url = process.env.DATABASE_URL;
+    const url = appDbUrl();
     globalForDb.__odysseyDb = (url
       ? connectPostgres(url)
       : (async () => {
           if (process.env.NODE_ENV === "production" && !process.env.ALLOW_PGLITE) {
-            throw new Error("DATABASE_URL이 설정되지 않았어요. Vercel 환경변수에 Supabase 접속 주소를 넣어 주세요.");
+            throw new Error("DB 주소가 없어요. Vercel의 Supabase 연동을 확인하거나 DATABASE_URL을 넣어 주세요.");
           }
           const db = await openPglite(process.env.PGLITE_DIR ?? path.join(PROJECT_ROOT, ".data", "pglite"));
           const { seedDemo } = await import("./demo-seed.ts");

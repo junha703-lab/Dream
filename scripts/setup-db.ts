@@ -4,6 +4,7 @@
 //   $env:DATABASE_URL = "postgresql://..."   # Supabase의 Session pooler(5432) 주소를 권장
 //   node scripts/setup-db.ts                                   # 마이그레이션과 목록만
 //   node scripts/setup-db.ts 603 "6학년 3반" 담임 13572468     # 학급코드 학급이름 선생님이름 선생님PIN(4~8자리)
+//   node scripts/setup-db.ts --build                           # Vercel 배포 중: 정해진 브랜치에서만 준비하고, 아니면 건너뛴다
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
@@ -13,8 +14,14 @@ import * as schema from "../lib/server/db/schema.ts";
 import { ensureCatalog } from "../lib/server/db/catalog.ts";
 import { createClassWithTeacher } from "../lib/server/services/teacher.ts";
 import type { Db } from "../lib/server/db/client.ts";
+import { maySetupInBuild, setupDbUrl } from "../lib/server/db/url.ts";
 
-const url = process.env.DATABASE_URL;
+const inBuild = process.argv[2] === "--build";
+const url = setupDbUrl();
+if (inBuild && (!url || !maySetupInBuild())) {
+  console.log(`- DB 준비를 건너뜁니다: ${url ? `이 브랜치(${process.env.VERCEL_GIT_COMMIT_REF ?? "알 수 없음"})에서는 하지 않아요.` : "DB 주소가 없어요."}`);
+  process.exit(0);
+}
 if (!url) {
   console.error("DATABASE_URL 환경변수가 필요해요.");
   process.exit(1);
@@ -28,7 +35,7 @@ try {
   await ensureCatalog(db as unknown as Db);
   console.log("✓ 직업 세계·직업·기본업무 목록");
 
-  const [classCode, className, teacherName, pin] = process.argv.slice(2);
+  const [classCode, className, teacherName, pin] = inBuild ? [] : process.argv.slice(2);
   if (classCode) {
     if (!className || !teacherName || !/^\d{4,8}$/.test(pin ?? "")) {
       throw new Error("학급을 만들려면: 학급코드 학급이름 선생님이름 선생님PIN(4~8자리 숫자)");

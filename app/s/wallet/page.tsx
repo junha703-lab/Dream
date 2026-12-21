@@ -3,6 +3,7 @@ import { recentTransactions } from "@/lib/server/services/progress.ts";
 import { MONEY_KIND_LABEL } from "@/lib/server/services/money.ts";
 import { won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { WordHelp } from "../../_components/word-help.tsx";
 
 export default async function WalletPage() {
   const gate = await requireFeature("wallet");
@@ -11,6 +12,7 @@ export default async function WalletPage() {
   const rows = await recentTransactions(db, student.id);
   return (
     <>
+      <WordHelp words={["ggum", "salary", "saving", "interest", "rent"]} />
       <div className="grid-2">
         <section className="card stat-card tone-sun"><span className="icon-tile" aria-hidden="true">👛</span><div><span className="eyebrow">지금 가진 현금</span><p className="big-number">{won(student.cash)}</p><p className="muted">{student.jobTitle} 주급은 {won(student.salary)}이에요. 그 주에 기본업무를 확인받으면 금요일 정산 때 들어와요.</p></div></section>
         <section className="card stat-card tone-leaf"><span className="icon-tile" aria-hidden="true">🐷</span><div><span className="eyebrow">저축한 돈</span><p className="big-number">{won(student.savings)}</p><p className="muted">매주 금요일 정산 때 이자가 붙어요.</p></div></section>

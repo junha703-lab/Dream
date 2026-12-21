@@ -3,6 +3,7 @@ import { communityView } from "@/lib/server/services/world.ts";
 import { DONATION } from "@/lib/odyssey/world.ts";
 import { won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { GoalProgress } from "../../_components/goal-progress.tsx";
 import { donateAction } from "../../actions.ts";
@@ -25,6 +26,7 @@ export default async function CommunityPage() {
   const left = Math.max(0, goal.minDonations - myTimes);
   return (
     <>
+      <WordHelp words={["donation"]} />
       <section className="card stack">
         <div><span className="eyebrow">🤝 공동체기금</span><h2 className="page-lead">{goal.title}</h2><p className="muted">{goal.description}</p></div>
         {active ? (

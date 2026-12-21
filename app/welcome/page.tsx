@@ -12,6 +12,7 @@ export default async function WelcomePage() {
     return (
       <main className="center-page">
         <div className="center-card center-card--wide">
+          <ol className="steps" aria-label="처음 시작하기 1단계 중">{["PIN 만들기", "직업 고르기", "출항"].map((t, i) => <li key={t} className={i < 1 ? "done" : i === 1 ? "now" : ""}><b>{i < 1 ? "✓" : i + 1}</b>{t}</li>)}</ol>
           <div>
             <span className="eyebrow">FUTURE ODYSSEY에 온 것을 환영합니다</span>
             <h1>40일 동안 맡을 첫 직업을 골라 주세요</h1>
@@ -26,6 +27,7 @@ export default async function WelcomePage() {
   return (
     <main className="center-page">
       <div className="center-card">
+        <ol className="steps" aria-label="처음 시작하기 2단계 중">{["PIN 만들기", "직업 고르기", "출항"].map((t, i) => <li key={t} className={i < 2 ? "done" : i === 2 ? "now" : ""}><b>{i < 2 ? "✓" : i + 1}</b>{t}</li>)}</ol>
         <div className="welcome-hero">
           <span className="eyebrow">FUTURE ODYSSEY에 온 것을 환영합니다</span>
           <span className="job-icon" aria-hidden="true">{student.jobIcon}</span>

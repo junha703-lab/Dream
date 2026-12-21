@@ -2,7 +2,9 @@ import { requireFeature } from "@/lib/server/session.ts";
 import { jobBoard } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
+import { EvidenceFields } from "../../_components/evidence-fields.tsx";
 import { postingAction } from "../../actions.ts";
 
 const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name);
@@ -17,6 +19,7 @@ export default async function JobsPage() {
   const closedDay = voyage.weekend ? "주말은 정박일이라 지원과 제출을 쉬어요." : voyage.phase !== "sailing" ? "항해 기간에만 지원할 수 있어요." : "";
   return (
     <>
+      <WordHelp words={["reward"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">다른 직업의 일에도 도전해 보세요</h2>
           <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 한 번에 {POSTING.maxActivePerStudent}개까지 맡을 수 있어요.</p></div></div>
@@ -42,9 +45,8 @@ export default async function JobsPage() {
                     <ActionForm action={postingAction} className="stack">
                       <input type="hidden" name="op" value="submit" />
                       <input type="hidden" name="applicationId" value={app.id} />
-                      <label className="field"><span>무엇을 했나요?</span><textarea className="textarea" name="summary" maxLength={300} required placeholder="한 일과 결과를 친구에게 설명하듯 적어 주세요." /></label>
-                      <label className="field"><span>결과물 링크 (있으면)</span><input className="input" name="evidenceUrl" type="url" placeholder="https://" /></label>
-                      <button className="btn" disabled={Boolean(closedDay)}>결과 제출하기</button>
+                      <EvidenceFields proofMode="photo" label="무엇을 했고, 결과는 어땠나요?" />
+                      <button className="btn" disabled={Boolean(closedDay)}>📮 결과 제출하기</button>
                     </ActionForm>
                     <ActionForm action={postingAction} confirm="이 공고를 그만둘까요? 자리가 다른 친구에게 돌아가요.">
                       <input type="hidden" name="op" value="cancel" />

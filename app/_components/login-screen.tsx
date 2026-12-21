@@ -26,9 +26,10 @@ export function LoginScreen() {
       <SeaScene />
       <div className="sea-content">
         <section className="brand-block">
+          <span className="brand-ko">⛵ 미래탐험대</span>
           <h1>FUTURE<br />ODYSSEY</h1>
           <p>교실에서 시작하는 나의 미래 항해</p>
-          <p className="tagline">일하고, 성장하고, 미래를 발견하는 여정</p>
+          <p className="tagline">다양한 일을 경험하며 나의 가능성을 발견해요</p>
         </section>
         <form className="login-card" action={formAction}>
           <h2>{role === "student" ? "나의 미래 항해 시작" : "선생님 입장"}</h2>
@@ -45,7 +46,7 @@ export function LoginScreen() {
           </label>
           {state.ok === false && state.message ? <p className="notice notice--error" role="alert">{state.message}</p> : null}
           <button className="btn btn--wide" type="submit" disabled={pending || sailing}>{pending ? "확인하는 중…" : sailing ? "출항!" : "항해 시작 →"}</button>
-          <p className="login-help">계정 정보는 담임 선생님에게 확인하세요.</p>
+          <p className="login-help">{role === "student" ? "🎫 선생님이 준 입장권에 학급코드와 첫 비밀번호가 있어요." : "계정 정보는 학급 관리자에게 확인하세요."}</p>
         </form>
       </div>
       <div className="sea-fade" />

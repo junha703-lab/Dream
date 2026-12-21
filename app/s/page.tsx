@@ -1,9 +1,10 @@
 import { studentGate } from "@/lib/server/session.ts";
 import { classmates, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
-import { growthStage, stageName } from "@/lib/odyssey/unlocks.ts";
+import { growthStage, menuFor, stageName } from "@/lib/odyssey/unlocks.ts";
+import { seatMap } from "@/lib/server/services/life.ts";
 import { koreanDate } from "@/lib/odyssey/calendar.ts";
-import { GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
+import { ECONOMY, FEATURE_INFO, GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { Avatar } from "../_components/avatar.tsx";
 import { ActionForm } from "../_components/action-form.tsx";
@@ -30,6 +31,14 @@ export default async function TodayPage() {
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
     voyage.phase === "finished" ? "40일 항해가 끝났어요. 수고했어요!" :
     voyage.weekend ? "오늘은 주말 정박일이에요. 업무는 학교에 오는 날 기록해요." : undefined;
+  const seat = open.has("housing") ? (await seatMap(db, student.id, student.classId)).mine : null;
+  const nextGoals = menuFor(open, progress).filter((m) => m.state === "next");
+  const roomGoal = ECONOMY.myRoomSavingGoal;
+  const glance = [
+    open.has("wallet") ? { href: "/s/wallet", icon: "👛", tone: "sun", label: "쓸 수 있는 현금", value: won(student.cash), hint: `주급 ${won(student.salary)}` } : null,
+    open.has("bank") ? { href: "/s/bank", icon: "🐷", tone: "leaf", label: "차곡차곡 저축", value: won(student.savings), hint: open.has("my_room") ? "마이룸이 열렸어요" : `${won(roomGoal)}부터 마이룸이 열려요`, pct: open.has("my_room") ? undefined : Math.min(100, Math.round((student.savings / roomGoal) * 100)) } : null,
+    open.has("housing") ? { href: "/s/home", icon: "🪑", tone: "coral", label: "내 자리", value: seat?.label ?? "아직 없음", hint: seat ? `한 주 ${won(seat.rent)}` : "자리를 신청해 보세요" } : null,
+  ].filter((g): g is NonNullable<typeof g> => Boolean(g));
   const todayCount = subs.filter((s) => s.day === voyage.day).length;
   const todo = [
     { done: todayCount > 0, icon: "✏️", title: "기본업무 기록하기", desc: todayCount ? `오늘 ${todayCount}개 기록했어요` : "오늘 한 일을 적고 확인받아요", href: "#tasks", show: true },
@@ -72,6 +81,32 @@ export default async function TodayPage() {
         </section>
       )}
 
+      {glance.length || nextGoals.length ? (
+        <section className="glance-grid" aria-label="한눈에 보기">
+          {glance.map((g) => (
+            <a key={g.href} href={g.href} className={`glance tone-${g.tone}`}>
+              <span className="glance-icon" aria-hidden="true">{g.icon}</span>
+              <small>{g.label}</small>
+              <strong>{g.value}</strong>
+              {"pct" in g && g.pct !== undefined ? <span className="progress" aria-hidden="true"><i style={{ width: `${g.pct}%` }} /></span> : null}
+              <em>{g.hint}</em>
+            </a>
+          ))}
+          {nextGoals.map((m) => {
+            const info = FEATURE_INFO[m.feature]; const r = m.requirement!;
+            return (
+              <a key={m.feature} href={info.path} className="glance glance--next tone-violet">
+                <span className="glance-icon" aria-hidden="true">🔒</span>
+                <small>다음에 열릴 곳</small>
+                <strong>{info.icon} {info.label}</strong>
+                <span className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((r.current / r.target) * 100))}%` }} /></span>
+                <em>{r.label} {r.current.toLocaleString()}/{r.target.toLocaleString()}</em>
+              </a>
+            );
+          })}
+        </section>
+      ) : null}
+
       {requests.length ? (
         <section className="card stack" id="friends">
           <div><span className="eyebrow">🙋 친구의 확인 요청</span><h2>함께한 일이 맞는지 확인해 주세요</h2><p className="muted">실제로 함께했고 적은 내용이 맞을 때만 확인해요. 확인한 기록은 선생님도 볼 수 있어요.</p></div>
@@ -100,7 +135,7 @@ export default async function TodayPage() {
                   {pendingKeys.has(task.key) ? <span className="pill pill--sun">확인 기다리는 중</span> : <span className="pill pill--gray">{PROOF_MODE_LABEL[task.proofMode] ?? "한 일"}</span>}
                 </summary>
                 <p className="muted">{task.description}</p>
-                <TaskForm taskKey={task.key} proofLabel={PROOF_MODE_LABEL[task.proofMode] ?? "한 일"} disabled={closed ?? (pendingKeys.has(task.key) ? "확인이 끝나면 다시 기록할 수 있어요." : undefined)} friends={task.proofMode === "peer" ? friends : undefined} />
+                <TaskForm taskKey={task.key} proofMode={task.proofMode} disabled={closed ?? (pendingKeys.has(task.key) ? "확인이 끝나면 다시 기록할 수 있어요." : undefined)} friends={task.proofMode === "peer" ? friends : undefined} />
               </details>
             ))}
           </div>

@@ -3,6 +3,7 @@ import { seatMap } from "@/lib/server/services/life.ts";
 import { recentTransactions } from "@/lib/server/services/progress.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { requestSeatAction } from "../../actions.ts";
 
@@ -18,6 +19,7 @@ export default async function HomePage() {
   const pending = map.seats.find((s) => s.id === map.pendingSeatId);
   return (
     <>
+      <WordHelp words={["rent"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">내가 지내는 자리</h2></div></div>
         {map.mine ? (

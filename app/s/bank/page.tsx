@@ -1,6 +1,7 @@
 import { requireFeature } from "@/lib/server/session.ts";
 import { ECONOMY, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { WordHelp } from "../../_components/word-help.tsx";
 import { BankForm } from "./bank-form.tsx";
 
 export default async function BankPage() {
@@ -11,6 +12,7 @@ export default async function BankPage() {
   const pct = Math.min(100, Math.round((student.savings / goal) * 100));
   return (
     <>
+      <WordHelp words={["saving", "interest"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">번 돈의 일부를 저축해 보세요</h2></div></div>
         <div className="money-pair">

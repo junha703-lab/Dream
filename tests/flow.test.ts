@@ -248,3 +248,18 @@ test("같은 업무는 하루에 한 번, 확인 전이어도 다음 날 또 기
   assert.ok((await reviewSubmission(db, teacher, first.id, "return", "검사표를 다시 봐 주세요", day(2))).ok);
   assert.equal((await pendingSubmissions(db, classId)).length, 1);
 });
+
+test("직업 목록: 행사기획자 대신 경찰관, 고를 수 있는 직업은 13개", async () => {
+  const { jobChoices } = await import("../lib/server/services/student.ts");
+  const db = await openPglite();
+  const { classId } = await createClassWithTeacher(db, { classCode: "601", className: "6학년 1반", teacherName: "담임", pin: "1357" });
+  const created = await bulkCreateStudents(db, classId, [{ name: "이윤호", number: 11 }]);
+  assert.ok(created.ok);
+  const list = await jobChoices(db, classId);
+  assert.equal(list.length, 13);
+  assert.ok(!list.some((j) => j.code === "planner"), "행사기획자는 새로 고를 수 없음");
+  const police = list.find((j) => j.code === "police");
+  assert.deepEqual(police?.tasks.map((t) => t.title), ["복도·교실 안전 지킴", "이번 주 안전 규칙 알리기", "위험한 장난 말리기", "하교 전 안전 순찰"]);
+  assert.equal((await chooseJob(db, created.issued[0].studentId, "planner")).ok, false);
+  assert.ok((await chooseJob(db, created.issued[0].studentId, "police")).ok);
+});

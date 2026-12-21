@@ -198,4 +198,6 @@ export const POSTING_TEMPLATES = [
   { icon: "👟", title: "신발장 정리 도우미", worldKey: "space", description: "신발장을 정리하고, 이름표가 떨어진 칸은 다시 붙이거나 선생님께 알려요.", reward: 300, capacity: 2, competencies: { community: 1, self_management: 1 } },
   { icon: "💡", title: "건의 해결 실천", worldKey: "make", description: "건의함에 나온 의견 하나를 골라 직접 해결해 보고, 결과를 친구들에게 알려요.", reward: 500, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
   { icon: "✉️", title: "친구 응원 편지", worldKey: "help", description: "졸업을 앞둔 반 친구 한 명에게 응원과 고마움을 담은 편지를 써서 전해요.", reward: 300, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+  { icon: "🎂", title: "이달의 생일 축하 준비", worldKey: "organize", description: "이번 달 생일인 친구를 확인하고 축하 노래·편지 같은 축하 순서를 계획해 진행해요.", reward: 400, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
+  { icon: "🎲", title: "놀이 시간 운영", worldKey: "organize", description: "점심시간에 반 친구들과 함께할 놀이를 정하고, 규칙을 안내해 다 같이 해요.", reward: 300, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
 ] as const;

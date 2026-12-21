@@ -5,7 +5,8 @@ import { JOB_WORLDS } from "../../odyssey/config.ts";
 import type { Db } from "./client.ts";
 import { basicJobTasks, jobWorlds, jobs } from "./schema.ts";
 
-type JobSeed = { code: string; worldKey: string; title: string; description: string; icon: string; competencies: Record<string, number> };
+/** active: false면 학생이 새로 고를 수 없다(지난 기록은 남는다) */
+type JobSeed = { code: string; worldKey: string; title: string; description: string; icon: string; competencies: Record<string, number>; active?: boolean };
 export const JOBS: JobSeed[] = [
   { code: "banker", worldKey: "info", title: "은행원", icon: "🏦", description: "친구들의 저축과 출금을 확인하고 건강한 금융생활을 돕습니다.", competencies: { knowledge_information: 2, self_management: 1 } },
   { code: "teacher", worldKey: "help", title: "교사", icon: "📘", description: "친구의 배움을 돕고 학습자료를 정리합니다.", competencies: { collaborative_communication: 2, knowledge_information: 1 } },
@@ -14,8 +15,9 @@ export const JOBS: JobSeed[] = [
   { code: "engineer", worldKey: "make", title: "엔지니어", icon: "⚙️", description: "교실의 불편을 발견하고 해결안을 시험합니다.", competencies: { creative_thinking: 2, knowledge_information: 1 } },
   { code: "reporter", worldKey: "express", title: "기자", icon: "📰", description: "학급 소식을 취재하고 알기 쉽게 전합니다.", competencies: { collaborative_communication: 2, knowledge_information: 1 } },
   { code: "designer", worldKey: "express", title: "디자이너", icon: "🎨", description: "안내물과 게시물을 보기 좋게 표현합니다.", competencies: { aesthetic_emotion: 2, creative_thinking: 1 } },
-  { code: "analyst", worldKey: "info", title: "데이터분석가", icon: "📊", description: "설문과 투표 결과를 정리해 의미를 찾습니다.", competencies: { knowledge_information: 2, creative_thinking: 1 } },
-  { code: "planner", worldKey: "organize", title: "행사기획자", icon: "🗓️", description: "행사의 역할·준비물·일정을 계획합니다.", competencies: { community: 2, collaborative_communication: 1 } },
+  { code: "analyst", worldKey: "info", title: "데이터분석가", icon: "📊", description: "우리 반의 숫자를 모아 그래프로 보여 주고 의미를 찾습니다.", competencies: { knowledge_information: 2, creative_thinking: 1 } },
+  { code: "planner", worldKey: "organize", title: "행사기획자", icon: "🗓️", description: "행사의 역할·준비물·일정을 계획합니다.", competencies: { community: 2, collaborative_communication: 1 }, active: false },
+  { code: "police", worldKey: "organize", title: "경찰관", icon: "👮", description: "우리 반이 안전하게 지내도록 위험을 미리 막고, 규칙을 알리고, 어려운 일은 선생님께 연결합니다.", competencies: { community: 2, collaborative_communication: 1 } },
   { code: "hr", worldKey: "organize", title: "인사담당자", icon: "🗂️", description: "공고와 참여 기록을 정리해 일이 잘 이어지게 돕습니다.", competencies: { community: 2, self_management: 1 } },
   { code: "environment", worldKey: "space", title: "환경관리사", icon: "🌿", description: "우리 반 1인1역 비서예요. 친구들이 맡은 역할을 했는지 매일 확인하고, 쓰레기 줍기와 자리 정돈으로 교실을 깔끔하게 지킵니다.", competencies: { community: 2, self_management: 1 } },
   { code: "facility", worldKey: "space", title: "시설관리자", icon: "🔧", description: "교실 물품을 점검하고 수리할 일을 연결합니다.", competencies: { self_management: 2, community: 1 } },
@@ -28,12 +30,12 @@ export const BASIC_TASKS: TaskSeed[] = [
   {key: "bank_guide",jobCode: "banker",title: "저축 상담하기",description: "저축을 처음 하는 친구에게 이자가 언제, 얼마나 붙는지 예를 들어 설명해 줘요.",proofMode: "peer"},
   {key: "bank_board",jobCode: "banker",title: "금융 알림판 쓰기",description: "칠판 한쪽에 이번 주 주급날 정산·이자율·저축 팁을 적어 반 친구들에게 알려요.",proofMode: "photo"},
   {key: "bank_count",jobCode: "banker",title: "주급·세금 계산 돕기",description: "친구가 이번 주에 받을 주급과 낼 주거비(세금)를 함께 계산해 보고, 남는 꿈으로 무엇을 할지 이야기해요.",proofMode: "peer"},
-  {key: "teacher_learning_help",jobCode: "teacher",title: "친구 학습 돕기",description: "수학 익힘책처럼 어려워하는 문제를 친구 옆에서 풀이 순서대로 함께 설명해요(답만 알려 주지 않기).",proofMode: "peer"},
+  {key: "teacher_learning_help",jobCode: "teacher",title: "친구 가르쳐 주기",description: "수업에서 배운 내용을 어려워하는 친구에게 풀이 순서대로 가르쳐 줘요(답만 알려 주지 않기). 배운 친구가 확인해 줘요.",proofMode: "peer"},
   {key: "teacher_quiz",jobCode: "teacher",title: "아침 복습 퀴즈",description: "어제 배운 내용으로 3문제 퀴즈를 만들어 아침 시간에 내고 함께 답을 맞혀요.",proofMode: "result"},
   {key: "teacher_homework",jobCode: "teacher",title: "과제 모으기",description: "아침에 알림장·과제를 모아 번호 순서로 정리하고 선생님께 전달해요. 아직 못 낸 친구는 선생님께만 알려요.",proofMode: "checklist"},
   {key: "teacher_morning",jobCode: "teacher",title: "아침 활동 진행",description: "받아쓰기·일기 쓰기·아침 문제 풀이 같은 아침 활동 시작을 알리고 차분하게 진행해요. (아침 독서는 사서가 맡아요)",proofMode: "result"},
-  {key: "counselor_listen",jobCode: "counselor",title: "친구 이야기 들어 주기",description: "쉬는 시간에 친구의 학교생활 이야기를 끝까지 듣고, 들은 내용은 비밀로 지켜요. (이름 없이 느낀 점만 적기)",proofMode: "peer"},
-  {key: "counselor_survey",jobCode: "counselor",title: "건의함 만들기·정리",description: "학급 건의함을 만들어 두고, 모인 쪽지를 비슷한 의견끼리 묶어 학급회의에 낼 3가지로 정리해요.",proofMode: "result"},
+  {key: "counselor_listen",jobCode: "counselor",title: "친구 한 명 상담하기",description: "쉬는 시간에 고민이 있는 친구 한 명의 이야기를 끝까지 듣고 함께 방법을 찾아요. 들은 내용은 비밀로 지키고, 기록에는 친구 이름과 고민 없이 내가 어떻게 들었는지만 적어요.",proofMode: "result"},
+  {key: "counselor_survey",jobCode: "counselor",title: "건의함 정리·학급회의 준비",description: "건의함 쪽지를 비슷한 의견끼리 묶어 학급회의 안건 3가지로 정리하고, 회의 순서를 칠판에 적어요. (건의함이 없으면 먼저 만들어요)",proofMode: "result"},
   {key: "counselor_mood",jobCode: "counselor",title: "아침 안부 묻기",description: "아침에 기운 없어 보이거나 혼자 있는 친구에게 먼저 인사하고 안부를 물어요. (이름 없이 느낀 점만 적기)",proofMode: "result"},
   {key: "counselor_praise",jobCode: "counselor",title: "칭찬 쪽지 전하기",description: "오늘 친구를 도와준 사람을 찾아 칭찬 쪽지를 써서 직접 전해 줘요.",proofMode: "peer"},
   {key: "maker_object",jobCode: "maker",title: "교실 물품 만들기",description: "모둠 번호판, 이름표, 행사 소품처럼 교실에 필요한 물건을 종이·상자로 만들어요.",proofMode: "photo"},
@@ -53,8 +55,8 @@ export const BASIC_TASKS: TaskSeed[] = [
   {key: "designer_board",jobCode: "designer",title: "교실 게시판 꾸미기",description: "계절·행사에 맞게 교실 게시판의 제목, 테두리, 배치를 새로 꾸며요.",proofMode: "photo"},
   {key: "designer_schedule",jobCode: "designer",title: "이번 주 시간표 만들기",description: "이번 주 시간표·행사 날짜를 보기 쉽게 그려 교실 앞에 붙여요.",proofMode: "photo"},
   {key: "analyst_data",jobCode: "analyst",title: "설문·투표 결과 정리",description: "학급 투표나 설문 결과를 세어 표나 막대그래프로 정리하고 알게 된 점을 한 줄로 써요.",proofMode: "result"},
-  {key: "analyst_problem",jobCode: "analyst",title: "숫자로 문제 살피기",description: "분실물 개수, 지각한 날 수처럼 학급 문제를 숫자로 세어 보고 무엇이 많은지 정리해요.",proofMode: "result"},
-  {key: "analyst_lunch",jobCode: "analyst",title: "급식 잔반 조사",description: "점심 뒤 우리 반 잔반 양(많음·보통·적음)을 일주일 동안 기록하고 줄었는지 비교해요.",proofMode: "result"},
+  {key: "analyst_problem",jobCode: "analyst",title: "오늘의 미세먼지·날씨",description: "아침에 미세먼지와 날씨를 확인해 칠판에 적고, 오늘 바깥 놀이를 해도 되는지 알려요.",proofMode: "checklist"},
+  {key: "analyst_lunch",jobCode: "analyst",title: "1인1역 완료율 그래프",description: "환경관리사의 1인1역 검사표를 보고 요일별로 몇 명이 역할을 끝냈는지 막대그래프로 그려요. (친구 이름 없이 반 전체 숫자만)",proofMode: "result"},
   {key: "analyst_reading",jobCode: "analyst",title: "독서 기록 세기",description: "학급 독서 기록장을 보고 이번 주 우리 반이 읽은 책 수를 세어 그래프로 나타내요.",proofMode: "result"},
   {key: "planner_plan",jobCode: "planner",title: "행사 계획 세우기",description: "학급 행사(생일 축하·체육 놀이 등)의 목적, 순서, 준비물, 날짜를 계획서로 정리해요.",proofMode: "result"},
   {key: "planner_roles",jobCode: "planner",title: "놀이 시간 운영",description: "쉬는 시간이나 점심시간에 친구들과 함께할 놀이를 정하고, 규칙을 안내해서 같이 해요.",proofMode: "result"},
@@ -64,6 +66,10 @@ export const BASIC_TASKS: TaskSeed[] = [
   {key: "hr_assignment",jobCode: "hr",title: "역할 배정 돕기",description: "새로 역할을 바꿀 때 친구들의 희망을 듣고 공평한 배정안을 만들어요.",proofMode: "peer"},
   {key: "hr_absent",jobCode: "hr",title: "결석한 친구 챙기기",description: "결석한 친구 책상에 오늘 받은 안내장·학습지를 모아 두고, 다음 날 무엇을 배웠는지 알려 줘요.",proofMode: "checklist"},
   {key: "hr_newrole",jobCode: "hr",title: "새 역할 안내하기",description: "역할이 바뀐 친구에게 해야 할 일과 시간을 차근차근 설명해 줘요.",proofMode: "peer"},
+  {key: "police_safety",jobCode: "police",title: "복도·교실 안전 지킴",description: "쉬는 시간에 복도와 교실을 살피고, 뛰는 친구에게 '걸어가자'라고 부드럽게 말해 줘요.",proofMode: "checklist"},
+  {key: "police_rule",jobCode: "police",title: "이번 주 안전 규칙 알리기",description: "이번 주에 지킬 안전 규칙 하나를 정해 칠판에 적고, 아침에 친구들에게 알려요.",proofMode: "photo"},
+  {key: "police_stop",jobCode: "police",title: "위험한 장난 말리기",description: "위험한 장난이나 놀림을 보면 그만하자고 말리고, 해결이 안 되면 선생님께 알려요. 친구 이름은 선생님께만 말하고 기록에는 적지 않아요.",proofMode: "result"},
+  {key: "police_patrol",jobCode: "police",title: "하교 전 안전 순찰",description: "하교 전에 교실과 복도에 떨어진 물건, 미끄러운 곳, 위험한 것이 없는지 살펴요.",proofMode: "checklist"},
   {key: "environment_recycle",jobCode: "environment",title: "1인1역 검사표 확인(비서)",description: "매일 12시 45분까지 1인1역 검사표로 친구들이 맡은 역할을 했는지 확인하고 선생님께 제출해요. 빠진 친구에게는 부드럽게 알려 줘요.",proofMode: "checklist"},
   {key: "environment_improve",jobCode: "environment",title: "교실 쓰레기 줍기",description: "쉬는 시간이나 하교 전에 교실 바닥과 사물함 주변의 쓰레기를 줍고, 어디에 쓰레기가 많았는지 적어요.",proofMode: "checklist"},
   {key: "environment_plant",jobCode: "environment",title: "자리 정돈",description: "하교 전에 친구들 의자를 책상 안으로 넣고, 책상 위에 남은 물건과 바닥에 떨어진 학용품을 정돈해요.",proofMode: "checklist"},
@@ -86,9 +92,9 @@ export async function ensureCatalog(db: Db): Promise<void> {
   await db.insert(jobWorlds).values([...JOB_WORLDS]).onConflictDoUpdate({
     target: jobWorlds.key, set: { name: sql`excluded.name`, description: sql`excluded.description`, sortOrder: sql`excluded.sort_order` },
   });
-  await db.insert(jobs).values(JOBS.map((job) => ({ ...job, salary: ECONOMY.weeklySalary }))).onConflictDoUpdate({
+  await db.insert(jobs).values(JOBS.map((job) => ({ ...job, active: job.active ?? true, salary: ECONOMY.weeklySalary }))).onConflictDoUpdate({
     target: jobs.code,
-    set: { worldKey: sql`excluded.world_key`, title: sql`excluded.title`, description: sql`excluded.description`, icon: sql`excluded.icon`, competencies: sql`excluded.competencies`, salary: sql`excluded.salary` },
+    set: { worldKey: sql`excluded.world_key`, title: sql`excluded.title`, description: sql`excluded.description`, icon: sql`excluded.icon`, competencies: sql`excluded.competencies`, salary: sql`excluded.salary`, active: sql`excluded.active` },
   });
   await db.insert(basicJobTasks).values(BASIC_TASKS.map((task, index) => ({ ...task, sortOrder: index }))).onConflictDoUpdate({
     target: basicJobTasks.key,

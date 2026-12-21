@@ -42,7 +42,7 @@ export function parseLayout(raw: string): { ok: true; cells: LayoutCell[] } | { 
   return { ok: true, cells };
 }
 
-/** 6학년 1반 교실(왼쪽 바깥 창문, 오른쪽 복도). 칠판에서 가장 먼 뒷줄이 인기 자리 */
+/** 6학년 1반 교실(왼쪽 바깥 창문, 오른쪽 복도). 종류는 위치 표시일 뿐 주거비는 모두 같다 */
 export const CLASSROOM_PRESET: LayoutCell[] = [
   { row: 1, col: 1, kind: "window" }, { row: 1, col: 2, kind: "standard" }, { row: 1, col: 4, kind: "standard" }, { row: 1, col: 6, kind: "standard" }, { row: 1, col: 7, kind: "standard" },
   { row: 2, col: 1, kind: "window" }, { row: 2, col: 2, kind: "standard" }, { row: 2, col: 4, kind: "standard" }, { row: 2, col: 6, kind: "standard" }, { row: 2, col: 7, kind: "standard" },

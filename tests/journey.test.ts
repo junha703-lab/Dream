@@ -90,10 +90,10 @@ test("직업별 주급: 우리 반만, 다음 정산부터", async () => {
   assert.equal((await getStudent(db, b))?.salary, 800);
   const other = await createClassWithTeacher(db, { classCode: "604", className: "6학년 4반", teacherName: "담임", pin: "1357" });
   assert.equal((await classSalaries(db, other.classId)).find((j) => j.code === "reporter")?.salary, 800);
-  assert.ok((await submitTask(db, a, { taskKey: "reporter_interview", summary: "인터뷰를 했어요" }, day(2))).ok);
+  assert.ok((await submitTask(db, a, { taskKey: "reporter_interview", summary: "인터뷰를 했어요" }, day(9))).ok);
   const [sub] = await pendingSubmissions(db, classId);
-  await reviewSubmission(db, teacher, sub.id, "confirm", "", day(2));
-  assert.ok((await settle(db, teacher, 1, day(5))).ok);
+  await reviewSubmission(db, teacher, sub.id, "confirm", "", day(9));
+  assert.ok((await settle(db, teacher, 2, day(12))).ok);
   const rows = await db.select().from(transactions).where(eq(transactions.studentId, a));
   assert.deepEqual(rows.filter((r) => r.kind === "salary").map((r) => r.cashDelta), [1200]);
   assert.equal(rows.find((r) => r.kind === "first_salary"), undefined, "첫 월급 없음");

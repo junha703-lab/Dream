@@ -746,7 +746,7 @@ body { font-size: 16px; background: #eef2f6; }
 .map-seat strong { font-size: 14px; line-height: 1.25; }
 .map-seat small { color: var(--muted); font-size: 12px; }
 .map-seat--window { background: #eaf4fb; }
-.map-seat--back { background: #fff6dc; border-color: #ecd38a; }
+.map-seat--back { background: #fff; }
 .map-seat--wide { background: #f1ecfb; }
 .map-seat--empty strong { color: var(--muted); font-weight: 600; }
 button.map-seat { cursor: pointer; }
@@ -760,7 +760,7 @@ button.map-seat:hover, button.map-seat:focus-visible { border-color: var(--sea);
 .layout-cell small { font-size: 11px; }
 .layout-cell--standard { border-style: solid; background: #fff; color: var(--ink); }
 .layout-cell--window { border-style: solid; background: #eaf4fb; color: var(--ink); }
-.layout-cell--back { border-style: solid; background: #fff6dc; border-color: #ecd38a; color: var(--ink); }
+.layout-cell--back { border-style: solid; background: #fff; color: var(--ink); }
 .layout-cell--wide { border-style: solid; background: #f1ecfb; color: var(--ink); }
 .layout-cell:focus-visible { outline: 3px solid var(--sea); outline-offset: 1px; }
 @media (max-width: 560px) {

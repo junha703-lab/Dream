@@ -17,14 +17,14 @@ const hasFeature = async (db: Db, studentId: string, feature: "housing" | "job_b
 
 /** 교사용: 이름까지 보이는 자리 목록 */
 export async function classSeats(db: Db, classId: string) {
-  return db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, sortOrder: seats.sortOrder, occupantName: students.displayName, occupantNumber: students.studentNumber })
+  return db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder, occupantName: students.displayName, occupantNumber: students.studentNumber })
     .from(seats).leftJoin(students, eq(students.id, seats.occupantId))
     .where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
 }
 
 /** 학생용: 누가 앉았는지는 숨기고 "사용 중"만 */
 export async function seatMap(db: Db, studentId: string, classId: string) {
-  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
+  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
     .from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
   const open = await db.select({ studentId: seatRequests.studentId, seatId: seatRequests.seatId, status: seatRequests.status }).from(seatRequests)
     .where(and(eq(seatRequests.classId, classId), inArray(seatRequests.status, ["pending", "reserved"])));
@@ -107,6 +107,7 @@ export async function requestSeat(db: Db, studentId: string, seatId: string): Pr
   if (seat.occupantId) return { ok: false, message: "다른 친구가 쓰고 있는 자리예요." };
   const [reserved] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, seatId), eq(seatRequests.status, "reserved"), ne(seatRequests.studentId, studentId)));
   if (reserved) return { ok: false, message: "다른 친구가 이번 정산 때 옮겨 오기로 한 자리예요." };
+  if (student.cash < ECONOMY.seatClaimFee) return { ok: false, message: `자리 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈이 필요해요. 지금 현금은 ${student.cash.toLocaleString("ko-KR")}꿈이에요.` };
   await db.transaction(async (tx) => {
     await tx.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), inArray(seatRequests.status, ["pending", "reserved"])));
     await tx.insert(seatRequests).values({ classId: student.classId, studentId, seatId });
@@ -120,7 +121,7 @@ export async function cancelSeatRequest(db: Db, studentId: string): Promise<Resu
 }
 
 export async function pendingSeatRequests(db: Db, classId: string, status: "pending" | "reserved" = "pending") {
-  return db.select({ id: seatRequests.id, studentId: seatRequests.studentId, studentName: students.displayName, studentNumber: students.studentNumber, seatLabel: seats.label, seatKind: seats.kind, rent: seats.weeklyRent, taken: seats.occupantId, createdAt: seatRequests.createdAt })
+  return db.select({ id: seatRequests.id, studentId: seatRequests.studentId, studentName: students.displayName, studentNumber: students.studentNumber, seatLabel: seats.label, seatKind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, cash: students.cash, taken: seats.occupantId, createdAt: seatRequests.createdAt })
     .from(seatRequests).innerJoin(students, eq(students.id, seatRequests.studentId)).innerJoin(seats, eq(seats.id, seatRequests.seatId))
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, status))).orderBy(asc(seatRequests.createdAt));
 }
@@ -141,6 +142,8 @@ export async function reviewSeatRequest(db: Db, classId: string, requestId: stri
   }
   const [taken] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, req.seatId), eq(seatRequests.status, "reserved")));
   if (taken) return { ok: false, message: "이미 다른 친구가 옮겨 오기로 한 자리예요." };
+  const [who] = await db.select({ cash: students.cash }).from(students).where(eq(students.id, req.studentId));
+  if ((who?.cash ?? 0) < ECONOMY.seatClaimFee) return { ok: false, message: `이 학생은 지금 현금이 자리 선점비(${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈)보다 적어요. 돌려보내 주세요.` };
   await db.transaction(async (tx) => {
     await tx.update(seatRequests).set({ status: "reserved", reviewedAt: new Date() }).where(eq(seatRequests.id, requestId));
     // 같은 자리를 기다리던 다른 신청은 돌려보낸다
@@ -150,13 +153,13 @@ export async function reviewSeatRequest(db: Db, classId: string, requestId: stri
   return { ok: true };
 }
 
-/** 주급날 정산 때: 예약된 자리 이동을 한꺼번에 한다. 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
+/** 주급날 정산 때: 예약된 자리 이동을 한꺼번에 하고 자리 선점비를 받는다. 선점비를 낼 현금이 없거나, 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
 export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: number; returned: number }> {
-  const reserved = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, seatId: seatRequests.seatId, occupantId: seats.occupantId })
-    .from(seatRequests).innerJoin(seats, eq(seats.id, seatRequests.seatId))
+  const reserved = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, seatId: seatRequests.seatId, occupantId: seats.occupantId, cash: students.cash, label: seats.label })
+    .from(seatRequests).innerJoin(seats, eq(seats.id, seatRequests.seatId)).innerJoin(students, eq(students.id, seatRequests.studentId))
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved"))).orderBy(asc(seatRequests.reviewedAt));
   // 옮길 자리가 비었거나, 앉은 친구도 이번에 옮겨 가면 이동할 수 있다(되지 않는 이동이 없어질 때까지 거른다)
-  let valid = reserved;
+  let valid = reserved.filter((r) => r.cash >= ECONOMY.seatClaimFee);
   for (;;) {
     const movers = new Set(valid.map((r) => r.studentId));
     const next = valid.filter((r) => !r.occupantId || r.occupantId === r.studentId || movers.has(r.occupantId));
@@ -167,7 +170,10 @@ export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: 
   const now = new Date();
   if (valid.length) {
     await db.update(seats).set({ occupantId: null }).where(and(eq(seats.classId, classId), inArray(seats.occupantId, valid.map((r) => r.studentId))));
-    for (const r of valid) await db.update(seats).set({ occupantId: r.studentId }).where(eq(seats.id, r.seatId));
+    for (const r of valid) {
+      await db.update(seats).set({ occupantId: r.studentId }).where(eq(seats.id, r.seatId));
+      await applyMoney(db, { studentId: r.studentId, kind: "seat_fee", cashDelta: -ECONOMY.seatClaimFee, memo: `${r.label} 자리 선점비`, idempotencyKey: `seatfee:${r.id}` });
+    }
     await db.update(seatRequests).set({ status: "approved", reviewedAt: now }).where(inArray(seatRequests.id, [...ok]));
   }
   const failed = reserved.filter((r) => !ok.has(r.id)).map((r) => r.id);
@@ -175,10 +181,18 @@ export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: 
   return { moved: valid.length, returned: failed.length };
 }
 
-/** 정산용: 학생별 주거비. 자리를 하나도 만들지 않은 학급은 주거비 없이 운영한다 */
+/** 교사용: 지금까지 우리 반에 모인 세금(주거비)과 자리 선점비 */
+export async function classTaxTotals(db: Db, classId: string): Promise<{ rent: number; seatFee: number }> {
+  const rows = await db.select({ kind: transactions.kind, total: sql<number>`coalesce(sum(-${transactions.cashDelta}), 0)::int` })
+    .from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
+    .where(and(eq(students.classId, classId), inArray(transactions.kind, ["rent", "seat_fee"]))).groupBy(transactions.kind);
+  return { rent: rows.find((r) => r.kind === "rent")?.total ?? 0, seatFee: rows.find((r) => r.kind === "seat_fee")?.total ?? 0 };
+}
+
+/** 정산용: 학생별 주거비(세금). 자리가 있는 학생은 어느 자리든 같은 값. 자리를 하나도 만들지 않은 학급은 주거비 없이 운영한다 */
 export async function rentByStudent(db: Db, classId: string): Promise<{ rents: Map<string, number>; usesSeats: boolean }> {
   const rows = await db.select({ occupantId: seats.occupantId, rent: seats.weeklyRent }).from(seats).where(eq(seats.classId, classId));
-  return { rents: new Map(rows.filter((r) => r.occupantId).map((r) => [r.occupantId!, r.rent])), usesSeats: rows.length > 0 };
+  return { rents: new Map(rows.filter((r) => r.occupantId).map((r) => [r.occupantId!, ECONOMY.weeklyRent])), usesSeats: rows.length > 0 };
 }
 
 // ── 일자리 공고 ──────────────────────────────────────

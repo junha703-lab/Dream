@@ -75,7 +75,7 @@ export default async function TodayPage() {
           <ol className="first-steps">
             <li className="done"><b>직업 고르기</b><small>{student.jobTitle}가 되었어요</small></li>
             <li className={todayCount > 0 ? "done" : "now"}><b>오늘 한 일 기록하기</b><small>아래 퀘스트에서 기본업무를 골라 적어요</small></li>
-            <li className={todayCount > 0 ? "now" : ""}><b>선생님 확인받기</b><small>확인받으면 지갑이 열리고, 주급날에 주급이 들어와요</small></li>
+            <li className={todayCount > 0 ? "now" : ""}><b>선생님 확인받기</b><small>확인받으면 지갑이 열려요. 1주차는 인턴이라 주급 없이 출석 꿈만 받고, 2주차부터 주급이 들어와요</small></li>
             <li><b>지갑이 열려요</b><small>그다음 은행, 집·자리… 차례로 열려요</small></li>
           </ol>
           <a className="btn btn--ghost btn--small" href="/s/character" style={{ justifySelf: "start" }}>기다리는 동안 내 캐릭터 꾸미기</a>

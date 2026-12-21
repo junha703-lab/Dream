@@ -23,7 +23,7 @@ import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
-import { COMPETENCIES, POSTING_TEMPLATES, SEAT_KINDS } from "@/lib/odyssey/config.ts";
+import { COMPETENCIES, ECONOMY, POSTING_TEMPLATES, SEAT_KINDS } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
 
@@ -300,7 +300,7 @@ export async function requestSeatAction(_prev: FormState, form: FormData): Promi
   const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 옮겨 앉아요." };
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈을 내고 옮겨 앉아요.` };
 }
 
 export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {

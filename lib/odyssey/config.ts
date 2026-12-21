@@ -22,13 +22,19 @@ export const SCHOOL_HOLIDAYS: readonly string[] = [
 export const ECONOMY = {
   /** 주급날(그 주 마지막 등교일) 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
   weeklySalary: 800,
-  /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 200꿈 = 기본 자리 한 주 주거비(주급 800의 1/4) */
+  /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 200꿈(주급 800의 1/4) */
   attendanceReward: 40,
   /** 출석할 수 있는 시간(학교 시각, 시) — 집에서 미리 누르지 않도록 */
   attendanceHours: { from: 7, to: 16 },
   /** 주급날 정산 때 저축에 붙는 이자 비율 */
   weeklyInterestRate: 0.02,
-  /** 주거비(자리 월세)는 이 주차의 정산부터 낸다 */
+  /** 주거비(세금): 자리가 있는 학생이 매주 똑같이 내는 돈. 어느 자리든 같다 */
+  weeklyRent: 300,
+  /** 자리 선점비: 원하는 자리로 옮길 때 한 번 내는 돈(주급날 이동할 때). 한 주 넘게 모아야 하는 비싼 값 */
+  seatClaimFee: 1000,
+  /** 1주차는 인턴 주간: 업무를 배우는 주라 주급이 없고(출석 꿈은 받음), 이 주차부터 주급을 준다 */
+  salaryStartsWeek: 2,
+  /** 주거비는 이 주차의 정산부터 낸다 */
   rentStartsWeek: 2,
   savingUnit: 100,
   maxSavingPerRequest: 3000,
@@ -157,12 +163,12 @@ export function josa(word: string, withFinal: string, withoutFinal: string): str
   return `${word}${final ? withFinal : withoutFinal}`;
 }
 
-/** 자리 종류와 주거비(주 단위, 2주차 정산부터) */
+/** 자리 종류: 위치 표시일 뿐 주거비는 모두 같다(ECONOMY.weeklyRent) */
 export const SEAT_KINDS = {
-  standard: { label: "기본 자리", rent: 200, icon: "🪑" },
+  standard: { label: "기본 자리", rent: 300, icon: "🪑" },
   window: { label: "창가 자리", rent: 300, icon: "🪟" },
-  back: { label: "뒷자리", rent: 400, icon: "⭐" },
-  wide: { label: "넓은 자리", rent: 400, icon: "🛋️" },
+  back: { label: "뒷자리", rent: 300, icon: "🪑" },
+  wide: { label: "넓은 자리", rent: 300, icon: "🛋️" },
 } as const;
 export type SeatKind = keyof typeof SEAT_KINDS;
 export function isSeatKind(value: string): value is SeatKind {

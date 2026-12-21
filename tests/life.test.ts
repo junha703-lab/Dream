@@ -11,8 +11,9 @@ import { createClassWithTeacher, bulkCreateStudents, reviewSubmission, pendingSu
 import { chooseJob, finishOnboarding, getStudent, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import {
   applyPosting, assignSeat, bankDesk, cancelApplication, classSeats, createPosting, createSeats, jobBoard, pendingApplications, pendingSeatRequests,
-  requestSeat, reviewApplication, reviewSeatRequest, seatMap, submitApplication,
+  requestSeat, reviewApplication, reviewSeatRequest, seatMap, submitApplication, classTaxTotals,
 } from "../lib/server/services/life.ts";
+import { applyMoney } from "../lib/server/services/money.ts";
 import { openFeatures, unlockRows, competencyTotals } from "../lib/server/services/progress.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
 
@@ -78,6 +79,8 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   assert.equal((await requestSeat(db, a, window1.id)).ok, false, "집·자리가 열리기 전에는 신청 불가");
   await setFeature(db, classId, a, "housing", true);
   await setFeature(db, classId, b, "housing", true);
+  assert.equal((await requestSeat(db, a, window1.id)).ok, false, "선점비(1,000꿈)가 없으면 신청 불가");
+  for (const id of [a, b]) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1200 }));
   assert.ok((await requestSeat(db, a, window1.id)).ok);
   assert.ok((await requestSeat(db, b, window1.id)).ok);
   const [first, second] = await pendingSeatRequests(db, classId);
@@ -101,8 +104,12 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   for (const id of ids) await confirmTask(db, teacher, id, 8);
   assert.ok((await settle(db, teacher, 2, day(12))).ok);
   const rentOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "rent").map((t) => t.cashDelta);
-  assert.deepEqual(await rentOf(a), [-300], "창가 자리 300");
-  assert.deepEqual(await rentOf(b), [-200], "기본 자리 200");
+  assert.deepEqual(await rentOf(a), [-300], "주거비(세금)는 어느 자리든 300");
+  assert.deepEqual(await rentOf(b), [-300], "주거비(세금)는 어느 자리든 300");
+  const feeOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "seat_fee").map((t) => t.cashDelta);
+  assert.deepEqual(await feeOf(a), [-1000], "신청해서 옮긴 학생만 선점비");
+  assert.deepEqual(await feeOf(b), [], "선생님이 바로 앉힌 학생은 선점비 없음");
+  assert.deepEqual(await classTaxTotals(db, classId), { rent: 600, seatFee: 1000 });
   assert.deepEqual(await rentOf(c), []);
   assert.ok((await openFlags(db, classId)).some((f) => f.kind === "no_seat" && f.studentId === c));
 });
@@ -170,7 +177,7 @@ test("교실 배치도로 자리 만들기: 학생이 앉아 있으면 바꾸지
   assert.ok((await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET)).ok, "빈 자리만 있으면 새 배치로 바꿈");
   const list = await classSeats(db, classId);
   assert.equal(list.length, 13);
-  assert.equal(list.find((s) => s.label === "3줄 2번")?.rent, 400, "뒷줄 가운데는 뒷자리 주거비");
+  assert.equal(list.find((s) => s.label === "3줄 2번")?.rent, 300, "뒷줄도 주거비는 같음");
   assert.equal(list[0].label, "1줄 1번");
   assert.ok((await assignSeat(db, classId, list[0].id, ids[0])).ok);
   const blocked = await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET.slice(0, 3));
@@ -187,10 +194,12 @@ test("자리 맞바꾸기: 두 학생이 서로의 자리를 예약하면 정산
   assert.ok((await assignSeat(db, classId, front.id, a)).ok);
   assert.ok((await assignSeat(db, classId, back.id, b)).ok);
   for (const id of ids) await setFeature(db, classId, id, "housing", true);
+  for (const id of ids) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1000 }));
   // 앉아 있는 자리는 바로 신청할 수 없으므로, 선생님 확인 흐름을 거친 예약을 직접 만든다
   const { seatRequests } = await import("../lib/server/db/schema.ts");
   await db.insert(seatRequests).values([{ classId, studentId: a, seatId: back.id, status: "reserved" }, { classId, studentId: b, seatId: front.id, status: "reserved" }]);
   assert.deepEqual(await applySeatMoves(db, classId), { moved: 2, returned: 0 });
+  assert.equal((await getStudent(db, a))!.cash, 0, "선점비 1,000꿈");
   const after = await classSeats(db, classId);
   assert.equal(after.find((s) => s.id === back.id)?.occupantId, a);
   assert.equal(after.find((s) => s.id === front.id)?.occupantId, b);
@@ -218,4 +227,15 @@ test("출석: 평일 학교 시간에 하루 한 번, 선생님은 취소해서 
   assert.equal(await cash(b), before, "취소하면 꿈을 되돌림");
   assert.equal((await attendanceToday(db, b, classId, at(1, 11))).state, "cancelled");
   assert.equal((await checkIn(db, b, at(1, 11))).ok, false, "취소된 날은 다시 출석 못 함");
+});
+
+test("자리 선점비: 주급날에 현금이 모자라면 이동하지 않고 돌려보냄", async () => {
+  const { applySeatMoves } = await import("../lib/server/services/life.ts");
+  const { seatRequests } = await import("../lib/server/db/schema.ts");
+  const { db, classId, ids: [a] } = await classWithStudents(1);
+  assert.ok((await createSeats(db, classId, [{ label: "앞", kind: "standard" }])).ok);
+  const [front] = await classSeats(db, classId);
+  await db.insert(seatRequests).values({ classId, studentId: a, seatId: front.id, status: "reserved" });
+  assert.deepEqual(await applySeatMoves(db, classId), { moved: 0, returned: 1 });
+  assert.equal((await classSeats(db, classId))[0].occupantId, null);
 });

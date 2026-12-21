@@ -45,13 +45,14 @@ export type SettlementResult = {
 };
 
 /**
- * 주급날 정산: 주급(그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자.
+ * 주급날 정산: 주급(2주차부터, 그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자. 1주차는 인턴 주간.
  * 주거비를 낼 현금이 부족하면 받지 않고 교사 확인 목록에 올린다.
  */
 export function settleWeek(input: SettlementInput): SettlementResult {
   const flags: SettlementResult["flags"] = [];
-  const salary = input.tasksConfirmedThisWeek > 0 ? (input.salary ?? ECONOMY.weeklySalary) : 0;
-  if (!salary) flags.push("no_task");
+  const intern = input.week < ECONOMY.salaryStartsWeek;
+  const salary = !intern && input.tasksConfirmedThisWeek > 0 ? (input.salary ?? ECONOMY.weeklySalary) : 0;
+  if (!intern && !salary) flags.push("no_task");
   let cash = input.cash + salary;
   let rent = 0;
   if (input.week >= ECONOMY.rentStartsWeek && input.hasSeat === false) flags.push("no_seat");

@@ -6,6 +6,7 @@ import { JOB_WORLDS, POSTING_TEMPLATES } from "../lib/odyssey/config.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
 import { openPglite } from "../lib/server/db/client.ts";
 import { bulkCreateStudents, createClassWithTeacher, pendingSubmissions, reviewSubmission, setFeature, settle } from "../lib/server/services/teacher.ts";
+import { applyMoney } from "../lib/server/services/money.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { applyPosting, createPosting, jobBoard, pendingApplications, reviewApplication, submitApplication } from "../lib/server/services/life.ts";
 import { openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
@@ -65,7 +66,8 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
   assert.equal((await open(a)).has("badges"), false);
 
   await syncUnlocks(db, a, 5); // 은행은 늦어도 D5
-  assert.ok((await settle(db, teacher, 1, day(5))).ok, "주급날 주급으로 저축할 꿈이 생김");
+  assert.ok((await settle(db, teacher, 1, day(5))).ok, "1주차(인턴) 주급날");
+  await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: a, kind: "attendance", cashDelta: 300, memo: "출석" }));
   assert.ok((await saveMoney(db, a, 300, day(5))).ok);
   assert.deepEqual(await myBadges(db, a), [{ key: "finance", day: 5 }]);
   assert.equal((await open(a)).has("badges"), false, "배지 메뉴는 2주차 D12부터");

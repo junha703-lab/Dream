@@ -6,6 +6,7 @@ import { openPglite, type Db } from "../lib/server/db/client.ts";
 import { credentials, students } from "../lib/server/db/schema.ts";
 import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
 import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
+import { applyMoney } from "../lib/server/services/money.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { openFeatures, syncUnlocks, unlockRows, unseenUnlocks } from "../lib/server/services/progress.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
@@ -111,9 +112,9 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   assert.deepEqual(await open(db, a), ["bank", "wallet"], "D3 → 은행");
 
   assert.equal((await saveMoney(db, b, 100, day(3))).ok, false, "은행이 잠긴 학생은 저축 불가");
-  assert.equal((await saveMoney(db, a, 100, day(3))).ok, false, "주급날 전에는 저축할 꿈이 없음");
-  assert.ok((await settle(db, teacher, 1, day(5))).ok, "1주차 주급날");
-  const saved = await saveMoney(db, a, 500, day(5));
+  assert.equal((await saveMoney(db, a, 100, day(3))).ok, false, "인턴 주간이라 저축할 꿈이 없음");
+  await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: a, kind: "attendance", cashDelta: 200, memo: "출석 5일" }));
+  const saved = await saveMoney(db, a, 100, day(5));
   assert.ok(saved.ok);
   assert.deepEqual(saved.unlocked, [], "첫 저축을 해도 집·자리는 2주차(D8)부터");
   await syncUnlocks(db, a, 8);
@@ -168,11 +169,18 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   await reviewSubmission(db, teacher, p.id, "confirm", "", day(1));
 
   assert.equal((await settle(db, teacher, 1, day(4))).ok, false, "주급날 전에는 정산 불가");
-  const r = await settle(db, teacher, 1, day(5));
+  const intern = await settle(db, teacher, 1, day(5));
+  assert.ok(intern.ok && intern.paid === 0 && intern.flagged === 0, "1주차는 인턴 주간: 주급도, 업무 없음 표시도 없음");
+  assert.equal((await getStudent(db, a))?.cash, 0);
+
+  await submitTask(db, a, { taskKey: task.key, summary: "학급 뉴스를 또 썼어요" }, day(8));
+  const [p2] = await pendingSubmissions(db, classId);
+  await reviewSubmission(db, teacher, p2.id, "confirm", "", day(8));
+  const r = await settle(db, teacher, 2, day(12));
   assert.ok(r.ok);
   assert.equal(r.paid, 1); assert.equal(r.flagged, 1);
-  assert.equal((await getStudent(db, a))?.cash, 800, "주급만(첫 월급 없음)");
-  assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "같은 주는 한 번만");
+  assert.equal((await getStudent(db, a))?.cash, 800, "2주차부터 주급");
+  assert.equal((await settle(db, teacher, 2, day(12))).ok, false, "같은 주는 한 번만");
   const [s] = await db.select().from(students).where(eq(students.id, a));
   assert.equal(s.savings, 0);
 });

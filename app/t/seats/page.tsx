@@ -1,5 +1,5 @@
 import { requireTeacher } from "@/lib/server/session.ts";
-import { classSeats, pendingSeatRequests } from "@/lib/server/services/life.ts";
+import { classSeats, classTaxTotals, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { roster } from "@/lib/server/services/teacher.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { createSeatsAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
@@ -11,7 +11,7 @@ import { LayoutBuilder } from "./layout-builder.tsx";
 
 export default async function SeatsPage() {
   const { db, teacher } = await requireTeacher();
-  const [seatList, requests, reserved, students] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId)]);
+  const [seatList, requests, reserved, students, tax] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId), classTaxTotals(db, teacher.classId)]);
   const seated = new Set(seatList.map((s) => s.occupantId).filter(Boolean));
   const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
   const mapped = hasLayout(seatList);
@@ -20,9 +20,11 @@ export default async function SeatsPage() {
     <>
       <section className="card">
         <div className="card-title"><div><span className="eyebrow"><Icon name="home" size={16} /> 집·자리</span><h1 style={{ fontSize: 22 }}>교실 자리와 주거비</h1>
-          <p className="muted">학생은 첫 저축을 하면(빨라도 D8, 늦어도 D10) 집·자리 메뉴가 열리고, 빈 자리를 신청할 수 있어요. 주거비는 {ECONOMY.rentStartsWeek}주차 주급날 정산부터 나가요. 자리를 하나도 만들지 않으면 주거비 없이 운영돼요.</p></div></div>
+          <p className="muted">학생은 첫 저축을 하면(빨라도 D8, 늦어도 D10) 집·자리 메뉴가 열려요. 자리가 있는 학생은 {ECONOMY.rentStartsWeek}주차 주급날부터 매주 주거비(세금)를 내요. 다른 자리로 옮기려면 신청하고, 주급날에 자리 선점비를 내고 옮겨요. 처음 앉히는 것은 선생님이 아래 표에서 무료로 해요.</p></div></div>
         <div className="row">
-          {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}
+          <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
+          <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 학생이 신청해서 옮길 때 한 번</span>
+          <span className="pill">모인 세금 {won(tax.rent)} · 선점비 {won(tax.seatFee)}</span>
           <span className="pill">자리 {seatList.length}개 · 배정 {seated.size}명</span>
           {unseated.length && seatList.length ? <span className="pill pill--sun">자리 없는 학생 {unseated.length}명</span> : null}
         </div>
@@ -33,7 +35,7 @@ export default async function SeatsPage() {
           <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2><p className="muted">자리 이동은 주급날 정산 때 한꺼번에 해요. 확인해 두면 정산할 때 옮겨져요.</p></div>
           {requests.map((r) => (
             <div key={r.id} className="submission">
-              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} ({isSeatKind(r.seatKind) ? SEAT_KINDS[r.seatKind].label : r.seatKind}, {won(r.rent)}/주){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (지금 현금 {won(r.cash)}{r.cash < ECONOMY.seatClaimFee ? " · 선점비 부족" : ""}){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
               <ActionForm action={seatRequestReviewAction} inline>
                 <input type="hidden" name="requestId" value={r.id} />
                 <button className="btn btn--small" name="decision" value="approve">주급날에 옮기기</button>
@@ -46,10 +48,10 @@ export default async function SeatsPage() {
 
       {reserved.length ? (
         <section className="card stack">
-          <div><span className="eyebrow">다음 정산 때 이동</span><h2>주급날에 옮길 학생 {reserved.length}명</h2><p className="muted">이번 주 주거비는 지금 자리로 내고, 정산이 끝나면 새 자리로 옮겨요.</p></div>
+          <div><span className="eyebrow">다음 정산 때 이동</span><h2>주급날에 옮길 학생 {reserved.length}명</h2><p className="muted">정산 때 주급·세금을 처리한 뒤 선점비 {won(ECONOMY.seatClaimFee)}을 받고 새 자리로 옮겨요. 그때 현금이 모자라면 이동은 취소돼요.</p></div>
           {reserved.map((r) => (
             <div key={r.id} className="submission">
-              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} ({won(r.rent)}/주)</span>
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (선점비 {won(ECONOMY.seatClaimFee)})</span>
               <ActionForm action={seatRequestReviewAction} inline confirm={`${r.studentName} 학생의 자리 이동 예약을 취소할까요?`}>
                 <input type="hidden" name="requestId" value={r.id} />
                 <button className="btn btn--small btn--ghost" name="decision" value="reject">이동 취소</button>
@@ -61,7 +63,7 @@ export default async function SeatsPage() {
 
       <section className="card stack">
         <div><span className="eyebrow">배치도</span><h2 style={{ fontSize: 19 }}>교실 모양 그대로 자리 만들기</h2>
-          <p className="muted">칠판에서 먼 뒷줄은 아이들이 좋아해서 주거비가 가장 비싼 ⭐ 뒷자리, 바깥 창문 쪽은 🪟 창가 자리로 시작해요. 칸을 눌러 바꿀 수 있어요.</p></div>
+          <p className="muted">교실 모양대로 칸을 눌러 자리를 놓아요. 종류(창가·뒷자리 등)는 위치 표시일 뿐이고, 주거비(세금)는 모든 자리가 {won(ECONOMY.weeklyRent)}으로 같아요.</p></div>
         <LayoutBuilder current={current} occupied={seated.size} />
       </section>
 
@@ -98,7 +100,7 @@ export default async function SeatsPage() {
             <div className={`map-seat map-seat--${seat.kind}${seat.occupantId ? "" : " map-seat--empty"}`}>
               <small>{seat.label}</small>
               <strong>{seat.occupantName ?? "빈 자리"}</strong>
-              <small>{isSeatKind(seat.kind) ? SEAT_KINDS[seat.kind].icon : ""} {won(seat.rent)}</small>
+              <small>{isSeatKind(seat.kind) ? SEAT_KINDS[seat.kind].label : ""}</small>
             </div>
           )} />
         ) : null}
@@ -106,7 +108,7 @@ export default async function SeatsPage() {
           <div className="table-wrap">
             <div className="table-wrap"><table className="table">
               <caption className="muted" style={{ captionSide: "top", textAlign: "left", paddingBottom: 8 }}>처음 앉힐 때나 꼭 필요할 때는 여기서 바로 배정할 수 있어요. 학생 신청은 주급날 정산 때 옮겨요.</caption>
-              <thead><tr><th>자리</th><th>종류·주거비</th><th>앉은 학생</th><th /></tr></thead>
+              <thead><tr><th>자리</th><th>위치 종류</th><th>앉은 학생</th><th /></tr></thead>
               <tbody>
                 {seatList.map((seat) => (
                   <tr key={seat.id}>
@@ -115,7 +117,7 @@ export default async function SeatsPage() {
                       <ActionForm action={seatAdminAction} inline>
                         <input type="hidden" name="op" value="kind" /><input type="hidden" name="seatId" value={seat.id} />
                         <select className="input input--small" name="kind" defaultValue={seat.kind} aria-label={`${seat.label} 종류`}>
-                          {Object.entries(SEAT_KINDS).map(([key, k]) => <option key={key} value={key}>{k.label} {won(k.rent)}</option>)}
+                          {Object.entries(SEAT_KINDS).map(([key, k]) => <option key={key} value={key}>{k.label}</option>)}
                         </select>
                         <button className="btn btn--ghost btn--small">바꾸기</button>
                       </ActionForm>

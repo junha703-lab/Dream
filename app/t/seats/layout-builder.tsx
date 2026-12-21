@@ -1,7 +1,7 @@
 "use client";
 // 교사용 배치도 만들기: 칸을 누를 때마다 빈칸 → 기본 → 창가 → 뒷자리 → 넓은 자리 → 빈칸으로 바뀐다.
 import { useState } from "react";
-import { SEAT_KINDS, type SeatKind } from "@/lib/odyssey/config.ts";
+import { ECONOMY, SEAT_KINDS, type SeatKind } from "@/lib/odyssey/config.ts";
 import { CLASSROOM_PRESET, LAYOUT, layoutOrder, type LayoutCell } from "@/lib/odyssey/seat-layout.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { seatLayoutAction } from "../../actions.ts";
@@ -11,7 +11,7 @@ const CYCLE: (SeatKind | null)[] = [null, ...(Object.keys(SEAT_KINDS) as SeatKin
 export function LayoutBuilder({ current, occupied }: { current: LayoutCell[] | null; occupied: number }) {
   const [cells, setCells] = useState<Map<number, SeatKind>>(() => toMap(current ?? CLASSROOM_PRESET));
   const list: LayoutCell[] = [...cells].map(([order, kind]) => ({ row: Math.floor(order / LAYOUT.base), col: order % LAYOUT.base, kind })).sort((a, b) => layoutOrder(a.row, a.col) - layoutOrder(b.row, b.col));
-  const rent = list.reduce((sum, c) => sum + SEAT_KINDS[c.kind].rent, 0);
+  const rent = list.length * ECONOMY.weeklyRent;
 
   const cycle = (row: number, col: number) => setCells((prev) => {
     const next = new Map(prev);
@@ -43,7 +43,7 @@ export function LayoutBuilder({ current, occupied }: { current: LayoutCell[] | n
         </div>
         <div className="classroom-back">교실 뒤쪽</div>
       </div>
-      <p className="muted">칸을 누를 때마다 빈칸 → 기본 → 창가 → 뒷자리 → 넓은 자리로 바뀌어요. 자리 {list.length}개 · 모두 차면 한 주 주거비 {rent.toLocaleString()}꿈</p>
+      <p className="muted">칸을 누를 때마다 빈칸 → 기본 → 창가 → 뒷자리 → 넓은 자리로 바뀌어요. 자리 {list.length}개 · 모두 차면 한 주 세금 {rent.toLocaleString()}꿈</p>
       <div className="row">
         <button type="button" className="btn btn--ghost btn--small" onClick={() => setCells(toMap(CLASSROOM_PRESET))}>6학년 1반 배치 불러오기</button>
         <button type="button" className="btn btn--ghost btn--small" onClick={() => setCells(new Map())}>모두 비우기</button>

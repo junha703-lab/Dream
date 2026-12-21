@@ -110,14 +110,17 @@ test("저축·출금 검사", () => {
 
 test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금 부족이면 주거비를 받지 않고 표시", () => {
   assert.deepEqual(settleWeek({ week: 1, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
-    { salary: 800, rent: 0, interest: 20, cashAfter: 900, savingsAfter: 1020, flags: [] });
+    { salary: 0, rent: 0, interest: 20, cashAfter: 100, savingsAfter: 1020, flags: [] }, "1주차는 인턴 주간: 주급 없음");
+  assert.deepEqual(settleWeek({ week: 1, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 0 }).flags, [], "인턴 주간엔 업무 없음 표시도 없음");
+  assert.deepEqual(settleWeek({ week: 2, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
+    { salary: 800, rent: 300, interest: 20, cashAfter: 600, savingsAfter: 1020, flags: [] });
   assert.deepEqual(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 300 }).flags, ["no_task", "rent_shortage"]);
   assert.equal(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 1, rent: 300 }).cashAfter, 500);
 });
 
 /** 40일 동안 학생 한 명의 돈을 흉내 낸다. 매주 출석 5일(200꿈), 2주차부터 공고 1개(300꿈), 주급날마다 현금 중 일정 비율 저축. */
 function simulate(saveRatio: number): number | null {
-  let cash = 0; let savings = 0; // 첫 월급 없음: 꿈은 주급날 주급부터
+  let cash = 0; let savings = 0; // 첫 월급 없음, 1주차는 인턴(출석 꿈만)
   const save = () => { const amount = Math.floor((cash * saveRatio) / 100) * 100; cash -= amount; savings += amount; };
   save();
   for (let week = 1; week <= 6; week += 1) {
@@ -131,9 +134,9 @@ function simulate(saveRatio: number): number | null {
   return null;
 }
 
-test("경제 균형: 꾸준히·절반 저축하면 4주차, 조금씩이면 5~6주차에 마이룸 목표에 닿는다", () => {
-  assert.equal(simulate(0.8), 4);
-  assert.equal(simulate(0.5), 4);
+test("경제 균형(1주차 인턴): 꾸준히·절반 저축하면 5주차, 조금씩이면 6주차에 마이룸 목표에 닿는다", () => {
+  assert.equal(simulate(0.8), 5);
+  assert.equal(simulate(0.5), 5);
   const little = simulate(0.3);
   assert.ok(little !== null && little >= 5, `조금씩 저축: ${little}주차`);
   assert.equal(simulate(0.1), null, "거의 저축하지 않으면 40일 안에 닿지 않음(개인차 허용)");

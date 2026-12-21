@@ -15,18 +15,18 @@ export default async function HomePage() {
   if (gate.locked) return <LockedView feature="housing" requirement={gate.requirement} />;
   const { db, student, voyage } = gate;
   const map = await seatMap(db, student.id, student.classId);
-  const rentPaid = (await recentTransactions(db, student.id, 60)).filter((r) => r.kind === "rent");
+  const rentPaid = (await recentTransactions(db, student.id, 60)).filter((r) => r.kind === "rent" || r.kind === "seat_fee");
   const rentStarted = voyage.week >= ECONOMY.rentStartsWeek;
   const pending = map.seats.find((s) => s.id === map.pendingSeatId);
   return (
     <>
-      <WordHelp words={["rent"]} />
+      <WordHelp words={["rent", "seat_fee"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">내가 지내는 자리</h2></div></div>
         {map.mine ? (
           <div className="grid-2">
             <div><span className="muted">내 자리</span><p className="big-number">{kindInfo(map.mine.kind).icon} {map.mine.label}</p><p className="muted">{kindInfo(map.mine.kind).label}</p></div>
-            <div><span className="muted">주거비(한 주)</span><p className="big-number">{won(map.mine.rent)}</p>
+            <div><span className="muted">주거비(세금, 한 주)</span><p className="big-number">{won(map.mine.rent)}</p>
               <p className="muted">{rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
           </div>
         ) : <p className="notice notice--info">아직 배정된 자리가 없어요. 아래에서 원하는 자리를 신청하거나 선생님께 여쭤 보세요.</p>}
@@ -41,20 +41,21 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">자리 고르기</span><h2>우리 교실 자리</h2>
-          <p className="muted">칠판에서 먼 뒷자리와 창가 자리는 인기가 많아서 주거비가 더 들어요. 자리는 언제든 신청할 수 있지만, 옮기는 건 주급날 정산 때 한꺼번에 해요. 내 현금과 저축을 생각해서 골라 보세요.</p></div></div>
+          <p className="muted">주거비(세금)는 어느 자리든 같아요. 다른 자리로 옮기고 싶으면 자리 선점비를 한 번 내야 해요. 신청은 언제든 할 수 있고, 옮기는 건 주급날 정산 때 한꺼번에 해요. 정말 옮길 만한지 내 현금과 저축을 생각해 보세요.</p></div></div>
         <div className="row" style={{ marginBottom: 12 }}>
-          {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}
+          <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
+          <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 옮길 때 한 번</span>
         </div>
         {hasLayout(map.seats) ? (
           <ClassroomMap seats={map.seats} label="우리 교실 자리 배치도" render={(seat) => {
             const info = kindInfo(seat.kind);
             const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
-            const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong><small>{won(seat.rent)}</small>
+            const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong>
               <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? (map.pendingStatus === "reserved" ? "옮길 자리" : "신청함") : state === "taken" ? "사용 중" : pending ? "빈 자리" : "신청"}</small></>;
             return state === "free" && !pending ? (
               <ActionForm action={requestSeatAction}>
                 <input type="hidden" name="seatId" value={seat.id} />
-                <button className={`map-seat map-seat--${seat.kind} map-seat--free`} aria-label={`${seat.label} ${info.label} 신청하기, 한 주 ${won(seat.rent)}`}>{body}</button>
+                <button className={`map-seat map-seat--${seat.kind} map-seat--free`} aria-label={`${seat.label} 신청하기, 자리 선점비 ${won(ECONOMY.seatClaimFee)}`}>{body}</button>
               </ActionForm>
             ) : <div className={`map-seat map-seat--${seat.kind} map-seat--${state}`}>{body}</div>;
           }} />
@@ -67,7 +68,6 @@ export default async function HomePage() {
                 <div key={seat.id} className={`seat seat--${state}`}>
                   <span className="seat-icon" aria-hidden="true">{info.icon}</span>
                   <strong>{seat.label}</strong>
-                  <small>{won(seat.rent)}/주</small>
                   {state === "free" ? (
                     <ActionForm action={requestSeatAction}>
                       <input type="hidden" name="seatId" value={seat.id} />
@@ -82,14 +82,14 @@ export default async function HomePage() {
       </section>
 
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">주거비 기록</span><h2>낸 주거비</h2></div></div>
+        <div className="card-title"><div><span className="eyebrow">주거비 기록</span><h2>낸 주거비(세금)·선점비</h2></div></div>
         {rentPaid.length ? (
           <div className="ledger">
             {rentPaid.map((r) => (
               <div key={r.id} className="ledger-row"><div><strong>{r.memo}</strong></div><span className="money minus">현금 {r.cashDelta.toLocaleString()}</span><small className="muted">{won(r.cashAfter)}</small></div>
             ))}
           </div>
-        ) : <p className="muted">아직 낸 주거비가 없어요.</p>}
+        ) : <p className="muted">아직 낸 세금이 없어요.</p>}
       </section>
     </>
   );

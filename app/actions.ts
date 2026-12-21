@@ -21,11 +21,12 @@ import {
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
+import { addSampleItems, buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
-import { COMPETENCIES, ECONOMY, POSTING_TEMPLATES, SEAT_KINDS } from "@/lib/odyssey/config.ts";
+import { COMPETENCIES, ECONOMY, POSTING_TEMPLATES, SEAT_KINDS, josa } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
 
@@ -452,4 +453,67 @@ export async function safeWeekBonusAction(): Promise<FormState> {
   revalidatePath("/t", "layout");
   revalidatePath("/s", "layout");
   return { ok: true, message: `${result.week}주차 안전한 한 주! ${result.given}명에게 ${CONDUCT.safeWeekBonus}꿈씩 줬어요.` };
+}
+
+// ── 꿈 상점 ──────────────────────────────────────────
+
+export async function buyShopItemAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const result = await buyItem(db, student.id, text(form, "itemId"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  revalidatePath("/t/shop");
+  return { ok: true, message: `${result.icon} ${josa(result.name, "을", "를")} 꿈보따리에 담았어요! 선생님께 교환권을 보여 주고 받아요.` };
+}
+
+const shopInput = (form: FormData) => ({
+  name: text(form, "name"), icon: text(form, "icon"), description: text(form, "description"),
+  price: Number(text(form, "price")), stock: Number(text(form, "stock")), weeklyLimit: Number(text(form, "weeklyLimit")),
+});
+
+export async function saveShopItemAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const itemId = text(form, "itemId") || null;
+  const result = await saveItem(db, teacher.classId, itemId, shopInput(form));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t/shop");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: itemId ? "상품을 고쳤어요." : "상품을 진열했어요." };
+}
+
+export async function toggleShopItemAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const active = text(form, "active") === "1";
+  const result = await setItemActive(db, teacher.classId, text(form, "itemId"), active);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t/shop");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: active ? "다시 팔아요." : "판매를 멈췄어요." };
+}
+
+export async function sampleShopAction(): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await addSampleItems(db, teacher.classId);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t/shop");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `예시 상품 ${result.added}개를 진열했어요. 이름·가격·수량을 우리 반에 맞게 고쳐 주세요.` };
+}
+
+export async function giveShopOrdersAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const ids = form.getAll("orderId").map(String).filter(Boolean);
+  const n = await markGiven(db, teacher.classId, ids);
+  revalidatePath("/t/shop");
+  revalidatePath("/s", "layout");
+  return n ? { ok: true, message: `${n}개를 건넸다고 표시했어요.` } : { ok: false, message: "건넬 구매를 골라 주세요." };
+}
+
+export async function refundShopOrderAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await refundOrder(db, teacher.classId, text(form, "orderId"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t/shop");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `${result.name} 구매를 취소하고 꿈을 돌려줬어요.` };
 }

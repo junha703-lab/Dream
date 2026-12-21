@@ -27,6 +27,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       next: m.state === "next" ? `${m.requirement.label} ${m.requirement.current}/${m.requirement.target}` : undefined,
     })),
   ];
+  // 꿈 상점은 지갑과 함께 열린다
+  if (open.has("wallet")) items.splice(items.findIndex((i) => i.href === "/s/wallet") + 1, 0, { href: "/s/shop", label: "꿈 상점", icon: "🌙" });
   items.push({ href: "/s/character", label: "내 캐릭터", icon: "🧑" });
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const newBadges = open.has("badges") ? await unseenBadges(db, student.id) : [];

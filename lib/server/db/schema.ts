@@ -331,3 +331,35 @@ export const postingApplications = odyssey.table("posting_applications", {
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("posting_applications_posting_student_idx").on(t.postingId, t.studentId), index("posting_applications_student_idx").on(t.studentId)]);
+
+/** 꿈 상점 상품(간식 등). 선생님이 학급마다 올린다. stock은 남은 수량 */
+export const shopItems = odyssey.table("shop_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  icon: text("icon").notNull().default("🍬"),
+  description: text("description").notNull().default(""),
+  price: integer("price").notNull(),
+  stock: integer("stock").notNull().default(0),
+  /** 한 학생이 한 주에 살 수 있는 개수. 0이면 제한 없음 */
+  weeklyLimit: integer("weekly_limit").notNull().default(1),
+  active: boolean("active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("shop_items_class_idx").on(t.classId)]);
+
+/** 꿈 상점 구매. 학생은 자기 구매만, 선생님은 학급 전체를 본다. waiting → given(건네줌) | refunded(돌려줌) */
+export const shopOrders = odyssey.table("shop_orders", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  itemId: uuid("item_id").notNull().references(() => shopItems.id, { onDelete: "cascade" }),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  /** 산 때의 이름·가격(나중에 상품을 고쳐도 기록은 그대로) */
+  itemName: text("item_name").notNull(),
+  itemIcon: text("item_icon").notNull(),
+  price: integer("price").notNull(),
+  week: integer("week").notNull(),
+  status: text("status").notNull().default("waiting"),
+  createdAt: createdAt(),
+  handledAt: timestamp("handled_at", { withTimezone: true }),
+}, (t) => [index("shop_orders_class_status_idx").on(t.classId, t.status), index("shop_orders_student_idx").on(t.studentId, t.week)]);

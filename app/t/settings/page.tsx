@@ -30,8 +30,8 @@ export default async function SettingsPage() {
       </section>
     </div>
     <section className="card stack">
-      <div><span className="eyebrow">직업별 주급</span><h2 style={{ fontSize: 19 }}>금요일 정산 때 나가는 돈</h2>
-        <p className="muted">기본은 {won(ECONOMY.weeklySalary)}이에요. {won(SALARY.min)}~{won(SALARY.max)} 사이에서 바꿀 수 있고, 저장한 뒤 하는 정산부터 적용돼요. 첫 월급은 모두 {won(ECONOMY.firstSalary)}으로 같아요.</p></div>
+      <div><span className="eyebrow">직업별 주급</span><h2 style={{ fontSize: 19 }}>주급날 정산 때 나가는 돈</h2>
+        <p className="muted">기본은 {won(ECONOMY.weeklySalary)}이에요. {won(SALARY.min)}~{won(SALARY.max)} 사이에서 바꿀 수 있고, 저장한 뒤 하는 정산부터 적용돼요.</p></div>
       <ActionForm action={salaryAction} className="stack">
         <div className="salary-grid">{salaries.map((j) => (
           <label key={j.code} className="field"><span>{j.icon} {j.title}</span><input className="input" type="number" name={`salary:${j.code}`} min={SALARY.min} max={SALARY.max} step={SALARY.unit} required defaultValue={j.salary} /></label>

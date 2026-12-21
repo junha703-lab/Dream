@@ -5,16 +5,28 @@ export const PROGRAM_WEEKS = 6;
 /** 한국 표준시(UTC+9). 학교 날짜는 항상 이 기준으로 센다. */
 export const SCHOOL_UTC_OFFSET_HOURS = 9;
 
+/** 학교에 오지 않는 공휴일(대체공휴일 포함). 주급날·출석 계산에 쓴다. 재량휴업일은 여기에 더한다 */
+export const SCHOOL_HOLIDAYS: readonly string[] = [
+  "2026-12-25", // 성탄절
+  "2027-01-01", // 새해 첫날
+  "2027-03-01", // 삼일절
+  "2027-05-05", // 어린이날
+  "2027-05-13", // 부처님오신날
+  "2027-08-16", // 광복절 대체공휴일
+  "2027-09-14", "2027-09-15", "2027-09-16", // 추석
+  "2027-10-04", // 개천절 대체공휴일
+  "2027-10-11", // 한글날 대체공휴일
+  "2027-12-27", // 성탄절 대체공휴일
+];
+
 export const ECONOMY = {
-  /** 첫 기본업무를 확인받으면 바로 받는 첫 월급 */
-  firstSalary: 800,
-  /** 금요일 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
+  /** 주급날(그 주 마지막 등교일) 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
   weeklySalary: 800,
   /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 200꿈 = 기본 자리 한 주 주거비(주급 800의 1/4) */
   attendanceReward: 40,
   /** 출석할 수 있는 시간(학교 시각, 시) — 집에서 미리 누르지 않도록 */
   attendanceHours: { from: 7, to: 16 },
-  /** 금요일 정산 때 저축에 붙는 이자 비율 */
+  /** 주급날 정산 때 저축에 붙는 이자 비율 */
   weeklyInterestRate: 0.02,
   /** 주거비(자리 월세)는 이 주차의 정산부터 낸다 */
   rentStartsWeek: 2,
@@ -60,13 +72,13 @@ export type FeatureInfo = {
 export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   wallet: {
     label: "지갑", path: "/s/wallet", icon: "👛", voyage: "첫 항구에 닿았어요",
-    unlockMessage: "첫 월급을 받았습니다! 이제 내가 번 돈을 확인할 수 있어요.",
-    lockedTitle: "아직 지갑을 열 수 없어요", lockedHint: "기본직업 업무를 한 번 확인받으면 첫 월급과 함께 열려요.", personal: false,
+    unlockMessage: "첫 업무를 확인받았어요! 이제 출석 꿈과 주급을 지갑에서 확인할 수 있어요.",
+    lockedTitle: "아직 지갑을 열 수 없어요", lockedHint: "기본직업 업무를 한 번 확인받으면 열려요.", personal: false,
   },
   bank: {
     label: "은행", path: "/s/bank", icon: "🏦", voyage: "든든한 항구를 찾았어요",
     unlockMessage: "은행이 열렸어요. 번 돈의 일부를 저축해 보세요.",
-    lockedTitle: "아직 은행을 이용할 수 없어요", lockedHint: "첫 월급을 받으면 은행이 열려요.", personal: false,
+    lockedTitle: "아직 은행을 이용할 수 없어요", lockedHint: "기본업무를 2번 확인받으면 은행이 열려요.", personal: false,
   },
   housing: {
     label: "집·자리", path: "/s/home", icon: "🏠", voyage: "머무를 섬을 발견했어요",

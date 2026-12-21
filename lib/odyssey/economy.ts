@@ -45,7 +45,7 @@ export type SettlementResult = {
 };
 
 /**
- * 금요일 정산: 주급(그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자.
+ * 주급날 정산: 주급(그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자.
  * 주거비를 낼 현금이 부족하면 받지 않고 교사 확인 목록에 올린다.
  */
 export function settleWeek(input: SettlementInput): SettlementResult {

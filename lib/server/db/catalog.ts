@@ -25,7 +25,7 @@ type TaskSeed = { key: string; jobCode: string; title: string; description: stri
 export const BASIC_TASKS: TaskSeed[] = [
   {key: "bank_review",jobCode: "banker",title: "은행 창구 장부 확인",description: "쉬는 시간에 은행원 창구를 열고 오늘 들어온 저축·출금 기록이 맞는지 하나씩 확인해요.",proofMode: "checklist"},
   {key: "bank_guide",jobCode: "banker",title: "저축 상담하기",description: "저축을 처음 하는 친구에게 이자가 언제, 얼마나 붙는지 예를 들어 설명해 줘요.",proofMode: "peer"},
-  {key: "bank_board",jobCode: "banker",title: "금융 알림판 쓰기",description: "칠판 한쪽에 이번 주 금요일 정산·이자율·저축 팁을 적어 반 친구들에게 알려요.",proofMode: "photo"},
+  {key: "bank_board",jobCode: "banker",title: "금융 알림판 쓰기",description: "칠판 한쪽에 이번 주 주급날 정산·이자율·저축 팁을 적어 반 친구들에게 알려요.",proofMode: "photo"},
   {key: "bank_count",jobCode: "banker",title: "우유·간식 수량 확인",description: "우유 급식이나 간식이 온 날 반 인원과 수량을 세어 남거나 모자란 개수를 기록해요.",proofMode: "checklist"},
   {key: "teacher_learning_help",jobCode: "teacher",title: "친구 학습 돕기",description: "수학 익힘책처럼 어려워하는 문제를 친구 옆에서 풀이 순서대로 함께 설명해요(답만 알려 주지 않기).",proofMode: "peer"},
   {key: "teacher_quiz",jobCode: "teacher",title: "아침 복습 퀴즈",description: "어제 배운 내용으로 3문제 퀴즈를 만들어 아침 시간에 내고 함께 답을 맞혀요.",proofMode: "result"},

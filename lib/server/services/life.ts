@@ -34,7 +34,7 @@ export async function seatMap(db: Db, studentId: string, classId: string) {
     seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId) || reservedByOthers.has(s.id), mine: s.occupantId === studentId })),
     mine: rows.find((s) => s.occupantId === studentId) ?? null,
     pendingSeatId: pending?.seatId ?? null,
-    /** reserved: 선생님이 확인해서 금요일 정산 때 옮김 */
+    /** reserved: 선생님이 확인해서 주급날 정산 때 옮김 */
     pendingStatus: (pending?.status ?? null) as "pending" | "reserved" | null,
   };
 }
@@ -125,7 +125,7 @@ export async function pendingSeatRequests(db: Db, classId: string, status: "pend
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, status))).orderBy(asc(seatRequests.createdAt));
 }
 
-/** 자리 신청 확인. 자리 이동은 금요일 정산 때만 하므로, 승인하면 "예약"해 두고 정산 때 옮긴다 */
+/** 자리 신청 확인. 자리 이동은 주급날 정산 때만 하므로, 승인하면 "예약"해 두고 정산 때 옮긴다 */
 export async function reviewSeatRequest(db: Db, classId: string, requestId: string, approve: boolean): Promise<Result> {
   const [req] = await db.select().from(seatRequests).where(and(eq(seatRequests.id, requestId), eq(seatRequests.classId, classId)));
   if (!req || (req.status !== "pending" && !(req.status === "reserved" && !approve))) return { ok: false, message: "이미 처리한 신청이에요." };
@@ -150,7 +150,7 @@ export async function reviewSeatRequest(db: Db, classId: string, requestId: stri
   return { ok: true };
 }
 
-/** 금요일 정산 때: 예약된 자리 이동을 한꺼번에 한다. 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
+/** 주급날 정산 때: 예약된 자리 이동을 한꺼번에 한다. 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
 export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: number; returned: number }> {
   const reserved = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, seatId: seatRequests.seatId, occupantId: seats.occupantId })
     .from(seatRequests).innerJoin(seats, eq(seats.id, seatRequests.seatId))

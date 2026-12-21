@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, isMonday, programDay, schoolDate, voyageDay, voyageLabel, weekDates } from "../lib/odyssey/calendar.ts";
+import { addDays, isMonday, programDay, schoolDate, voyageDay, voyageLabel, weekDates, isSchoolDay } from "../lib/odyssey/calendar.ts";
 import { checkSaving, checkWithdrawal, settleWeek } from "../lib/odyssey/economy.ts";
 import { dueUnlocks, growthStage, menuFor, type ProgressSnapshot } from "../lib/odyssey/unlocks.ts";
 import { ECONOMY } from "../lib/odyssey/config.ts";
@@ -22,7 +22,7 @@ test("40일 달력: 월요일 시작, 6주차 금요일이 D40", () => {
   assert.equal(voyageDay(START, addDays(START, 5)).weekend, true); // D6 토요일
   assert.equal(voyageLabel(voyageDay(START, addDays(START, -3))), "출항까지 3일");
   assert.equal(voyageLabel(voyageDay(START, addDays(START, 9))), "2주차 · D10");
-  assert.deepEqual(weekDates(START, 2), { monday: "2027-03-15", friday: "2027-03-19", sunday: "2027-03-21" });
+  assert.deepEqual(weekDates(START, 2), { monday: "2027-03-15", friday: "2027-03-19", payday: "2027-03-19", sunday: "2027-03-21" });
   assert.equal(voyageDay(null, START).phase, "before");
 });
 
@@ -115,12 +115,13 @@ test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금 부족�
   assert.equal(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 1, rent: 300 }).cashAfter, 500);
 });
 
-/** 40일 동안 학생 한 명의 돈을 흉내 낸다. 매주 공고 1개(300꿈), 금요일마다 현금 중 일정 비율 저축. */
+/** 40일 동안 학생 한 명의 돈을 흉내 낸다. 매주 출석 5일(200꿈), 2주차부터 공고 1개(300꿈), 주급날마다 현금 중 일정 비율 저축. */
 function simulate(saveRatio: number): number | null {
-  let cash: number = ECONOMY.firstSalary; let savings = 0; // D1에 첫 월급
+  let cash = 0; let savings = 0; // 첫 월급 없음: 꿈은 주급날 주급부터
   const save = () => { const amount = Math.floor((cash * saveRatio) / 100) * 100; cash -= amount; savings += amount; };
   save();
   for (let week = 1; week <= 6; week += 1) {
+    cash += ECONOMY.attendanceReward * 5;
     if (week >= 2) cash += 300;
     const r = settleWeek({ week, cash, savings, tasksConfirmedThisWeek: 2, rent: 300 });
     cash = r.cashAfter; savings = r.savingsAfter;
@@ -130,8 +131,8 @@ function simulate(saveRatio: number): number | null {
   return null;
 }
 
-test("경제 균형: 꾸준히 저축하면 3주차, 절반이면 4주차, 조금씩이면 5~6주차에 마이룸 목표에 닿는다", () => {
-  assert.equal(simulate(0.8), 3);
+test("경제 균형: 꾸준히·절반 저축하면 4주차, 조금씩이면 5~6주차에 마이룸 목표에 닿는다", () => {
+  assert.equal(simulate(0.8), 4);
   assert.equal(simulate(0.5), 4);
   const little = simulate(0.3);
   assert.ok(little !== null && little >= 5, `조금씩 저축: ${little}주차`);
@@ -149,4 +150,15 @@ test("조사는 받침에 맞춘다", async () => {
   assert.equal(josa("상담사", "으로", "로"), "상담사로");
   assert.equal(josa("은행원", "으로", "로"), "은행원으로");
   assert.equal(josa("집·자리", "이", "가"), "집·자리가");
+});
+
+test("주급날: 그 주 마지막 등교일(금요일이 공휴일이면 목요일)", () => {
+  // 6학년 1반: 2026-12-21(월) 출항. 12/25 성탄절, 1/1 새해 첫날이 모두 금요일
+  assert.equal(weekDates("2026-12-21", 1).payday, "2026-12-24", "1주차는 목요일");
+  assert.equal(weekDates("2026-12-21", 2).payday, "2026-12-31", "2주차도 목요일");
+  assert.equal(weekDates("2026-12-21", 3).payday, "2027-01-08", "3주차는 금요일");
+  assert.equal(voyageDay("2026-12-21", "2026-12-24").payday, true);
+  assert.equal(voyageDay("2026-12-21", "2026-12-25").payday, false);
+  assert.equal(isSchoolDay("2026-12-25"), false);
+  assert.equal(isSchoolDay("2026-12-24"), true);
 });

@@ -27,12 +27,12 @@ export default async function HomePage() {
           <div className="grid-2">
             <div><span className="muted">내 자리</span><p className="big-number">{kindInfo(map.mine.kind).icon} {map.mine.label}</p><p className="muted">{kindInfo(map.mine.kind).label}</p></div>
             <div><span className="muted">주거비(한 주)</span><p className="big-number">{won(map.mine.rent)}</p>
-              <p className="muted">{rentStarted ? "매주 금요일 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 금요일 정산부터 내요.`}</p></div>
+              <p className="muted">{rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
           </div>
         ) : <p className="notice notice--info">아직 배정된 자리가 없어요. 아래에서 원하는 자리를 신청하거나 선생님께 여쭤 보세요.</p>}
         {pending ? (
           <ActionForm action={requestSeatAction} inline>
-            <p className="notice notice--info" style={{ margin: "12px 0 0" }}>{map.pendingStatus === "reserved" ? `✅ 선생님이 확인했어요. 금요일 정산 때 ${pending.label} 자리로 옮겨요.` : `⏳ ${pending.label} 자리를 신청했어요. 선생님이 확인하면 금요일 정산 때 옮겨 앉아요.`}</p>
+            <p className="notice notice--info" style={{ margin: "12px 0 0" }}>{map.pendingStatus === "reserved" ? `✅ 선생님이 확인했어요. 주급날 정산 때 ${pending.label} 자리로 옮겨요.` : `⏳ ${pending.label} 자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 옮겨 앉아요.`}</p>
             <input type="hidden" name="op" value="cancel" />
             <button className="btn btn--ghost btn--small" style={{ marginTop: 12 }}>신청 취소</button>
           </ActionForm>
@@ -41,7 +41,7 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">자리 고르기</span><h2>우리 교실 자리</h2>
-          <p className="muted">칠판에서 먼 뒷자리와 창가 자리는 인기가 많아서 주거비가 더 들어요. 자리는 언제든 신청할 수 있지만, 옮기는 건 금요일 주급 정산 때 한꺼번에 해요. 내 현금과 저축을 생각해서 골라 보세요.</p></div></div>
+          <p className="muted">칠판에서 먼 뒷자리와 창가 자리는 인기가 많아서 주거비가 더 들어요. 자리는 언제든 신청할 수 있지만, 옮기는 건 주급날 정산 때 한꺼번에 해요. 내 현금과 저축을 생각해서 골라 보세요.</p></div></div>
         <div className="row" style={{ marginBottom: 12 }}>
           {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}
         </div>

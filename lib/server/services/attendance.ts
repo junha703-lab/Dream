@@ -4,7 +4,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { students, transactions } from "../db/schema.ts";
 import { ECONOMY, SCHOOL_UTC_OFFSET_HOURS } from "../../odyssey/config.ts";
-import { isWeekend, schoolDate } from "../../odyssey/calendar.ts";
+import { isSchoolDay, schoolDate } from "../../odyssey/calendar.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 import { classVoyage } from "./progress.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -24,7 +24,7 @@ export async function attendanceToday(db: Db, studentId: string, classId: string
   if (has.has(cancelKey(date, studentId))) return { state: "cancelled", reward };
   if (has.has(checkKey(date, studentId))) return { state: "done", reward };
   if ((await classVoyage(db, classId, date)).phase !== "sailing") return { state: "not_sailing", reward };
-  if (isWeekend(date)) return { state: "weekend", reward };
+  if (!isSchoolDay(date)) return { state: "weekend", reward };
   const hour = (now.getUTCHours() + SCHOOL_UTC_OFFSET_HOURS) % 24;
   if (hour < ECONOMY.attendanceHours.from || hour >= ECONOMY.attendanceHours.to) return { state: "closed_hours", reward };
   return { state: "open", reward };
@@ -37,7 +37,7 @@ export async function checkIn(db: Db, studentId: string, now: Date = new Date())
   const why: Record<Exclude<AttendanceState, "open">, string> = {
     done: "오늘은 이미 출석했어요.",
     cancelled: "오늘 출석은 선생님이 취소했어요. 선생님께 여쭤 보세요.",
-    weekend: "출석은 학교 오는 날(월~금)에만 해요.",
+    weekend: "출석은 학교 오는 날(주말·공휴일 빼고)에만 해요.",
     closed_hours: `출석은 학교 시간(${ECONOMY.attendanceHours.from}시~${ECONOMY.attendanceHours.to}시)에만 할 수 있어요.`,
     not_sailing: "아직 항해가 시작되지 않았어요.",
   };

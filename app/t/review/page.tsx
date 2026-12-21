@@ -15,7 +15,7 @@ export default async function ReviewPage() {
     <section className="card">
       <div className="card-title">
         <div><span className="eyebrow">기본직업 업무</span><h1 style={{ fontSize: 22 }}>확인 기다리는 업무 {items.length}건</h1>
-          <p className="muted">확인하면 진행도와 역량이 쌓이고, 학생의 첫 확인이면 첫 월급이 바로 들어가요. 친구에게 확인을 부탁한 업무는 골라져 있지 않지만, 선생님이 대신 확인할 수 있어요.</p></div>
+          <p className="muted">확인하면 진행도와 역량이 쌓이고, 학생의 첫 확인이면 지갑이 열려요. 주급은 주급날 정산 때 나가요. 친구에게 확인을 부탁한 업무는 골라져 있지 않지만, 선생님이 대신 확인할 수 있어요.</p></div>
       </div>
       {items.length ? (
         <ActionForm action={reviewAction}>

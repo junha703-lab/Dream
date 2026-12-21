@@ -39,13 +39,13 @@ const clampCount = (n: number) => Math.max(0, n);
 
 /**
  * 해금 사다리(D1 = 1주차 월요일, 주말 포함 40일)
- *  1주차  지갑(첫 월급, D1~) → 은행(기본업무 2번, D3~)
+ *  1주차  지갑(첫 업무 확인, D1~) → 은행(기본업무 2번, D3~)
  *  2주차  집·자리(첫 저축, D8~) → 일자리 공고(기본업무 4번, D10~) → 배지(첫 배지, D12~)
  *  3주차  나의 역량(서로 다른 업무 4가지, D15~) → 마이룸(저축 목표, D17~) → 공동체기금(공고 1번+저축, D19~)
  *  6주차  항해 일지(D36)
  */
 export const UNLOCK_RULES: readonly Rule[] = [
-  { feature: "wallet", met: (p) => p.firstSalaryReceived, openDay: 1, floorDay: 3, activityReason: "첫 월급",
+  { feature: "wallet", met: (p) => p.firstSalaryReceived, openDay: 1, floorDay: 3, activityReason: "첫 업무 확인",
     requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(1, clampCount(p.basicTasksConfirmed)), target: 1 }) },
   { feature: "bank", met: (p) => p.firstSalaryReceived && p.basicTasksConfirmed >= 2, openDay: 3, floorDay: 5, activityReason: "기본업무 2번",
     requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(2, clampCount(p.basicTasksConfirmed)), target: 2 }) },

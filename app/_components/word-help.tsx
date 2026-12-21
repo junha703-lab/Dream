@@ -2,11 +2,11 @@
 import { Icon } from "./icon.tsx";
 const WORDS: Record<string, { icon: string; word: string; mean: string }> = {
   ggum: { icon: "🪙", word: "꿈", mean: "우리 반에서 쓰는 돈의 단위예요. 일을 하면 벌고, 저축하거나 자리값을 낼 때 써요." },
-  salary: { icon: "💼", word: "주급", mean: "일주일 동안 맡은 일을 한 대가로 금요일에 받는 돈이에요." },
+  salary: { icon: "💼", word: "주급", mean: "일주일 동안 맡은 일을 한 대가로 그 주 마지막 등교일(보통 금요일, 금요일이 쉬는 날이면 목요일)에 받는 돈이에요." },
   reward: { icon: "🎁", word: "보수", mean: "공고에 지원해서 일을 끝내면 받는 돈이에요." },
   saving: { icon: "🐷", word: "저축", mean: "지금 쓰지 않고 은행에 맡겨 두는 돈이에요. 필요할 때 다시 찾을 수 있어요." },
   interest: { icon: "📈", word: "이자", mean: "저축한 돈에 은행이 고맙다고 조금 더 얹어 주는 돈이에요. 오래 모을수록 늘어나요." },
-  rent: { icon: "🏠", word: "주거비", mean: "내가 지내는 자리를 쓰는 값이에요. 매주 금요일 현금에서 나가요." },
+  rent: { icon: "🏠", word: "주거비", mean: "내가 지내는 자리를 쓰는 값이에요. 매주 주급날 현금에서 나가요." },
   donation: { icon: "🤝", word: "기부", mean: "우리 반 모두를 위해 내 돈을 보태는 일이에요." },
 };
 export type WordKey = keyof typeof WORDS;

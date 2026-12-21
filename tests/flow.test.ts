@@ -95,9 +95,9 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   const [pending] = await pendingSubmissions(db, classId);
   const reviewed = await reviewSubmission(db, teacher, pending.id, "confirm", "", day(1));
   assert.ok(reviewed.ok && reviewed.firstSalary);
-  assert.deepEqual(await open(db, a), ["wallet"], "첫 월급 → 지갑만 (한 번에 하나씩)");
+  assert.deepEqual(await open(db, a), ["wallet"], "첫 업무 확인 → 지갑만 (한 번에 하나씩)");
   assert.deepEqual(await unseenUnlocks(db, a), ["wallet"], "해금 축하를 보여 줄 기능");
-  assert.equal((await getStudent(db, a))?.cash, 800);
+  assert.equal((await getStudent(db, a))?.cash, 0, "첫 확인에는 돈을 주지 않음(주급날에 주급)");
   assert.equal((await saveMoney(db, a, 100, day(1))).ok, false, "은행은 아직");
 
   const confirmNext = async (taskKey: string, summary: string, d: number) => {
@@ -111,7 +111,9 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   assert.deepEqual(await open(db, a), ["bank", "wallet"], "D3 → 은행");
 
   assert.equal((await saveMoney(db, b, 100, day(3))).ok, false, "은행이 잠긴 학생은 저축 불가");
-  const saved = await saveMoney(db, a, 500, day(3));
+  assert.equal((await saveMoney(db, a, 100, day(3))).ok, false, "주급날 전에는 저축할 꿈이 없음");
+  assert.ok((await settle(db, teacher, 1, day(5))).ok, "1주차 주급날");
+  const saved = await saveMoney(db, a, 500, day(5));
   assert.ok(saved.ok);
   assert.deepEqual(saved.unlocked, [], "첫 저축을 해도 집·자리는 2주차(D8)부터");
   await syncUnlocks(db, a, 8);
@@ -165,11 +167,11 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   const [p] = await pendingSubmissions(db, classId);
   await reviewSubmission(db, teacher, p.id, "confirm", "", day(1));
 
-  assert.equal((await settle(db, teacher, 1, day(4))).ok, false, "금요일 전에는 정산 불가");
+  assert.equal((await settle(db, teacher, 1, day(4))).ok, false, "주급날 전에는 정산 불가");
   const r = await settle(db, teacher, 1, day(5));
   assert.ok(r.ok);
   assert.equal(r.paid, 1); assert.equal(r.flagged, 1);
-  assert.equal((await getStudent(db, a))?.cash, 1600, "첫 월급 + 주급");
+  assert.equal((await getStudent(db, a))?.cash, 800, "주급만(첫 월급 없음)");
   assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "같은 주는 한 번만");
   const [s] = await db.select().from(students).where(eq(students.id, a));
   assert.equal(s.savings, 0);

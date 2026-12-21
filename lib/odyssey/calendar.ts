@@ -1,5 +1,5 @@
 // 40일 항해 달력. 날짜는 모두 한국 학교 날짜("YYYY-MM-DD") 문자열로 다룬다.
-import { PROGRAM_DAYS, PROGRAM_WEEKS, SCHOOL_UTC_OFFSET_HOURS } from "./config.ts";
+import { PROGRAM_DAYS, PROGRAM_WEEKS, SCHOOL_HOLIDAYS, SCHOOL_UTC_OFFSET_HOURS } from "./config.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -67,15 +67,26 @@ export function voyageDay(startDate: string | null, today: string): VoyageDay {
     week: weekOfDay(Math.max(1, day)),
     phase,
     weekend: isWeekend(today),
-    payday: phase === "sailing" && weekday(today) === 5,
+    payday: phase === "sailing" && today === paydayOfWeek(addDays(startDate, (weekOfDay(Math.max(1, day)) - 1) * 7)),
     daysLeft: Math.max(0, PROGRAM_DAYS - Math.max(0, rawDay)),
   };
 }
 
-/** 그 주차의 첫날(월)과 금요일(정산일) 날짜 */
-export function weekDates(startDate: string, week: number): { monday: string; friday: string; sunday: string } {
+/** 학교에 오는 날: 평일이면서 공휴일이 아닌 날 */
+export function isSchoolDay(date: string): boolean {
+  return !isWeekend(date) && !SCHOOL_HOLIDAYS.includes(date);
+}
+
+/** 주급날: 그 주 월~금 가운데 마지막 등교일(금요일이 쉬면 목요일…). 닷새 모두 쉬면 금요일 */
+export function paydayOfWeek(monday: string): string {
+  for (let d = 4; d >= 0; d -= 1) if (isSchoolDay(addDays(monday, d))) return addDays(monday, d);
+  return addDays(monday, 4);
+}
+
+/** 그 주차의 첫날(월), 금요일, 주급날(마지막 등교일), 일요일 */
+export function weekDates(startDate: string, week: number): { monday: string; friday: string; payday: string; sunday: string } {
   const monday = addDays(startDate, (week - 1) * 7);
-  return { monday, friday: addDays(monday, 4), sunday: addDays(monday, 6) };
+  return { monday, friday: addDays(monday, 4), payday: paydayOfWeek(monday), sunday: addDays(monday, 6) };
 }
 
 export function voyageLabel(v: VoyageDay): string {

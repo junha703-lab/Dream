@@ -300,7 +300,7 @@ export async function requestSeatAction(_prev: FormState, form: FormData): Promi
   const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 금요일 정산 때 옮겨 앉아요." };
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 옮겨 앉아요." };
 }
 
 export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -364,7 +364,7 @@ export async function seatRequestReviewAction(_prev: FormState, form: FormData):
   const result = await reviewSeatRequest(db, teacher.classId, text(form, "requestId"), approve);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: approve ? "확인했어요. 금요일 정산 때 자리를 옮겨요." : "신청을 돌려보냈어요." };
+  return { ok: true, message: approve ? "확인했어요. 주급날 정산 때 자리를 옮겨요." : "신청을 돌려보냈어요." };
 }
 
 export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {

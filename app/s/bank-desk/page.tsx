@@ -19,7 +19,7 @@ export default async function BankDeskPage() {
           <p className="muted">친구 한 명 한 명의 돈은 비밀이에요. 은행원은 반 전체 합계를 보고 은행이 잘 돌아가는지 살펴요.</p></div></div>
         <div className="grid-2">
           <div><span className="muted">우리 반 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p></div>
-          <div><span className="muted">이번 금요일 예상 이자 합계 ({Math.round(desk.interestRate * 100)}%)</span><p className="big-number">{won(desk.expectedInterest)}</p></div>
+          <div><span className="muted">이번 주급날 예상 이자 합계 ({Math.round(desk.interestRate * 100)}%)</span><p className="big-number">{won(desk.expectedInterest)}</p></div>
         </div>
       </section>
       <div className="grid-2">
@@ -40,7 +40,7 @@ export default async function BankDeskPage() {
         <ul className="checklist">
           <li>오늘 저축·찾기 건수가 평소와 비슷한가요?</li>
           <li>저축 합계가 어제보다 줄었다면, 찾는 친구가 많았던 까닭을 생각해 봐요.</li>
-          <li>금요일에는 이자가 붙어요. 예상 이자를 친구들에게 알려 줄 수 있어요.</li>
+          <li>주급날에는 이자가 붙어요. 예상 이자를 친구들에게 알려 줄 수 있어요.</li>
         </ul>
         <p className="muted">살펴본 내용은 <Link href="/s">오늘의 항해</Link>에서 &lsquo;은행 장부 확인&rsquo; 업무로 기록해요.</p>
       </section>

@@ -10,7 +10,7 @@ import { ActionForm } from "../_components/action-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
 const WEEK_GUIDE = [
-  "입장권 로그인 · PIN · 직업 고르기 · 첫 기본업무 확인 → 첫 월급·지갑 → 기본업무 2번이면 은행(D3~, 늦어도 D5)",
+  "입장권 로그인 · PIN · 직업 고르기 · 첫 기본업무 확인 → 지갑 → 기본업무 2번이면 은행(D3~, 늦어도 D5)",
   "첫 저축 → 집·자리(D8~, 늦어도 D10) · 주거비 시작 · 기본업무 4번 → 일자리 공고(D10~, 늦어도 D12) · 배지(D12~)",
   "서로 다른 업무 4가지 → 나의 역량(D15~, 늦어도 D19) · 저축 목표 → 마이룸(D17~) · 공고+저축 → 공동체기금(D19~, 늦어도 D24)",
   "공동체 목표 모으기 · 공고 업무로 여러 직업 경험",
@@ -28,9 +28,9 @@ export default async function TeacherToday() {
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
     counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
-    pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 월급·보수가 바로 들어가요", tone: "coral" } : null,
-    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 금요일 정산 때 자리를 옮겨요", tone: "sun" } : null,
-    weeks.length ? { href: "#settle", icon: "coins", title: "금요일 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
+    pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 진행도·역량이 쌓이고, 공고 보수는 바로 들어가요", tone: "coral" } : null,
+    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 주급날 정산 때 자리를 옮겨요", tone: "sun" } : null,
+    weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
     flags.length ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flags.length}건`, desc: "주거비·주급 문제를 확인해 주세요", tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
   return (
@@ -50,7 +50,7 @@ export default async function TeacherToday() {
               <input className="input" type="date" name="startDate" defaultValue={teacher.startDate ?? ""} required style={{ width: 200 }} />
               <button className="btn">시작일 정하기</button>
             </ActionForm>
-            <p className="muted">시작일부터 40일(6주차 금요일까지)이 항해 기간이에요. 학생은 시작일 전에도 로그인·PIN 만들기·직업 고르기를 할 수 있어요.</p>
+            <p className="muted">시작일부터 40일(6주차 마지막 등교일까지)이 항해 기간이에요. 학생은 시작일 전에도 로그인·PIN 만들기·직업 고르기를 할 수 있어요.</p>
           </div>
         )}
       </section>
@@ -100,7 +100,7 @@ export default async function TeacherToday() {
 
       {weeks.length ? (
         <section className="card stack" id="settle">
-          <div><span className="eyebrow"><Icon name="coins" size={16} /> 금요일 정산</span><h2 style={{ fontSize: 19 }}>주급·저축 이자를 정산할 주가 있어요</h2></div>
+          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>주급·저축 이자를 정산할 주가 있어요</h2></div>
           <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요.</p>
           {weeks.map((week) => (
             <ActionForm key={week} action={settleAction} inline confirm={`${week}주차를 정산할까요? 한 번만 할 수 있어요.`}>

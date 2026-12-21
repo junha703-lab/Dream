@@ -164,7 +164,7 @@ export async function reviewSubmission(db: Db, teacher: { id: string; classId: s
   return decideSubmission(db, sub, teacher.id, decision, feedback, (await classVoyage(db, teacher.classId, today)).day);
 }
 
-/** 기본업무 확인(선생님·친구 공통). 확인되면 진행도·역량이 쌓이고, 첫 확인이면 첫 월급이 들어간다. 확인할 자격은 부르는 쪽에서 먼저 살핀다 */
+/** 기본업무 확인(선생님·친구 공통). 확인되면 진행도·역량이 쌓인다. 첫 확인이면 지갑이 열린다(돈은 주급날에). 확인할 자격은 부르는 쪽에서 먼저 살핀다 */
 export async function decideSubmission(db: Db, sub: { id: string; studentId: string; status: string; jobCode: string }, reviewerId: string, decision: "confirm" | "return", feedback: string, day: number): Promise<Result<{ firstSalary: boolean }>> {
   const submissionId = sub.id;
   if (sub.status !== "pending") return { ok: false, message: "이미 처리한 제출이에요." };
@@ -179,8 +179,9 @@ export async function decideSubmission(db: Db, sub: { id: string; studentId: str
     const [job] = await tx.select({ competencies: jobs.competencies }).from(jobs).where(eq(jobs.code, sub.jobCode));
     const events = Object.entries(job?.competencies ?? {}).map(([competencyKey, points]) => ({ studentId: sub.studentId, competencyKey, points, source: `task:${submissionId}` }));
     if (events.length) await tx.insert(competencyEvents).values(events);
+    // 첫 확인 표시(지갑이 열리는 조건). 돈은 주지 않고, 꿈은 출석과 주급날 주급으로만 들어온다
     if (!progress.firstSalaryReceived) {
-      firstSalary = await applyMoney(tx as unknown as Db, { studentId: sub.studentId, kind: "first_salary", cashDelta: ECONOMY.firstSalary, memo: "첫 기본업무 확인", idempotencyKey: `first_salary:${sub.studentId}` });
+      firstSalary = true;
       await tx.update(studentProgress).set({ firstSalaryReceived: true }).where(eq(studentProgress.studentId, sub.studentId));
     }
   });
@@ -194,18 +195,18 @@ const FLAG_MESSAGE: Record<"no_task" | "rent_shortage" | "no_seat", (name: strin
   no_seat: (name, week) => `${name}: ${week}주차에 배정된 자리가 없어 주거비를 받지 않았어요. 자리를 정해 주세요.`,
 };
 
-/** 정산할 수 있는 주차: 그 주 금요일이 지났고 아직 정산하지 않은 주 */
+/** 정산할 수 있는 주차: 그 주 주급날(마지막 등교일)이 되었고 아직 정산하지 않은 주 */
 export async function settleableWeeks(db: Db, classId: string, startDate: string | null, today: string): Promise<number[]> {
   if (!startDate) return [];
   const done = new Set((await db.select({ week: weeklySettlements.week }).from(weeklySettlements).where(eq(weeklySettlements.classId, classId))).map((r) => r.week));
   const weeks: number[] = [];
-  for (let week = 1; week <= 6; week += 1) if (weekDates(startDate, week).friday <= today && !done.has(week)) weeks.push(week);
+  for (let week = 1; week <= 6; week += 1) if (weekDates(startDate, week).payday <= today && !done.has(week)) weeks.push(week);
   return weeks;
 }
 
 export async function settle(db: Db, teacher: { id: string; classId: string; startDate: string | null }, week: number, today: string): Promise<Result<{ paid: number; flagged: number; moved: number }>> {
   const allowed = await settleableWeeks(db, teacher.classId, teacher.startDate, today);
-  if (!allowed.includes(week)) return { ok: false, message: "정산할 수 있는 주가 아니에요. (그 주 금요일부터 한 번만 정산해요)" };
+  if (!allowed.includes(week)) return { ok: false, message: "정산할 수 있는 주가 아니에요. (그 주 주급날부터 한 번만 정산해요)" };
   let paid = 0; let flagged = 0; let moved = 0;
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;

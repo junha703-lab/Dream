@@ -65,7 +65,7 @@ test("친구 확인: 부탁받은 친구만, 한 번만 확인하고 첫 월급�
   assert.equal((await mySubmissions(db, a))[0].friendName, "학생2");
   assert.ok((await reviewAsFriend(db, b, req.id, "confirm", "", day(1))).ok);
   assert.equal((await reviewAsFriend(db, b, req.id, "confirm", "", day(1))).ok, false, "두 번 확인해도 한 번만");
-  assert.equal((await getStudent(db, a))?.cash, 800, "첫 월급");
+  assert.equal((await getStudent(db, a))?.cash, 0, "첫 확인에는 돈 없음(주급날에 주급)");
   assert.deepEqual((await recentFriendReviews(db, classId)).map((r) => [r.name, r.friendName, r.status]), [["학생1", "학생2", "confirmed"]]);
 
   // 친구가 오래 확인하지 않으면 선생님이 대신 확인한다
@@ -96,7 +96,7 @@ test("직업별 주급: 우리 반만, 다음 정산부터", async () => {
   assert.ok((await settle(db, teacher, 1, day(5))).ok);
   const rows = await db.select().from(transactions).where(eq(transactions.studentId, a));
   assert.deepEqual(rows.filter((r) => r.kind === "salary").map((r) => r.cashDelta), [1200]);
-  assert.equal(rows.find((r) => r.kind === "first_salary")?.cashDelta, 800);
+  assert.equal(rows.find((r) => r.kind === "first_salary"), undefined, "첫 월급 없음");
 });
 
 test("공고 템플릿: 저장·덮어쓰기·열기·지우기, 다른 반 것은 못 씀", async () => {
@@ -142,7 +142,7 @@ test("이번 주 생각 → 항해 일지·수료 카드·리포트", async () =
   assert.equal("cash" in card || "savings" in card, false, "카드에는 금액이 없음");
 
   const log = await voyageLog(db, a);
-  assert.deepEqual([log.tasks, log.earned, log.bestSavings], [[{ title: "친구 인터뷰", times: 2 }], 800, 0]);
+  assert.deepEqual([log.tasks, log.earned, log.bestSavings], [[{ title: "친구 인터뷰", times: 2 }], 0, 0]);
   assert.equal((await voyageLog(db, b)).tasks.length, 0);
 
   // 첫 로그인을 마친 것으로 두고 본다

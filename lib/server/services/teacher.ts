@@ -3,7 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
 import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
-import { hashPin, randomPin } from "../pin.ts";
+import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
@@ -63,12 +63,13 @@ export async function bulkCreateStudents(db: Db, classId: string, roster: { name
   if (roster.length > 40) return { ok: false, message: "한 번에 40명까지 만들 수 있어요." };
   const existing = await db.select({ number: students.studentNumber }).from(students).where(eq(students.classId, classId));
   const usedNumbers = new Set(existing.map((s) => s.number));
+  const [room] = await db.select({ code: classrooms.classCode }).from(classrooms).where(eq(classrooms.id, classId));
   const issued: IssuedPin[] = []; const skipped: { name: string; number: number; reason: string }[] = [];
   for (const row of roster) {
     const name = row.name.trim();
     if (name.length < 2 || name.length > 20 || !Number.isInteger(row.number) || row.number < 1 || row.number > 99) { skipped.push({ ...row, reason: "이름 또는 번호 확인" }); continue; }
     if (usedNumbers.has(row.number)) { skipped.push({ ...row, reason: "같은 번호가 이미 있음" }); continue; }
-    const pin = randomPin();
+    const pin = firstPin(room?.code ?? "", row.number);
     const studentId = await db.transaction((tx) => insertStudent(tx as unknown as Db, classId, name, row.number, pin));
     usedNumbers.add(row.number);
     issued.push({ studentId, name, number: row.number, pin });
@@ -78,7 +79,8 @@ export async function bulkCreateStudents(db: Db, classId: string, roster: { name
 
 export async function resetStudentPin(db: Db, classId: string, studentId: string): Promise<Result<{ issued: IssuedPin }>> {
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
-  const pin = randomPin();
+  const [who] = await db.select({ number: students.studentNumber, code: classrooms.classCode }).from(students).innerJoin(classrooms, eq(classrooms.id, students.classId)).where(eq(students.id, studentId));
+  const pin = firstPin(who?.code ?? "", who?.number ?? 0);
   const pinHash = await hashPin(pin);
   const [student] = await db.transaction(async (tx) => {
     await tx.update(credentials).set({ pinHash, temporary: true, failedAttempts: 0, lockedUntil: null, updatedAt: new Date() }).where(eq(credentials.userId, studentId));

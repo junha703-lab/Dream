@@ -31,6 +31,16 @@ export function randomPin(): string {
   }
 }
 
+/**
+ * 첫 비밀번호(입장권): 학급코드가 "601"처럼 학년+반 두 자리면 학년·반·번호 두 자리로 만든다(601의 1번 → 6101).
+ * 외우기 쉬운 대신 처음 로그인할 때 학생이 꼭 자기 PIN으로 바꾼다. 다른 모양의 학급코드는 무작위로 준다.
+ */
+export function firstPin(classCode: string, studentNumber: number): string {
+  const m = /^(\d)0(\d)$/.exec(classCode);
+  if (!m || !Number.isInteger(studentNumber) || studentNumber < 1 || studentNumber > 99) return randomPin();
+  return `${m[1]}${m[2]}${String(studentNumber).padStart(2, "0")}`;
+}
+
 export function newSessionToken(): string {
   return randomBytes(32).toString("base64url");
 }

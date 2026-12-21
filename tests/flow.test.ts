@@ -207,3 +207,22 @@ test("운영 DB 준비 스크립트: 한글 경로에서도 마이그레이션 �
   assert.ok(script.includes("fileURLToPath(new URL(\"../drizzle\""));
   assert.ok(!script.includes(".pathname"));
 });
+
+test("첫 비밀번호: 학급코드 601의 1번은 6101, 13번은 6113, 처음 로그인하면 꼭 바꿔야 함", async () => {
+  const { firstPin } = await import("../lib/server/pin.ts");
+  assert.equal(firstPin("601", 1), "6101");
+  assert.equal(firstPin("601", 13), "6113");
+  assert.equal(firstPin("503", 7), "5307");
+  assert.match(firstPin("6-1", 1), /^\d{4}$/, "다른 모양의 학급코드는 무작위");
+  const db = await openPglite();
+  const { classId } = await createClassWithTeacher(db, { classCode: "601", className: "6학년 1반", teacherName: "담임", pin: "1357" });
+  const created = await bulkCreateStudents(db, classId, [{ name: "강예슬", number: 1 }, { name: "조예은", number: 13 }]);
+  assert.ok(created.ok);
+  assert.deepEqual(created.issued.map((s) => s.pin), ["6101", "6113"]);
+  const login = await loginStudent(db, { classCode: "601", name: "조예은", pin: "6113" });
+  assert.ok(login.ok);
+  const id = created.issued[1].studentId;
+  assert.equal((await changeStudentPin(db, id, "6113", "6113")).ok, false, "첫 비밀번호 그대로는 쓸 수 없음");
+  const reset = await resetStudentPin(db, classId, created.issued[0].studentId);
+  assert.ok(reset.ok && reset.issued.pin === "6101", "다시 발급해도 같은 규칙");
+});

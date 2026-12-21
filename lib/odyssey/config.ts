@@ -192,10 +192,10 @@ export const POSTING = {
 
 /** 선생님이 바로 열 수 있는 공고 예시 */
 export const POSTING_TEMPLATES = [
-  { icon: "📚", title: "학급 문고 정리", worldKey: "info", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 400, capacity: 2, competencies: { self_management: 1, community: 1 } },
-  { icon: "🖍️", title: "행사 포스터 만들기", worldKey: "express", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 500, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
+  { icon: "🧺", title: "분실물 상자 정리", worldKey: "info", description: "분실물 상자 물건을 종류별로 정리해 목록을 만들고, 주인을 찾아 돌려줘요.", reward: 400, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "📔", title: "추억 앨범 한 쪽 만들기", worldKey: "express", description: "이번 주 우리 반에서 있었던 일을 그림과 글로 졸업 추억 앨범 한 쪽에 담아요.", reward: 500, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
   { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 400, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
-  { icon: "♻️", title: "분리수거 도우미", worldKey: "space", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 300, capacity: 2, competencies: { community: 1, self_management: 1 } },
-  { icon: "🔎", title: "교실 불편 조사", worldKey: "make", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 500, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
-  { icon: "🎂", title: "축하 카드 만들기", worldKey: "help", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 300, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+  { icon: "👟", title: "신발장 정리 도우미", worldKey: "space", description: "신발장을 정리하고, 이름표가 떨어진 칸은 다시 붙이거나 선생님께 알려요.", reward: 300, capacity: 2, competencies: { community: 1, self_management: 1 } },
+  { icon: "💡", title: "건의 해결 실천", worldKey: "make", description: "건의함에 나온 의견 하나를 골라 직접 해결해 보고, 결과를 친구들에게 알려요.", reward: 500, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
+  { icon: "✉️", title: "친구 응원 편지", worldKey: "help", description: "졸업을 앞둔 반 친구 한 명에게 응원과 고마움을 담은 편지를 써서 전해요.", reward: 300, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
 ] as const;

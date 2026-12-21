@@ -46,7 +46,7 @@ async function setup(jobs: string[]) {
 test("친구 확인: 부탁받은 친구만, 한 번만 확인하고 첫 월급까지 이어진다", async () => {
   const { db, classId, teacher, ids: [a, b, c] } = await setup(["reporter", "designer", "banker"]);
   assert.deepEqual((await classmates(db, a, classId)).map((f) => f.name), ["학생2", "학생3"]);
-  const ask = (friendId: string, summary = "급식에 대해 인터뷰했어요") => submitTask(db, a, { taskKey: "reporter_interview", summary, friendId }, day(1));
+  const ask = (friendId: string, summary = "급식에 대해 인터뷰했어요", on = 1) => submitTask(db, a, { taskKey: "reporter_interview", summary, friendId }, day(on));
   assert.equal((await ask(a)).ok, false, "나 자신에게는 부탁할 수 없음");
   assert.equal((await ask("없는친구")).ok, false);
   const other = await createClassWithTeacher(db, { classCode: "604", className: "6학년 4반", teacherName: "담임", pin: "1357", startDate: START });
@@ -69,7 +69,8 @@ test("친구 확인: 부탁받은 친구만, 한 번만 확인하고 첫 월급�
   assert.deepEqual((await recentFriendReviews(db, classId)).map((r) => [r.name, r.friendName, r.status]), [["학생1", "학생2", "confirmed"]]);
 
   // 친구가 오래 확인하지 않으면 선생님이 대신 확인한다
-  assert.ok((await ask(c, "친구에게 또 물었어요")).ok);
+  assert.equal((await ask(c, "친구에게 또 물었어요")).ok, false, "같은 업무는 하루에 한 번");
+  assert.ok((await ask(c, "친구에게 또 물었어요", 2)).ok);
   const [left] = await pendingSubmissions(db, classId);
   assert.ok((await reviewSubmission(db, teacher, left.id, "confirm", "", day(1))).ok);
   assert.equal((await peerQueue(db, c)).length, 0);

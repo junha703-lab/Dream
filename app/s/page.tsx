@@ -28,6 +28,8 @@ export default async function TodayPage() {
   const requests = await peerQueue(db, student.id);
   const thought = (await myReflections(db, student.id)).find((r) => r.week === voyage.week)?.body ?? "";
   const pendingKeys = new Set(subs.filter((s) => s.status === "pending").map((s) => s.taskKey));
+  // 같은 업무는 하루에 한 번: 오늘 기록한(돌려받지 않은) 업무만 막는다. 어제 것이 확인 전이어도 오늘은 기록할 수 있다
+  const doneTodayKeys = new Set(subs.filter((s) => s.day === voyage.day && s.status !== "returned").map((s) => s.taskKey));
   const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
   const hero = await heroSheet(db, student.id, stage, progress);
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
@@ -146,13 +148,13 @@ export default async function TodayPage() {
           <div className="card-title"><div><span className="eyebrow"><Icon name="pencil" size={16} /> {student.jobTitle}의 기본업무</span><h2>오늘 한 일을 골라 기록해요</h2><p className="muted">업무를 누르면 기록 칸이 열려요. 선생님이 확인하면 역량이 쌓여요.</p></div></div>
           <div className="task-list">
             {tasks.map((task, i) => (
-              <details key={task.key} className="task-item task-pick" open={i === 0 && !pendingKeys.has(task.key) && !closed}>
+              <details key={task.key} className="task-item task-pick" open={i === 0 && !doneTodayKeys.has(task.key) && !closed}>
                 <summary>
                   <span className="task-pick-title">{task.title}</span>
-                  {pendingKeys.has(task.key) ? <span className="pill pill--sun">확인 기다리는 중</span> : <span className="pill pill--gray">{PROOF_MODE_LABEL[task.proofMode] ?? "한 일"}</span>}
+                  {doneTodayKeys.has(task.key) ? <span className="pill pill--leaf">오늘 기록함</span> : pendingKeys.has(task.key) ? <span className="pill pill--sun">확인 기다리는 중</span> : <span className="pill pill--gray">{PROOF_MODE_LABEL[task.proofMode] ?? "한 일"}</span>}
                 </summary>
                 <p className="muted">{task.description}</p>
-                <TaskForm taskKey={task.key} proofMode={task.proofMode} disabled={closed ?? (pendingKeys.has(task.key) ? "확인이 끝나면 다시 기록할 수 있어요." : undefined)} friends={task.proofMode === "peer" ? friends : undefined} />
+                <TaskForm taskKey={task.key} proofMode={task.proofMode} disabled={closed ?? (doneTodayKeys.has(task.key) ? "오늘은 이미 기록했어요. 내일 또 기록할 수 있어요." : undefined)} friends={task.proofMode === "peer" ? friends : undefined} />
               </details>
             ))}
           </div>

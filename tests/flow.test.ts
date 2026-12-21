@@ -226,3 +226,24 @@ test("첫 비밀번호: 학급코드 601의 1번은 6101, 13번은 6113, 처음 
   const reset = await resetStudentPin(db, classId, created.issued[0].studentId);
   assert.ok(reset.ok && reset.issued.pin === "6101", "다시 발급해도 같은 규칙");
 });
+
+test("같은 업무는 하루에 한 번, 확인 전이어도 다음 날 또 기록할 수 있음(비서처럼 매일 하는 업무)", async () => {
+  const db = await openPglite();
+  const { classId, teacherId } = await createClassWithTeacher(db, { classCode: "601", className: "6학년 1반", teacherName: "담임", pin: "1357", startDate: "2027-03-08" });
+  const created = await bulkCreateStudents(db, classId, [{ name: "이윤호", number: 11 }]);
+  assert.ok(created.ok);
+  const id = created.issued[0].studentId;
+  assert.ok((await chooseJob(db, id, "environment")).ok);
+  const tasks = await tasksForJob(db, "environment");
+  assert.equal(tasks[0].title, "1인1역 검사표 확인(비서)");
+  assert.ok(!tasks.some((t) => /분리배출|환기/.test(t.title + t.description)), "분리배출·환기는 1인1역이라 뺌");
+  const day = (n: number) => addDays("2027-03-08", n - 1);
+  const secretary = { taskKey: tasks[0].key, summary: "검사표를 확인해서 냈어요" };
+  assert.ok((await submitTask(db, id, secretary, day(1))).ok);
+  assert.equal((await submitTask(db, id, secretary, day(1))).ok, false, "같은 날 두 번은 안 됨");
+  assert.ok((await submitTask(db, id, secretary, day(2))).ok, "어제 것이 확인 전이어도 오늘 것은 기록");
+  const teacher = { id: teacherId, classId, startDate: "2027-03-08" };
+  const [first] = await pendingSubmissions(db, classId);
+  assert.ok((await reviewSubmission(db, teacher, first.id, "return", "검사표를 다시 봐 주세요", day(2))).ok);
+  assert.equal((await pendingSubmissions(db, classId)).length, 1);
+});

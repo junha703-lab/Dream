@@ -102,9 +102,10 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
     if (task.proofMode !== "peer") return { ok: false, message: "이 업무는 선생님이 확인해요." };
     if (!(await classmates(db, studentId, student.classId)).some((f) => f.id === friendId)) return { ok: false, message: "함께한 친구를 다시 골라 주세요." };
   }
-  const [pending] = await db.select({ n: count() }).from(taskSubmissions)
-    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.taskKey, task.key), eq(taskSubmissions.status, "pending")));
-  if (pending.n > 0) return { ok: false, message: "이 업무는 이미 확인을 기다리고 있어요." };
+  // 같은 업무는 하루에 한 번. 어제 기록이 아직 확인 전이어도 오늘 한 일은 오늘 기록할 수 있다(매일 하는 업무). 돌려받은 기록은 다시 쓸 수 있다
+  const [sameToday] = await db.select({ n: count() }).from(taskSubmissions)
+    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.taskKey, task.key), eq(taskSubmissions.day, voyage.day), ne(taskSubmissions.status, "returned")));
+  if (sameToday.n > 0) return { ok: false, message: "이 업무는 오늘 이미 기록했어요. 내일 다시 기록하거나 다른 업무를 골라 주세요." };
   const [todayCount] = await db.select({ n: count() }).from(taskSubmissions)
     .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day)));
   if (todayCount.n >= DAILY_SUBMISSION_LIMIT) return { ok: false, message: `기본업무는 하루에 ${DAILY_SUBMISSION_LIMIT}번까지 기록해요.` };

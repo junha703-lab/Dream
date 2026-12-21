@@ -52,15 +52,80 @@ export function nextRoomItem(bestSavings: number): RoomItem | null {
 
 // ── 캐릭터 ────────────────────────────────────────────
 
-export const AVATAR_HAIR = { short: "단정한 머리", wave: "웨이브", bob: "단발", spiky: "활동적인 머리" } as const;
+export const AVATAR_HAIR = {
+  short: "단정한 머리", wave: "웨이브", bob: "단발", spiky: "활동적인 머리",
+  long: "긴 생머리", ponytail: "포니테일", bun: "똥머리", buzz: "짧은 스포츠",
+} as const;
 export const AVATAR_BACKGROUND = {
   sky: { label: "맑은 하늘", color: "#cfeafb" }, violet: { label: "보랏빛 탐험", color: "#ddd3f7" }, forest: { label: "초록 숲", color: "#cdebd5" },
   sunset: { label: "노을", color: "#ffd9bf" }, maker: { label: "메이커실", color: "#f3e3b8" },
+  ocean: { label: "깊은 바다", color: "#7fb4e6" }, mint: { label: "민트", color: "#bff0e3" }, rose: { label: "벚꽃", color: "#f8cfe0" },
 } as const;
 export type AvatarHair = keyof typeof AVATAR_HAIR;
 export type AvatarBackground = keyof typeof AVATAR_BACKGROUND;
 export const isHair = (v: string): v is AvatarHair => Object.hasOwn(AVATAR_HAIR, v);
 export const isBackground = (v: string): v is AvatarBackground => Object.hasOwn(AVATAR_BACKGROUND, v);
+
+/** 머리 모양 말고도 고를 수 있는 것들. 첫 값이 기본값이다. */
+export const AVATAR_PARTS = {
+  hc: { label: "머리 색", options: {
+    dark: { label: "흑갈색", color: "#3a2c28" }, black: { label: "검정", color: "#1e1a1a" }, brown: { label: "갈색", color: "#6b4430" },
+    chestnut: { label: "밤색", color: "#8a4b2d" }, ash: { label: "애쉬", color: "#7c7f86" }, navy: { label: "남색", color: "#2c3e66" },
+  } },
+  sk: { label: "피부", options: {
+    s2: { label: "밝은 살구", color: "#f2cdb0" }, s1: { label: "아주 밝은", color: "#f8dcc6" }, s3: { label: "따뜻한", color: "#e2b08a" }, s4: { label: "구릿빛", color: "#c48a62" },
+  } },
+  ey: { label: "눈", options: { round: { label: "동글" }, smile: { label: "웃는 눈" }, sharp: { label: "또렷" }, calm: { label: "차분" } } },
+  mo: { label: "표정", options: { smile: { label: "미소" }, grin: { label: "활짝" }, calm: { label: "담담" }, wow: { label: "놀람" } } },
+  ou: { label: "옷 색", options: {
+    sea: { label: "청록", color: "#2f6f86" }, navy: { label: "남색", color: "#2b3f73" }, forest: { label: "숲", color: "#2f6b4a" },
+    maroon: { label: "자주", color: "#7a2f45" }, purple: { label: "보라", color: "#5b3f8f" }, mustard: { label: "겨자", color: "#a7791d" }, charcoal: { label: "차콜", color: "#3b424c" },
+  } },
+  ac: { label: "소품", options: { none: { label: "없음" }, glasses: { label: "동그란 안경" }, pin: { label: "별 머리핀" }, headphones: { label: "헤드폰" }, bandage: { label: "반창고" }, scarf: { label: "목도리" } } },
+} as const;
+export type AvatarPart = keyof typeof AVATAR_PARTS;
+export const AVATAR_PART_KEYS = Object.keys(AVATAR_PARTS) as AvatarPart[];
+export type AvatarLook = { hair: AvatarHair } & { [K in AvatarPart]: string };
+
+const partDefault = (part: AvatarPart) => Object.keys(AVATAR_PARTS[part].options)[0];
+export const DEFAULT_LOOK: AvatarLook = { hair: "short", ...Object.fromEntries(AVATAR_PART_KEYS.map((p) => [p, partDefault(p)])) } as AvatarLook;
+
+/**
+ * 캐릭터 모습은 avatar_hair 칸 하나에 담는다: "bob" 또는 "bob;hc=brown;ey=smile".
+ * 기본값과 같은 부분은 적지 않아서, 예전 값("bob")도 그대로 읽힌다. 알 수 없는 값은 기본값으로.
+ */
+export function parseLook(raw: string | null | undefined): AvatarLook {
+  const [hair, ...rest] = String(raw ?? "").split(";");
+  const look: AvatarLook = { ...DEFAULT_LOOK, hair: isHair(hair) ? hair : "short" };
+  for (const pair of rest) {
+    const [k, v] = pair.split("=");
+    if ((AVATAR_PART_KEYS as string[]).includes(k) && Object.hasOwn(AVATAR_PARTS[k as AvatarPart].options, v)) look[k as AvatarPart] = v;
+  }
+  return look;
+}
+
+export function encodeLook(look: AvatarLook): string {
+  return [look.hair, ...AVATAR_PART_KEYS.filter((p) => look[p] !== DEFAULT_LOOK[p]).map((p) => `${p}=${look[p]}`)].join(";");
+}
+
+/** 저장할 수 있는 모습인지 확인하고 표준 모양으로. 하나라도 모르는 값이 있으면 null */
+export function normalizeLook(raw: string): string | null {
+  if (raw.length > 120) return null;
+  const [hair, ...rest] = raw.split(";");
+  if (!isHair(hair)) return null;
+  const seen = new Set<string>();
+  for (const pair of rest) {
+    const [k, v, extra] = pair.split("=");
+    if (extra !== undefined || seen.has(k) || !(AVATAR_PART_KEYS as string[]).includes(k) || !Object.hasOwn(AVATAR_PARTS[k as AvatarPart].options, v)) return null;
+    seen.add(k);
+  }
+  return encodeLook(parseLook(raw));
+}
+
+export function partColor(part: "hc" | "sk" | "ou", key: string): string {
+  const options = AVATAR_PARTS[part].options as Record<string, { color: string }>;
+  return (options[key] ?? options[partDefault(part)]).color;
+}
 
 // ── 공동체기금 ────────────────────────────────────────
 

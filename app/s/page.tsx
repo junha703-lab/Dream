@@ -54,6 +54,19 @@ export default async function TodayPage() {
       <HeroSheet sheet={hero} name={student.name} date={koreanDate(voyage.date)} jobTitle={student.jobTitle} jobIcon={student.jobIcon}
         hair={student.avatarHair} background={student.avatarBackground} badge={badge ? { icon: badge.icon, name: badge.name } : null} />
 
+      {!open.has("wallet") ? (
+        <section className="card first-voyage">
+          <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 처음 항해 안내</span><h2>미래탐험대는 이렇게 시작해요</h2><p className="muted">메뉴는 한꺼번에 열리지 않아요. 하나씩 해 볼 때마다 새 항로가 열려요.</p></div></div>
+          <ol className="first-steps">
+            <li className="done"><b>직업 고르기</b><small>{student.jobTitle}가 되었어요</small></li>
+            <li className={todayCount > 0 ? "done" : "now"}><b>오늘 한 일 기록하기</b><small>아래 퀘스트에서 기본업무를 골라 적어요</small></li>
+            <li className={todayCount > 0 ? "now" : ""}><b>선생님 확인받기</b><small>확인받으면 첫 월급이 들어와요</small></li>
+            <li><b>지갑이 열려요</b><small>그다음 은행, 집·자리… 차례로 열려요</small></li>
+          </ol>
+          <a className="btn btn--ghost btn--small" href="/s/character" style={{ justifySelf: "start" }}>기다리는 동안 내 캐릭터 꾸미기</a>
+        </section>
+      ) : null}
+
       {closed ? <p className="notice notice--info">{closed}</p> : (
         <section className="card">
           <div className="card-title"><div><span className="eyebrow"><Icon name="target" size={16} /> 오늘의 퀘스트</span><h2>{todo.every((t) => t.done) ? "오늘 퀘스트를 모두 끝냈어요!" : "하나씩 깨 볼까요?"}</h2></div></div>
@@ -89,7 +102,7 @@ export default async function TodayPage() {
                 <small>다음에 열릴 곳</small>
                 <strong>{info.label}</strong>
                 <span className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((r.current / r.target) * 100))}%` }} /></span>
-                <em>{r.label} {r.current.toLocaleString()}/{r.target.toLocaleString()}</em>
+                <em>{r.waitingForDay ? `다 했어요! D${r.openDay}에 열려요` : `${r.label} ${r.current.toLocaleString()}/${r.target.toLocaleString()}`}</em>
               </a>
             );
           })}

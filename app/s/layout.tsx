@@ -25,6 +25,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       next: m.state === "next" ? `${m.requirement.label} ${m.requirement.current}/${m.requirement.target}` : undefined,
     })),
   ];
+  items.push({ href: "/s/character", label: "내 캐릭터", icon: "🧑" });
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const newBadges = open.has("badges") ? await unseenBadges(db, student.id) : [];
   const unseen: Celebration[] = [

@@ -20,6 +20,7 @@ export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, backgrou
       <div className="hero-portrait">
         <Avatar hair={hair} background={background} icon={jobIcon} badgeIcon={badge?.icon} stage={sheet.stage} size={150} />
         <span className="hero-lv" aria-label={`레벨 ${sheet.level}`}><small>Lv.</small>{sheet.level}</span>
+        <a className="hero-edit" href="/s/character">꾸미기</a>
       </div>
 
       <div className="hero-info">

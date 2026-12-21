@@ -35,6 +35,7 @@ const P: Record<string, ReactNode> = {
   inbox: <><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4z" /><path d="M4 13.5h4.5l1 2h5l1-2H20" /></>,
   target: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="1" /></>,
   arrow: <><path d="m9 5 7 7-7 7" /></>,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" /></>,
   sparkle: <><path d="M12 3.5 13.8 9 19.5 10.8 13.8 12.6 12 18.5 10.2 12.6 4.5 10.8 10.2 9z" /><path d="M18.5 3.5v3M17 5h3" /></>,
 };
 
@@ -53,5 +54,5 @@ export function Icon({ name, size = 22, stroke = 2, className, label }: { name: 
 /** 학생 기능 주소 → 아이콘 */
 export const ROUTE_ICON: Record<string, IconName> = {
   "/s": "sail", "/s/jobs": "compass", "/s/wallet": "wallet", "/s/bank": "bank", "/s/bank-desk": "receipt",
-  "/s/home": "home", "/s/community": "hands", "/s/growth": "radar", "/s/badges": "medal", "/s/my-room": "sofa", "/s/log": "book",
+  "/s/home": "home", "/s/community": "hands", "/s/growth": "radar", "/s/badges": "medal", "/s/my-room": "sofa", "/s/log": "book", "/s/character": "user",
 };

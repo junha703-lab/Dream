@@ -1,24 +1,19 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/server/session.ts";
-import { growthStage } from "@/lib/odyssey/unlocks.ts";
 import { competencyStory, worldCounts } from "@/lib/server/services/growth.ts";
 import { COMPETENCIES, JOB_WORLDS, josa } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
-import { AvatarEditor } from "../../_components/avatar-editor.tsx";
-import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { Radar } from "../../_components/radar.tsx";
 
 export default async function GrowthPage() {
   const gate = await requireFeature("competencies");
   if (gate.locked) return <LockedView feature="competencies" requirement={gate.requirement} />;
   const { db, student, open } = gate;
-  const stage = student.stageOverride ?? growthStage(gate.open, gate.progress.donations, gate.progress.badgesEarned);
   const story = await competencyStory(db, student.id);
   const worlds = await worldCounts(db, student.id);
   const rows = COMPETENCIES.map((c) => ({ ...c, total: story[c.key]?.total ?? 0, sources: story[c.key]?.sources ?? [] }));
   const max = Math.max(...rows.map((r) => r.total));
   const strongest = max > 0 ? rows.filter((r) => r.total === max) : [];
-  const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   return (
     <>
       <section className="card stack">
@@ -58,7 +53,7 @@ export default async function GrowthPage() {
           {open.has("job_board") ? <Link className="btn btn--ghost" href="/s/jobs">새로운 세계의 공고 보러 가기</Link> : null}
         </section>
       </div>
-      <AvatarEditor hair={student.avatarHair} background={student.avatarBackground} icon={student.jobIcon} badgeIcon={badge?.icon ?? null} stage={stage} />
+      <a className="card link-card" href="/s/character"><span><b>내 캐릭터 꾸미기</b><small>머리·색·표정·옷·소품을 바꿔 보세요</small></span><span aria-hidden="true">›</span></a>
     </>
   );
 }

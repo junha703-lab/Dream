@@ -108,38 +108,38 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   assert.ok((await createPosting(db, teacher, { title: "행사 포스터", description: "학급 행사 포스터 만들기", reward: 400, capacity: 1, worldKey: "express", competencies: { aesthetic_emotion: 1 } })).ok);
   const postingId = (await jobBoard(db, a, classId)).open[0].id;
 
-  assert.equal((await applyPosting(db, a, postingId, day(10))).ok, false, "공고 메뉴가 열리기 전");
-  // D10이 지나면 모두에게 열린다
-  for (const id of ids) await confirmTask(db, teacher, id, 10);
+  assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "공고 메뉴가 열리기 전");
+  // D12(바닥일)가 되면 모두에게 열린다
+  for (const id of ids) await confirmTask(db, teacher, id, 12);
   assert.equal((await applyPosting(db, a, postingId, day(13))).ok, false, "주말(토)에는 지원 쉼");
-  assert.ok((await applyPosting(db, a, postingId, day(10))).ok);
-  assert.equal((await applyPosting(db, b, postingId, day(10))).ok, false, "1명 모집");
+  assert.ok((await applyPosting(db, a, postingId, day(12))).ok);
+  assert.equal((await applyPosting(db, b, postingId, day(12))).ok, false, "1명 모집");
   const appA = (await jobBoard(db, a, classId)).mine[0].application!;
   assert.ok((await cancelApplication(db, a, appA.id)).ok, "그만두면 자리가 돌아감");
-  assert.ok((await applyPosting(db, b, postingId, day(10))).ok);
-  assert.equal((await applyPosting(db, a, postingId, day(10))).ok, false, "자리가 다시 찼음");
+  assert.ok((await applyPosting(db, b, postingId, day(12))).ok);
+  assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "자리가 다시 찼음");
 
   const appB = (await jobBoard(db, b, classId)).mine[0].application!;
-  assert.equal((await submitApplication(db, c, appB.id, { summary: "남의 공고 제출" }, day(11))).ok, false, "다른 학생 제출 불가");
+  assert.equal((await submitApplication(db, c, appB.id, { summary: "남의 공고 제출" }, day(12))).ok, false, "다른 학생 제출 불가");
   await setFeature(db, classId, b, "job_board", false);
-  assert.equal((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(11))).ok, false, "선생님이 다시 잠그면 제출도 막힘");
+  assert.equal((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(12))).ok, false, "선생님이 다시 잠그면 제출도 막힘");
   await setFeature(db, classId, b, "job_board", true);
-  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(11))).ok);
+  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(12))).ok);
   const [pending] = await pendingApplications(db, classId);
-  assert.ok((await reviewApplication(db, teacher, pending.id, "return", "사진을 붙여 주세요", day(11))).ok);
+  assert.ok((await reviewApplication(db, teacher, pending.id, "return", "사진을 붙여 주세요", day(12))).ok);
   assert.equal((await jobBoard(db, b, classId)).mine[0].application?.status, "working", "돌려보내면 다시 수행 중");
-  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터 사진을 붙였어요", evidenceUrl: "https://example.com/p.jpg" }, day(11))).ok);
+  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터 사진을 붙였어요", evidenceUrl: "https://example.com/p.jpg" }, day(12))).ok);
   const cashBefore = (await getStudent(db, b))!.cash;
   const [again] = await pendingApplications(db, classId);
-  assert.ok((await reviewApplication(db, teacher, again.id, "confirm", "", day(11))).ok);
-  assert.equal((await reviewApplication(db, teacher, again.id, "confirm", "", day(11))).ok, false, "두 번 확인 불가");
+  assert.ok((await reviewApplication(db, teacher, again.id, "confirm", "", day(12))).ok);
+  assert.equal((await reviewApplication(db, teacher, again.id, "confirm", "", day(12))).ok, false, "두 번 확인 불가");
   assert.equal((await getStudent(db, b))!.cash, cashBefore + 400, "보수는 한 번만");
   const [p] = await db.select().from(studentProgress).where(eq(studentProgress.studentId, b));
   assert.equal(p.postingsCompleted, 1);
   assert.equal((await competencyTotals(db, b)).aesthetic_emotion, 1);
   assert.equal(openFeatures(await unlockRows(db, b)).has("community_fund"), false, "저축은 아직이라 공동체기금은 잠김");
 
-  const desk = await bankDesk(db, classId, day(11));
+  const desk = await bankDesk(db, classId, day(12));
   assert.equal(desk.students, 3);
   assert.equal("names" in desk, false);
 });

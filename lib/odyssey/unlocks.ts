@@ -24,6 +24,11 @@ export type Requirement = { label: string; current: number; target: number };
 type Rule = {
   feature: FeatureKey;
   met: (p: ProgressSnapshot) => boolean;
+  /**
+   * 활동을 마쳐도 이 날 전에는 열지 않는다. 처음 온 학생이 한꺼번에 많은 메뉴를 만나지 않도록
+   * 한 번에 하나씩, 며칠 간격으로 새 기능을 만나게 한다.
+   */
+  openDay: number;
   /** 이 날이 되면 활동과 관계없이 모두 열림(핵심 기능만) */
   floorDay: number | null;
   requirement: (p: ProgressSnapshot) => Requirement;
@@ -32,24 +37,31 @@ type Rule = {
 
 const clampCount = (n: number) => Math.max(0, n);
 
+/**
+ * 해금 사다리(D1 = 1주차 월요일, 주말 포함 40일)
+ *  1주차  지갑(첫 월급, D1~) → 은행(기본업무 2번, D3~)
+ *  2주차  집·자리(첫 저축, D8~) → 일자리 공고(기본업무 4번, D10~) → 배지(첫 배지, D12~)
+ *  3주차  나의 역량(서로 다른 업무 4가지, D15~) → 마이룸(저축 목표, D17~) → 공동체기금(공고 1번+저축, D19~)
+ *  6주차  항해 일지(D36)
+ */
 export const UNLOCK_RULES: readonly Rule[] = [
-  { feature: "wallet", met: (p) => p.firstSalaryReceived, floorDay: 3, activityReason: "첫 월급",
-    requirement: (p) => ({ label: "기본직업 업무 확인받기", current: Math.min(1, clampCount(p.basicTasksConfirmed)), target: 1 }) },
-  { feature: "bank", met: (p) => p.firstSalaryReceived, floorDay: 3, activityReason: "첫 월급",
-    requirement: (p) => ({ label: "첫 월급 받기", current: p.firstSalaryReceived ? 1 : 0, target: 1 }) },
-  { feature: "housing", met: (p) => p.firstSavingDone, floorDay: 7, activityReason: "첫 저축",
-    requirement: (p) => ({ label: "처음으로 저축하기", current: p.firstSavingDone ? 1 : 0, target: 1 }) },
-  { feature: "job_board", met: (p) => p.basicTasksConfirmed >= 2, floorDay: 10, activityReason: "기본업무 2회",
-    requirement: (p) => ({ label: "기본직업 업무 확인받기", current: Math.min(2, clampCount(p.basicTasksConfirmed)), target: 2 }) },
-  { feature: "competencies", met: (p) => p.distinctActivities >= 4, floorDay: 17, activityReason: "서로 다른 업무 4회",
-    requirement: (p) => ({ label: "서로 다른 업무 경험하기", current: Math.min(4, clampCount(p.distinctActivities)), target: 4 }) },
-  { feature: "badges", met: (p) => p.badgesEarned >= 1, floorDay: null, activityReason: "첫 배지",
+  { feature: "wallet", met: (p) => p.firstSalaryReceived, openDay: 1, floorDay: 3, activityReason: "첫 월급",
+    requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(1, clampCount(p.basicTasksConfirmed)), target: 1 }) },
+  { feature: "bank", met: (p) => p.firstSalaryReceived && p.basicTasksConfirmed >= 2, openDay: 3, floorDay: 5, activityReason: "기본업무 2번",
+    requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(2, clampCount(p.basicTasksConfirmed)), target: 2 }) },
+  { feature: "housing", met: (p) => p.firstSavingDone, openDay: 8, floorDay: 10, activityReason: "첫 저축",
+    requirement: (p) => ({ label: "은행에 처음 저축하기", current: p.firstSavingDone ? 1 : 0, target: 1 }) },
+  { feature: "job_board", met: (p) => p.basicTasksConfirmed >= 4, openDay: 10, floorDay: 12, activityReason: "기본업무 4번",
+    requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(4, clampCount(p.basicTasksConfirmed)), target: 4 }) },
+  { feature: "badges", met: (p) => p.badgesEarned >= 1, openDay: 12, floorDay: null, activityReason: "첫 배지",
     requirement: (p) => ({ label: "새로운 경험으로 배지 받기", current: Math.min(1, clampCount(p.badgesEarned)), target: 1 }) },
-  { feature: "my_room", met: (p) => p.savingGoalReached || p.savings >= ECONOMY.myRoomSavingGoal, floorDay: null, activityReason: "저축 목표 달성",
+  { feature: "competencies", met: (p) => p.distinctActivities >= 4, openDay: 15, floorDay: 19, activityReason: "서로 다른 업무 4가지",
+    requirement: (p) => ({ label: "서로 다른 업무 경험하기", current: Math.min(4, clampCount(p.distinctActivities)), target: 4 }) },
+  { feature: "my_room", met: (p) => p.savingGoalReached || p.savings >= ECONOMY.myRoomSavingGoal, openDay: 17, floorDay: null, activityReason: "저축 목표 달성",
     requirement: (p) => ({ label: "저축 목표(꿈)", current: Math.min(ECONOMY.myRoomSavingGoal, clampCount(p.savings)), target: ECONOMY.myRoomSavingGoal }) },
-  { feature: "community_fund", met: (p) => p.postingsCompleted >= 1 && p.firstSavingDone, floorDay: 22, activityReason: "공고 업무와 저축 경험",
+  { feature: "community_fund", met: (p) => p.postingsCompleted >= 1 && p.firstSavingDone, openDay: 19, floorDay: 24, activityReason: "공고 업무와 저축 경험",
     requirement: (p) => ({ label: "공고 업무 1번 + 저축 1번", current: (p.postingsCompleted >= 1 ? 1 : 0) + (p.firstSavingDone ? 1 : 0), target: 2 }) },
-  { feature: "voyage_log", met: () => false, floorDay: 36, activityReason: "마지막 주",
+  { feature: "voyage_log", met: () => false, openDay: 36, floorDay: 36, activityReason: "마지막 주",
     requirement: (p) => ({ label: "6주차(D36)까지", current: Math.min(36, Math.max(0, p.day)), target: 36 }) },
 ];
 
@@ -62,26 +74,30 @@ export function dueUnlocks(progress: ProgressSnapshot, unlocked: ReadonlySet<str
   const out: UnlockDecision[] = [];
   for (const rule of UNLOCK_RULES) {
     if (unlocked.has(rule.feature)) continue;
-    if (rule.met(progress)) out.push({ feature: rule.feature, reason: rule.activityReason, byFloor: false });
+    if (rule.met(progress) && progress.day >= rule.openDay) out.push({ feature: rule.feature, reason: rule.activityReason, byFloor: false });
     else if (rule.floorDay !== null && progress.day >= rule.floorDay) out.push({ feature: rule.feature, reason: `D${rule.floorDay} 함께 열린 항로`, byFloor: true });
   }
   return out;
 }
 
-export function requirementFor(feature: FeatureKey, progress: ProgressSnapshot): Requirement & { floorDay: number | null } {
+export type LockInfo = Requirement & { floorDay: number | null; openDay: number; waitingForDay: boolean };
+
+export function requirementFor(feature: FeatureKey, progress: ProgressSnapshot): LockInfo {
   const rule = RULE_BY_FEATURE.get(feature)!;
-  return { ...rule.requirement(progress), floorDay: rule.floorDay };
+  // 할 일은 다 했지만 아직 열리는 날이 안 된 경우
+  const waitingForDay = rule.met(progress) && progress.day < rule.openDay;
+  return { ...rule.requirement(progress), floorDay: rule.floorDay, openDay: rule.openDay, waitingForDay };
 }
 
 export type MenuEntry =
   | { feature: FeatureKey; state: "open" }
-  | { feature: FeatureKey; state: "next"; requirement: Requirement & { floorDay: number | null } };
+  | { feature: FeatureKey; state: "next"; requirement: LockInfo };
 
 /**
- * 메뉴: 열린 기능 + 다음에 열릴 기능 최대 2개(진행도 포함). 나머지 잠긴 기능은 숨긴다.
- * 다음 후보는 진행이 많이 된 것, 바닥일이 가까운 것 순.
+ * 메뉴: 열린 기능 + 다음에 열릴 기능(진행도 포함). 나머지 잠긴 기능은 숨긴다.
+ * 첫 주에는 다음 목표를 1개만, 그 뒤로는 2개까지 보여 준다. 사다리 순서가 빠른 것부터.
  */
-export function menuFor(unlocked: ReadonlySet<string>, progress: ProgressSnapshot, maxNext = 2): MenuEntry[] {
+export function menuFor(unlocked: ReadonlySet<string>, progress: ProgressSnapshot, maxNext = progress.day < 8 ? 1 : 2): MenuEntry[] {
   const open: MenuEntry[] = FEATURES.filter((f) => unlocked.has(f)).map((feature) => ({ feature, state: "open" as const }));
   const candidates = FEATURES.filter((f) => !unlocked.has(f) && f !== "voyage_log").map((feature, order) => {
     const requirement = requirementFor(feature, progress);
@@ -89,8 +105,9 @@ export function menuFor(unlocked: ReadonlySet<string>, progress: ProgressSnapsho
     return { feature, requirement, order, ratio };
   });
   // 조건을 채웠는데도 잠긴 기능은 선생님이 닫은 것이라 '다음 기능'으로 안내하지 않는다
-  const waiting = candidates.filter((c) => c.ratio < 1);
-  waiting.sort((a, b) => b.ratio - a.ratio || a.order - b.order);
+  const waiting = candidates.filter((c) => c.ratio < 1 || c.requirement.waitingForDay);
+  const rank = (f: FeatureKey) => UNLOCK_RULES.findIndex((r) => r.feature === f);
+  waiting.sort((a, b) => rank(a.feature) - rank(b.feature));
   const next: MenuEntry[] = waiting.slice(0, maxNext).map(({ feature, requirement }) => ({ feature, state: "next" as const, requirement }));
   // 원래 순서대로 보여 준다
   return [...open, ...next].sort((a, b) => FEATURES.indexOf(a.feature) - FEATURES.indexOf(b.feature));

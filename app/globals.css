@@ -688,3 +688,48 @@ body { font-size: 16px; background: #eef2f6; }
 .pill { line-height: 1.4; }
 .grid-2 > .stat-card { flex-direction: row; align-items: center; }
 .stat-card .icon-tile { color: var(--tone-ink); width: 56px; height: 56px; }
+
+/* 캐릭터 꾸미기 */
+.avatar-editor { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 24px; }
+.avatar-stage { display: grid; justify-items: center; gap: 10px; }
+.avatar-controls { display: grid; gap: 14px; min-width: 0; }
+.avatar-controls h2 { font-size: 20px; }
+.avatar-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.avatar-tab { flex: 0 0 auto; min-height: 40px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; font-weight: 800; color: var(--ink-soft); cursor: pointer; }
+.avatar-tab[aria-selected="true"] { background: var(--night); border-color: var(--night); color: #fff; }
+.avatar-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.avatar-option { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 10px; border-radius: var(--r-inner); border: 1.5px solid var(--line); background: #fff; font-weight: 800; font-size: 15px; color: var(--ink); cursor: pointer; }
+.avatar-option:hover { border-color: var(--sea); }
+.avatar-option[aria-pressed="true"] { border-color: var(--sea); background: var(--sea-soft); box-shadow: 0 0 0 3px rgba(31, 154, 168, .18); color: var(--sea-dark); }
+.avatar-option .swatch { width: 20px; height: 20px; }
+.gear-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.gear-card { margin: 0; display: grid; justify-items: center; gap: 6px; text-align: center; opacity: .55; filter: grayscale(.6); }
+.gear-card--on { opacity: 1; filter: none; }
+.gear-card .avatar { width: 100%; max-width: 96px; height: auto; }
+.gear-card b { display: block; font-size: 13px; }
+.gear-card small { display: block; font-size: 12px; color: var(--muted); font-weight: 700; }
+.link-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-decoration: none; }
+.link-card b { display: block; font-size: 17px; }
+.link-card small { color: var(--muted); font-weight: 700; }
+.link-card > span:last-child { font-size: 26px; color: var(--muted); }
+.hero-edit { position: absolute; top: 8px; right: 8px; padding: 2px 10px; border-radius: 99px; background: rgba(15, 28, 42, .75); color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; border: 1px solid rgba(255, 255, 255, .25); }
+.hero-edit:hover { background: var(--night); }
+@media (max-width: 760px) {
+  .avatar-editor { grid-template-columns: 1fr; justify-items: stretch; }
+  .gear-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .avatar-options { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+}
+@media (max-width: 600px) { .hero-edit { top: 4px; right: 4px; font-size: 11px; padding: 1px 7px; } }
+
+/* 처음 항해 안내 */
+.first-voyage { display: grid; gap: 12px; border: 1.5px solid #bfe3e7; background: linear-gradient(180deg, #f2fbfc, #fff 70%); }
+.first-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; counter-reset: step; }
+.first-steps li { counter-increment: step; position: relative; display: grid; gap: 2px; padding: 12px 12px 12px 46px; border-radius: var(--r-inner); background: #fff; border: 1.5px solid var(--line); min-width: 0; }
+.first-steps li::before { content: counter(step); position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #e7eef2; color: var(--muted); font-weight: 900; font-size: 14px; }
+.first-steps li.done::before { content: "✓"; background: var(--leaf); color: #fff; }
+.first-steps li.now { border-color: var(--sea); box-shadow: 0 0 0 3px rgba(31, 154, 168, .15); }
+.first-steps li.now::before { background: var(--sea); color: #fff; }
+.first-steps b { font-size: 15px; }
+.first-steps small { font-size: 13px; color: var(--muted); font-weight: 700; line-height: 1.4; }
+@media (max-width: 1180px) { .first-steps { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 420px) { .first-steps { grid-template-columns: 1fr; } }

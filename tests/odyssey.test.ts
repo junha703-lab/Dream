@@ -31,46 +31,62 @@ test("학교 날짜는 한국 시간 기준", () => {
   assert.equal(schoolDate(new Date("2027-03-08T14:59:00Z")), "2027-03-08");
 });
 
-test("처음에는 아무 기능도 열리지 않고, 첫 월급에 지갑·은행이 열린다", () => {
+test("처음에는 아무 기능도 열리지 않고, 첫 월급에는 지갑만 열린다", () => {
   assert.deepEqual(dueUnlocks(fresh(), new Set()), []);
   const due = dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, distinctActivities: 1 }), new Set());
-  assert.deepEqual(due.map((d) => d.feature), ["wallet", "bank"]);
+  assert.deepEqual(due.map((d) => d.feature), ["wallet"]);
   assert.ok(due.every((d) => !d.byFloor));
 });
 
-test("요청서 시나리오 D 순서대로 해금", () => {
+test("한 번에 하나씩: 활동을 마쳐도 열리는 날 전에는 기다린다", () => {
   const opened = new Set<string>();
   const step = (p: ProgressSnapshot) => { for (const d of dueUnlocks(p, opened)) opened.add(d.feature); return [...opened]; };
-  step(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, distinctActivities: 1, day: 2 }));
-  assert.deepEqual([...opened], ["wallet", "bank"]);
-  step(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, distinctActivities: 1, firstSavingDone: true, savings: 500, day: 2 }));
-  assert.ok(opened.has("housing"));
-  step(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, distinctActivities: 2, firstSavingDone: true, savings: 500, day: 4 }));
-  assert.ok(opened.has("job_board")); assert.ok(!opened.has("competencies"));
-  step(fresh({ basicTasksConfirmed: 3, postingsCompleted: 1, firstSalaryReceived: true, distinctActivities: 4, firstSavingDone: true, savings: 900, day: 9 }));
-  assert.ok(opened.has("competencies")); assert.ok(opened.has("community_fund")); assert.ok(!opened.has("my_room"));
+  const busy = { basicTasksConfirmed: 4, firstSalaryReceived: true, distinctActivities: 4, firstSavingDone: true, savings: 3000, badgesEarned: 1, postingsCompleted: 1 };
+  assert.deepEqual(step(fresh({ ...busy, day: 2 })), ["wallet"], "D2: 다 해도 지갑만");
+  assert.deepEqual(step(fresh({ ...busy, day: 3 })), ["wallet", "bank"]);
+  assert.deepEqual(step(fresh({ ...busy, day: 8 })), ["wallet", "bank", "housing"]);
+  step(fresh({ ...busy, day: 10 })); assert.ok(opened.has("job_board")); assert.ok(!opened.has("badges"));
+  step(fresh({ ...busy, day: 12 })); assert.ok(opened.has("badges")); assert.ok(!opened.has("competencies"));
+  step(fresh({ ...busy, day: 15 })); assert.ok(opened.has("competencies")); assert.ok(!opened.has("my_room"));
+  step(fresh({ ...busy, day: 17 })); assert.ok(opened.has("my_room")); assert.ok(!opened.has("community_fund"));
+  step(fresh({ ...busy, day: 19 })); assert.ok(opened.has("community_fund"));
+});
+
+test("기본업무 횟수가 모자라면 날이 되어도 바닥일까지 기다린다", () => {
+  const opened = new Set(["wallet"]);
+  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, day: 4 }), opened), []);
+  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 4 }), opened).map((d) => d.feature), ["bank"]);
 });
 
 test("핵심 기능은 바닥일에 모두에게 열리고, 마이룸·배지는 열리지 않는다", () => {
-  const due = dueUnlocks(fresh({ day: 22 }), new Set()).map((d) => d.feature);
-  assert.deepEqual(due, ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
-  assert.ok(dueUnlocks(fresh({ day: 22 }), new Set()).every((d) => d.byFloor));
-  assert.ok(dueUnlocks(fresh({ day: 36 }), new Set()).some((d) => d.feature === "voyage_log"));
-  assert.ok(!dueUnlocks(fresh({ day: 40 }), new Set()).some((d) => d.feature === "my_room" || d.feature === "badges"));
+  const at = (day: number) => dueUnlocks(fresh({ day }), new Set()).map((d) => d.feature);
+  assert.deepEqual(at(3), ["wallet"]);
+  assert.deepEqual(at(5), ["wallet", "bank"]);
+  assert.deepEqual(at(24), ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
+  assert.ok(dueUnlocks(fresh({ day: 24 }), new Set()).every((d) => d.byFloor));
+  assert.ok(at(36).includes("voyage_log"));
+  assert.ok(!at(40).some((f) => f === "my_room" || f === "badges"));
 });
 
-test("메뉴에는 열린 기능과 다음 기능 최대 2개만, 진행도와 함께", () => {
-  const menu = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true }));
-  const next = menu.filter((m) => m.state === "next");
-  assert.equal(next.length, 2);
-  const jobs = next.find((m) => m.feature === "job_board");
-  assert.ok(jobs && jobs.state === "next");
-  assert.deepEqual([jobs.requirement.current, jobs.requirement.target], [1, 2]);
-  assert.equal(menu.filter((m) => m.state === "open").length, 2);
+test("메뉴: 첫 주에는 다음 목표 1개, 그 뒤로는 2개, 사다리 순서대로", () => {
+  const week1 = menuFor(new Set(["wallet"]), fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, day: 2 }));
+  const next1 = week1.filter((m) => m.state === "next");
+  assert.deepEqual(next1.map((m) => m.feature), ["bank"]);
+  const bank = next1[0];
+  assert.ok(bank.state === "next"); assert.deepEqual([bank.requirement.current, bank.requirement.target], [1, 2]);
+  const week2 = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 9 }));
+  assert.deepEqual(week2.filter((m) => m.state === "next").map((m) => m.feature), ["housing", "job_board"]);
+});
+
+test("할 일은 다 했는데 날을 기다리는 기능은 '열리는 날'과 함께 안내한다", () => {
+  const menu = menuFor(new Set(["wallet"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 2 }));
+  const bank = menu.find((m) => m.feature === "bank");
+  assert.ok(bank && bank.state === "next");
+  assert.equal(bank.requirement.waitingForDay, true); assert.equal(bank.requirement.openDay, 3);
 });
 
 test("조건을 채웠는데 선생님이 닫은 기능은 다음 기능으로 안내하지 않는다", () => {
-  const menu = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, badgesEarned: 2 }));
+  const menu = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 4, firstSalaryReceived: true, badgesEarned: 2, day: 14 }));
   assert.ok(!menu.some((m) => m.feature === "badges" || m.feature === "job_board"));
 });
 

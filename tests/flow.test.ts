@@ -95,25 +95,39 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   const [pending] = await pendingSubmissions(db, classId);
   const reviewed = await reviewSubmission(db, teacher, pending.id, "confirm", "", day(1));
   assert.ok(reviewed.ok && reviewed.firstSalary);
-  assert.deepEqual(await open(db, a), ["bank", "wallet"]);
-  assert.deepEqual(await unseenUnlocks(db, a), ["wallet", "bank"], "해금 축하를 보여 줄 기능");
+  assert.deepEqual(await open(db, a), ["wallet"], "첫 월급 → 지갑만 (한 번에 하나씩)");
+  assert.deepEqual(await unseenUnlocks(db, a), ["wallet"], "해금 축하를 보여 줄 기능");
   assert.equal((await getStudent(db, a))?.cash, 800);
+  assert.equal((await saveMoney(db, a, 100, day(1))).ok, false, "은행은 아직");
 
-  assert.equal((await saveMoney(db, b, 100, day(1))).ok, false, "은행이 잠긴 학생은 저축 불가");
-  const saved = await saveMoney(db, a, 500, day(1));
+  const confirmNext = async (taskKey: string, summary: string, d: number) => {
+    assert.ok((await submitTask(db, a, { taskKey, summary }, day(d))).ok);
+    const [p] = await pendingSubmissions(db, classId);
+    await reviewSubmission(db, teacher, p.id, "confirm", "", day(d));
+  };
+  await confirmNext(tasks[1].key, "친구 인터뷰를 했어요", 2);
+  assert.deepEqual(await open(db, a), ["wallet"], "기본업무 2번이어도 D3 전에는 은행이 열리지 않음");
+  await syncUnlocks(db, a, 3);
+  assert.deepEqual(await open(db, a), ["bank", "wallet"], "D3 → 은행");
+
+  assert.equal((await saveMoney(db, b, 100, day(3))).ok, false, "은행이 잠긴 학생은 저축 불가");
+  const saved = await saveMoney(db, a, 500, day(3));
   assert.ok(saved.ok);
-  assert.deepEqual(saved.unlocked, ["housing", "badges"], "첫 저축 → 집·자리, 금융 경험 배지 → 배지 메뉴");
+  assert.deepEqual(saved.unlocked, [], "첫 저축을 해도 집·자리는 2주차(D8)부터");
+  await syncUnlocks(db, a, 8);
+  assert.ok((await open(db, a)).includes("housing"), "D8 → 집·자리");
 
-  assert.ok((await submitTask(db, a, { taskKey: tasks[1].key, summary: "친구 인터뷰를 했어요" }, day(2))).ok);
-  const [p2] = await pendingSubmissions(db, classId);
-  await reviewSubmission(db, teacher, p2.id, "confirm", "", day(2));
-  assert.ok((await open(db, a)).includes("job_board"), "기본업무 2회 → 일자리 공고");
+  await confirmNext(tasks[0].key, "학급 소식을 또 썼어요", 8);
+  await confirmNext(tasks[1].key, "다른 친구를 인터뷰했어요", 9);
+  assert.ok(!(await open(db, a)).includes("job_board"), "기본업무 4번이어도 D10 전에는 공고가 열리지 않음");
+  await syncUnlocks(db, a, 10);
+  assert.ok((await open(db, a)).includes("job_board"), "기본업무 4번 + D10 → 일자리 공고");
   assert.ok(!(await open(db, a)).includes("competencies"));
 
   assert.deepEqual(await open(db, b), [], "다른 학생은 그대로");
 
-  // 바닥일: D10이 되면 박서윤도 핵심 기능이 열린다
-  await syncUnlocks(db, b, 10);
+  // 바닥일: D12가 되면 박서윤도 핵심 기능이 열린다
+  await syncUnlocks(db, b, 12);
   assert.deepEqual(await open(db, b), ["bank", "housing", "job_board", "wallet"]);
 });
 
@@ -122,10 +136,10 @@ test("시나리오 E 준비: 교사가 다시 잠근 기능은 자동 규칙이 
   const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }]);
   assert.ok(created.ok);
   const id = created.issued[0].studentId;
-  await syncUnlocks(db, id, 10);
+  await syncUnlocks(db, id, 12);
   assert.ok((await open(db, id)).includes("job_board"));
   await setFeature(db, classId, id, "job_board", false);
-  await syncUnlocks(db, id, 12);
+  await syncUnlocks(db, id, 14);
   assert.ok(!(await open(db, id)).includes("job_board"));
   await setFeature(db, classId, id, "my_room", true);
   assert.ok((await open(db, id)).includes("my_room"), "교사 강제 해금");

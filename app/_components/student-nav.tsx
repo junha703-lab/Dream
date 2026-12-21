@@ -15,7 +15,7 @@ const NAV_GROUPS: Group[] = [
   { key: "work", label: "일하기", short: "일하기", icon: "⛵", tone: "sea", hrefs: ["/s", "/s/jobs"] },
   { key: "money", label: "돈 관리", short: "돈", icon: "💰", tone: "sun", hrefs: ["/s/wallet", "/s/bank", "/s/bank-desk"] },
   { key: "life", label: "우리 반 생활", short: "생활", icon: "🏠", tone: "coral", hrefs: ["/s/home", "/s/community"] },
-  { key: "me", label: "나의 성장", short: "성장", icon: "🌱", tone: "violet", hrefs: ["/s/growth", "/s/badges", "/s/my-room", "/s/log"] },
+  { key: "me", label: "나의 성장", short: "성장", icon: "🌱", tone: "violet", hrefs: ["/s/character", "/s/growth", "/s/badges", "/s/my-room", "/s/log"] },
 ];
 
 const groupOf = (path: string) => NAV_GROUPS.find((g) => g.hrefs.includes(path)) ?? NAV_GROUPS[0];

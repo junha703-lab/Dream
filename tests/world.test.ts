@@ -60,10 +60,10 @@ const pay = (db: Awaited<ReturnType<typeof openPglite>>, studentId: string, cash
 test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품은 그대로", async () => {
   const { db, ids: [a, b], classId } = await setup(2);
   assert.equal((await toggleRoomItem(db, a, "desk_basic")).ok, false, "열리기 전에는 서버가 막음");
-  assert.equal((await updateAvatar(db, a, { hair: "bob", background: "forest" })).ok, false);
-  await syncUnlocks(db, a, 3);
+  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" })).ok, "캐릭터 꾸미기는 첫날부터");
+  await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
-  assert.ok((await saveMoney(db, a, ECONOMY.myRoomSavingGoal, day(16))).ok);
+  assert.ok((await saveMoney(db, a, ECONOMY.myRoomSavingGoal, day(17))).ok);
   assert.ok(openFeatures(await unlockRows(db, a)).has("my_room"));
 
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok);
@@ -98,10 +98,10 @@ test("공동체기금: 기부 → 원장·배지·성장단계, 모두 참여해
   const goal = (await currentGoal(db, classId))!;
   for (const id of [a, b, c]) await pay(db, id, 2000);
   assert.equal((await donate(db, a, goal.id, 500, day(20))).ok, false, "열리기 전에는 서버가 막음");
-  for (const id of [a, b, c]) await syncUnlocks(db, id, 22);
+  for (const id of [a, b, c]) await syncUnlocks(db, id, 24);
 
-  assert.equal((await donate(db, a, goal.id, 150, day(22))).ok, false);
-  for (let i = 0; i < 2; i += 1) { const r = await donate(db, a, goal.id, 500, day(22)); assert.ok(r.ok && !r.achieved); }
+  assert.equal((await donate(db, a, goal.id, 150, day(24))).ok, false);
+  for (let i = 0; i < 2; i += 1) { const r = await donate(db, a, goal.id, 500, day(24)); assert.ok(r.ok && !r.achieved); }
   assert.equal((await getStudent(db, a))?.cash, 1000);
   const ledger = await db.select().from(transactions).where(eq(transactions.studentId, a));
   assert.equal(ledger.filter((t) => t.kind === "donation" && t.cashDelta === -500).length, 2);
@@ -114,8 +114,8 @@ test("공동체기금: 기부 → 원장·배지·성장단계, 모두 참여해
   assert.ok(!JSON.stringify(view).includes("학생1"), "친구 이름은 싣지 않음");
 
   // 금액은 찼지만 모두 참여해야 한다
-  await donate(db, b, goal.id, 100, day(22));
-  const second = await donate(db, b, goal.id, 100, day(22));
+  await donate(db, b, goal.id, 100, day(24));
+  const second = await donate(db, b, goal.id, 100, day(24));
   assert.ok(second.ok && !second.achieved);
   assert.deepEqual((await goalParticipation(db, classId, goal.id)).map((x) => [x.times, x.amount]), [[2, 1000], [2, 200], [0, 0]]);
   // 같은 DB의 다른 반 학생
@@ -124,7 +124,7 @@ test("공동체기금: 기부 → 원장·배지·성장단계, 모두 참여해
   assert.ok(made.ok);
   const x = made.issued[0].studentId;
   await pay(db, x, 1000); await syncUnlocks(db, x, 22);
-  assert.equal((await donate(db, x, goal.id, 100, day(22))).ok, false, "다른 반 목표에는 못 보탬");
+  assert.equal((await donate(db, x, goal.id, 100, day(24))).ok, false, "다른 반 목표에는 못 보탬");
   assert.equal((await getStudent(db, x))?.cash, 1000);
   assert.equal((await finishGoal(db, other.classId, goal.id)).ok, false);
 
@@ -150,9 +150,22 @@ test("마지막 참여로 목표가 바로 이뤄진다", async () => {
   const { db, classId, ids } = await setup(2);
   assert.ok((await saveGoal(db, classId, { title: "보드게임", description: "보드게임을 함께 해요", target: 1000, minDonations: 1 })).ok);
   const goal = (await currentGoal(db, classId))!;
-  for (const id of ids) { await pay(db, id, 1000); await syncUnlocks(db, id, 22); }
-  const first = await donate(db, ids[0], goal.id, 500, day(22));
-  const last = await donate(db, ids[1], goal.id, 500, day(22));
+  for (const id of ids) { await pay(db, id, 1000); await syncUnlocks(db, id, 24); }
+  const first = await donate(db, ids[0], goal.id, 500, day(24));
+  const last = await donate(db, ids[1], goal.id, 500, day(24));
   assert.ok(first.ok && !first.achieved);
   assert.ok(last.ok && last.achieved);
+});
+
+test("캐릭터 모습: 예전 값도 읽고, 기본값은 줄여 저장, 모르는 값은 거절", async () => {
+  const { parseLook, encodeLook, normalizeLook, DEFAULT_LOOK } = await import("../lib/odyssey/world.ts");
+  assert.deepEqual(parseLook("bob"), { ...DEFAULT_LOOK, hair: "bob" });
+  assert.equal(parseLook("<x>").hair, "short");
+  assert.equal(parseLook("bob;hc=nope;ey=smile").ey, "smile");
+  assert.equal(encodeLook({ ...DEFAULT_LOOK, hair: "long", ac: "glasses" }), "long;ac=glasses");
+  assert.equal(normalizeLook("ponytail;ou=navy;hc=brown"), "ponytail;hc=brown;ou=navy");
+  assert.equal(normalizeLook("bob;hc=short"), null);
+  assert.equal(normalizeLook("bob;ey=smile;ey=round"), null);
+  assert.equal(normalizeLook("bob;hc=brown=1"), null);
+  assert.equal(normalizeLook("bob;hc=dark"), "bob");
 });

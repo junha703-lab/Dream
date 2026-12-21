@@ -6,7 +6,6 @@ import { josa, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
-import { AvatarEditor } from "../../_components/avatar-editor.tsx";
 import { RoomScene } from "../../_components/room-scene.tsx";
 import { roomAction } from "../../actions.ts";
 
@@ -49,7 +48,7 @@ export default async function MyRoomPage() {
           </div>
         ))}
       </section>
-      <AvatarEditor hair={student.avatarHair} background={student.avatarBackground} icon={student.jobIcon} badgeIcon={badge?.icon ?? null} stage={stage} />
+      <a className="card link-card" href="/s/character"><span><b>내 캐릭터 꾸미기</b><small>머리·색·표정·옷·소품을 바꿔 보세요</small></span><span aria-hidden="true">›</span></a>
     </>
   );
 }

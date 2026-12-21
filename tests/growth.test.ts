@@ -64,9 +64,12 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
   assert.deepEqual(await myBadges(db, a), [], "기본업무만으로는 아직 배지 없음");
   assert.equal((await open(a)).has("badges"), false);
 
-  assert.ok((await saveMoney(db, a, 300, day(2))).ok);
-  assert.deepEqual(await myBadges(db, a), [{ key: "finance", day: 2 }]);
-  assert.ok((await open(a)).has("badges"), "첫 배지와 함께 메뉴가 열림");
+  await syncUnlocks(db, a, 5); // 은행은 늦어도 D5
+  assert.ok((await saveMoney(db, a, 300, day(5))).ok);
+  assert.deepEqual(await myBadges(db, a), [{ key: "finance", day: 5 }]);
+  assert.equal((await open(a)).has("badges"), false, "배지 메뉴는 2주차 D12부터");
+  await syncUnlocks(db, a, 12);
+  assert.ok((await open(a)).has("badges"), "첫 배지가 있으면 D12에 메뉴가 열림");
   assert.deepEqual(await unseenBadges(db, a), ["finance"]);
   await markBadgesSeen(db, a, ["finance"]);
   assert.deepEqual(await unseenBadges(db, a), [], "축하는 한 번만");
@@ -84,7 +87,7 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
     assert.ok((await reviewApplication(db, teacher, pending.id, "confirm", "", day(d))).ok);
   }
   const got = Object.fromEntries((await myBadges(db, a)).map((x) => [x.key, x.day]));
-  assert.deepEqual(got, { finance: 2, first_job: 3, maker: 3, explorer: 4 });
+  assert.deepEqual(got, { finance: 5, first_job: 3, maker: 3, explorer: 4 });
   await syncUnlocks(db, a, 9);
   assert.equal((await myBadges(db, a)).length, 4, "다시 계산해도 그대로");
   assert.deepEqual((await worldCounts(db, a)), { tasks: { express: 1 }, postings: { make: 1, space: 1 } });

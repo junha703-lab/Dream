@@ -1,11 +1,14 @@
 import { studentGate } from "@/lib/server/session.ts";
-import { attendanceToday } from "@/lib/server/services/attendance.ts";
+import { attendanceToday, attendedDates } from "@/lib/server/services/attendance.ts";
+import { weekPath } from "@/lib/odyssey/streak.ts";
+import { WeekPath } from "../_components/week-path.tsx";
+import { DAILY_SUBMISSION_LIMIT } from "@/lib/server/services/student.ts";
 import { classmates, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
 import { growthStage, menuFor } from "@/lib/odyssey/unlocks.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
-import { koreanDate } from "@/lib/odyssey/calendar.ts";
-import { ECONOMY, FEATURE_INFO, won } from "@/lib/odyssey/config.ts";
+import { addDays, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
+import { ECONOMY, FEATURE_INFO, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { HeroSheet } from "../_components/hero-sheet.tsx";
 import { heroSheet } from "@/lib/server/services/hero.ts";
@@ -23,7 +26,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 export default async function TodayPage() {
   const { db, student, voyage, open, progress } = await studentGate();
   const tasks = await tasksForJob(db, student.jobCode);
-  const subs = await mySubmissions(db, student.id, 8);
+  const subs = await mySubmissions(db, student.id, 30);
   const friends = tasks.some((t) => t.proofMode === "peer") ? await classmates(db, student.id, student.classId) : [];
   const requests = await peerQueue(db, student.id);
   const thought = (await myReflections(db, student.id)).find((r) => r.week === voyage.week)?.body ?? "";
@@ -47,19 +50,64 @@ export default async function TodayPage() {
   ].filter((g): g is NonNullable<typeof g> => Boolean(g));
   const todayCount = subs.filter((s) => s.day === voyage.day).length;
   const attend = await attendanceToday(db, student.id, student.classId);
-  const todo = [
-    { done: todayCount > 0, icon: "pencil", title: "기본업무 기록하기", desc: todayCount ? `오늘 ${todayCount}개 기록했어요` : "오늘 한 일을 적고 확인받아요", href: "#tasks", show: true, reward: "EXP" },
-    { done: false, icon: "users", title: `친구 확인 요청 ${requests.length}개`, desc: "함께한 일이 맞는지 확인해 주세요", href: "#friends", show: requests.length > 0, reward: "" },
-    { done: Boolean(thought), icon: "bulb", title: "이번 주 생각 남기기", desc: thought ? "남겼어요. 고칠 수도 있어요" : "한두 문장이면 충분해요", href: "#thought", show: voyage.phase === "sailing", reward: "" },
-    { done: false, icon: "piggy", title: "은행에 저축하기", desc: "번 돈의 일부를 모아 봐요", href: "/s/bank", show: open.has("bank") && student.cash > 0, reward: "이자" },
-  ].filter((t) => t.show);
+  const attended = await attendedDates(db, student.id);
+  const confirmedThisWeek = subs.filter((x) => x.status === "confirmed" && weekOfDay(x.day) === voyage.week).length;
+  const attendShown = attend.state === "open" || attend.state === "done";
+  const quests = [
+    { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
+    { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: "EXP" },
+    { icon: "🤝", title: "친구 기록 확인해 주기", cur: 0, max: requests.length, href: "#friends", show: requests.length > 0, reward: "" },
+    { icon: "💡", title: "이번 주 생각 남기기", cur: thought ? 1 : 0, max: 1, href: "#thought", show: voyage.phase === "sailing", reward: "" },
+  ].filter((q) => q.show);
+  const todayQuests = quests.filter((q) => q.icon !== "💡");
+  const todayPct = Math.round((todayQuests.reduce((n, q) => n + q.cur / q.max, 0) / Math.max(1, todayQuests.length)) * 100);
+  const weekly = { title: voyage.week >= ECONOMY.salaryStartsWeek ? "업무 확인받기 (주급 조건)" : "업무 확인받기 (인턴 주간)", cur: Math.min(1, confirmedThisWeek), max: 1 };
+  const path = voyage.phase === "sailing" ? weekPath(addDays(voyage.date, 1 - voyage.rawDay), voyage.week, voyage.date, attended) : null;
   return (
     <>
+      <section className="unit-banner">
+        <div>
+          <small>{voyage.phase === "sailing" ? `${voyage.week}주차 · D${voyage.day}` : koreanDate(voyage.date)}</small>
+          <h2>{student.jobIcon} {student.jobTitle ?? "탐험대원"} {student.name}의 항해</h2>
+          {voyage.phase === "sailing" ? <p>이번 주 질문 · {weeklyQuestion(voyage.week)}</p> : null}
+        </div>
+        <a href={voyage.phase === "sailing" ? "#thought" : "/s/character"} className="unit-banner-side" aria-label="이번 주 생각 쓰러 가기"><Icon name="book" size={30} stroke={2.4} /></a>
+      </section>
+
+      {closed ? <p className="notice notice--info">{closed}</p> : (
+        <div className="home-split">
+          {path ? <section className="path-card" aria-label="이번 주 항로"><WeekPath nodes={path} todayPct={todayPct} href="#tasks" /></section> : null}
+          <div className="stack">
+            <section className="card quest-card">
+              <div className="quest-head"><h2>오늘의 퀘스트</h2>{todayPct >= 100 ? <span className="pill pill--leaf">모두 끝!</span> : null}</div>
+              {quests.map((q) => (
+                <a key={q.title} href={q.href} className={`quest${q.cur >= q.max ? " quest--done" : ""}`}>
+                  <span className="quest-icon" aria-hidden="true">{q.icon}</span>
+                  <span className="quest-body">
+                    <strong>{q.title}</strong>
+                    <span className="quest-bar" role="img" aria-label={`${q.cur}/${q.max}`}><i style={{ width: `${(q.cur / q.max) * 100}%` }} /><em>{q.cur} / {q.max}</em></span>
+                  </span>
+                  <span className="quest-chest" aria-hidden="true">{q.cur >= q.max ? "✅" : "🎁"}</span>
+                </a>
+              ))}
+            </section>
+            <section className="card quest-card quest-card--week">
+              <div className="quest-head"><h2>{voyage.week}주차 퀘스트</h2><small className="muted">주급날까지</small></div>
+              <div className={`quest${weekly.cur >= weekly.max ? " quest--done" : ""}`}>
+                <span className="quest-icon" aria-hidden="true">🏅</span>
+                <span className="quest-body"><strong>{weekly.title}</strong><span className="quest-bar quest-bar--violet"><i style={{ width: `${(weekly.cur / weekly.max) * 100}%` }} /><em>{weekly.cur} / {weekly.max}</em></span></span>
+                <span className="quest-chest" aria-hidden="true">{weekly.cur >= weekly.max ? "✅" : "💰"}</span>
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+
       <HeroSheet sheet={hero} name={student.name} date={koreanDate(voyage.date)} jobTitle={student.jobTitle} jobIcon={student.jobIcon}
         hair={student.avatarHair} background={student.avatarBackground} badge={badge ? { icon: badge.icon, name: badge.name } : null} />
 
       {attend.state === "open" || attend.state === "done" || attend.state === "cancelled" ? (
-        <section className={`card attend-card${attend.state === "done" ? " attend-card--done" : ""}`}>
+        <section id="attend" className={`card attend-card${attend.state === "done" ? " attend-card--done" : ""}`}>
           <span className="attend-icon" aria-hidden="true">{attend.state === "done" ? "✅" : "🔔"}</span>
           <div>
             <strong>{attend.state === "done" ? "오늘 출석했어요" : attend.state === "cancelled" ? "오늘 출석이 취소되었어요" : "아침 출석하기"}</strong>
@@ -84,21 +132,6 @@ export default async function TodayPage() {
         </section>
       ) : null}
 
-      {closed ? <p className="notice notice--info">{closed}</p> : (
-        <section className="card">
-          <div className="card-title"><div><span className="eyebrow"><Icon name="target" size={16} /> 오늘의 퀘스트</span><h2>{todo.every((t) => t.done) ? "오늘 퀘스트를 모두 끝냈어요!" : "하나씩 깨 볼까요?"}</h2></div></div>
-          <div className="todo-list">
-            {todo.map((t) => (
-              <a key={t.title} href={t.href} className={`todo${t.done ? " todo--done" : ""}`}>
-                <span className="todo-check"><Icon name={t.done ? "check" : t.icon} size={22} stroke={t.done ? 3 : 2} /></span>
-                <span className="todo-text"><strong>{t.title}</strong><small>{t.desc}</small></span>
-                {t.reward && !t.done ? <span className="quest-reward">{t.reward}</span> : null}
-                <span className="todo-go"><Icon name="arrow" size={20} /></span>
-              </a>
-            ))}
-          </div>
-        </section>
-      )}
 
       {glance.length || nextGoals.length ? (
         <section className="glance-grid" aria-label="한눈에 보기">
@@ -176,7 +209,7 @@ export default async function TodayPage() {
       {voyage.phase === "sailing" ? (
         <section className="card stack" id="thought">
           <div><span className="eyebrow"><Icon name="bulb" size={16} /> 이번 주 생각 · {voyage.week}주차</span><h2>{weeklyQuestion(voyage.week)}</h2>
-            <p className="muted">{voyage.week === 6 ? "이 문장은 수료 카드에 들어가요. 카드는 친구들도 볼 수 있어요." : "나와 선생님만 볼 수 있어요. 이번 주가 끝날 때까지 고칠 수 있어요."}</p></div>
+            <p className="muted">{voyage.week === PROGRAM_WEEKS ? "이 문장은 수료 카드에 들어가요. 카드는 친구들도 볼 수 있어요." : "나와 선생님만 볼 수 있어요. 이번 주가 끝날 때까지 고칠 수 있어요."}</p></div>
           <ActionForm action={reflectionAction} className="stack">
             <textarea key={voyage.week} className="textarea" name="body" minLength={REFLECTION.min} maxLength={REFLECTION.max} required defaultValue={thought} aria-label="이번 주 생각" placeholder="떠오르는 대로 짧게 적어도 좋아요." />
             <div><button className="btn">{thought ? "고쳐서 저장" : "생각 남기기"}</button></div>

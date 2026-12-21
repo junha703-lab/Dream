@@ -1,5 +1,6 @@
 import { requireFeature } from "@/lib/server/session.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
+import { myTimeout } from "@/lib/server/services/conduct.ts";
 import { recentTransactions } from "@/lib/server/services/progress.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
@@ -18,6 +19,7 @@ export default async function HomePage() {
   const rentPaid = (await recentTransactions(db, student.id, 60)).filter((r) => r.kind === "rent" || r.kind === "seat_fee");
   const rentStarted = voyage.week >= ECONOMY.rentStartsWeek;
   const pending = map.seats.find((s) => s.id === map.pendingSeatId);
+  const timeout = await myTimeout(db, student.id);
   return (
     <>
       <WordHelp words={["rent", "seat_fee"]} />
@@ -30,6 +32,7 @@ export default async function HomePage() {
               <p className="muted">{rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
           </div>
         ) : <p className="notice notice--info">아직 배정된 자리가 없어요. 아래에서 원하는 자리를 신청하거나 선생님께 여쭤 보세요.</p>}
+        {timeout ? <p className="notice notice--info" style={{ margin: "12px 0 0" }}>🪑 지금은 선생님 옆자리예요. 내 자리 {timeout.original}은(는) 비워 두었고, 다음 주급날 정산 때 돌아가요.</p> : null}
         {pending ? (
           <ActionForm action={requestSeatAction} inline>
             <p className="notice notice--info" style={{ margin: "12px 0 0" }}>{map.pendingStatus === "reserved" ? `✅ 선생님이 확인했어요. 주급날 정산 때 ${pending.label} 자리로 옮겨요.` : `⏳ ${pending.label} 자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 옮겨 앉아요.`}</p>

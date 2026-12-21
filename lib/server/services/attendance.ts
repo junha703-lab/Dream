@@ -1,6 +1,6 @@
 // 출석: 평일 학교 시간에 학생이 직접 출석하면 꿈을 받는다. 따로 표를 두지 않고 거래 기록(멱등 키)으로 하루 한 번을 지킨다.
 // 선생님은 오늘 출석한 학생을 보고, 실제로 오지 않은 학생의 출석을 취소(꿈 회수)할 수 있다.
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, like } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { students, transactions } from "../db/schema.ts";
 import { ECONOMY, SCHOOL_UTC_OFFSET_HOURS } from "../../odyssey/config.ts";
@@ -72,4 +72,14 @@ export async function cancelAttendance(db: Db, classId: string, studentId: strin
     if (e instanceof MoneyError) return { ok: false, message: "학생 현금이 부족해서 되돌릴 수 없어요. 선생님 조정으로 처리해 주세요." };
     throw e;
   }
+}
+
+/** 이 학생이 출석한 날(취소한 날 빼고) */
+export async function attendedDates(db: Db, studentId: string): Promise<Set<string>> {
+  const rows = await db.select({ key: transactions.idempotencyKey }).from(transactions)
+    .where(and(eq(transactions.studentId, studentId), inArray(transactions.kind, ["attendance"])));
+  const cancels = await db.select({ key: transactions.idempotencyKey }).from(transactions)
+    .where(and(eq(transactions.studentId, studentId), like(transactions.idempotencyKey, "attend-cancel:%")));
+  const cancelled = new Set(cancels.map((r) => (r.key ?? "").split(":")[1]));
+  return new Set(rows.map((r) => (r.key ?? "").split(":")[1]).filter((d) => d && d.startsWith("20") && !cancelled.has(d)));
 }

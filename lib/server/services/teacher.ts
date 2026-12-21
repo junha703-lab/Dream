@@ -9,9 +9,10 @@ import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
 import { weekTasksConfirmed, type Result } from "./student.ts";
 import { applySeatMoves, rentByStudent } from "./life.ts";
+import { endTimeouts } from "./conduct.ts";
 import { refreshGoal } from "./world.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
-import { ECONOMY, isFeatureKey } from "../../odyssey/config.ts";
+import { ECONOMY, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
 
 export async function getTeacher(db: Db, teacherId: string) {
@@ -202,7 +203,7 @@ export async function settleableWeeks(db: Db, classId: string, startDate: string
   if (!startDate) return [];
   const done = new Set((await db.select({ week: weeklySettlements.week }).from(weeklySettlements).where(eq(weeklySettlements.classId, classId))).map((r) => r.week));
   const weeks: number[] = [];
-  for (let week = 1; week <= 6; week += 1) if (weekDates(startDate, week).payday <= today && !done.has(week)) weeks.push(week);
+  for (let week = 1; week <= PROGRAM_WEEKS; week += 1) if (weekDates(startDate, week).payday <= today && !done.has(week)) weeks.push(week);
   return weeks;
 }
 
@@ -231,6 +232,8 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
       }
     }
     // 이번 주 주거비는 지금 자리로 낸 뒤, 예약된 자리 이동을 한다(새 자리 주거비는 다음 정산부터)
+    // 선생님 옆자리 학생은 원래 자리로 돌아간다(오늘 옮긴 학생은 다음 주급날까지)
+    await endTimeouts(t, teacher.classId, { settleDay: today });
     moved = (await applySeatMoves(t, teacher.classId)).moved;
   });
   return { ok: true, paid, flagged, moved };

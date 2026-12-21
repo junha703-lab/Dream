@@ -4,10 +4,12 @@ import { unseenUnlocks } from "@/lib/server/services/progress.ts";
 import { menuFor, growthStage } from "@/lib/odyssey/unlocks.ts";
 import { heroSheet } from "@/lib/server/services/hero.ts";
 import { Avatar } from "../_components/avatar.tsx";
-import { FEATURE_INFO, josa, won } from "@/lib/odyssey/config.ts";
+import { FEATURE_INFO, josa } from "@/lib/odyssey/config.ts";
 import { BADGE_INFO, badgeFor } from "@/lib/odyssey/badges.ts";
 import { unseenBadges } from "@/lib/server/services/growth.ts";
-import { voyageLabel } from "@/lib/odyssey/calendar.ts";
+import { addDays, voyageLabel } from "@/lib/odyssey/calendar.ts";
+import { attendedDates } from "@/lib/server/services/attendance.ts";
+import { attendanceStreak } from "@/lib/odyssey/streak.ts";
 import { logoutAction } from "../actions.ts";
 import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
@@ -38,6 +40,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
   const hero = await heroSheet(db, student.id, stage, progress);
+  const streak = voyage.rawDay >= 1 ? attendanceStreak(await attendedDates(db, student.id), voyage.date, addDays(voyage.date, 1 - voyage.rawDay)) : 0;
   return (
     <div className="app-shell">
       <aside className="side-nav">
@@ -57,8 +60,10 @@ export default async function StudentLayout({ children }: { children: ReactNode 
         <header className="topbar">
           <span className="voyage-chip"><Icon name="compass" size={18} /> {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
           <div className="topbar-right">
-            {open.has("wallet") ? <span className="money-chip" title="지금 가진 현금"><Icon name="wallet" size={18} /> {won(student.cash)}</span> : null}
-            <span className="who-chip">{student.jobIcon} {student.name}</span>
+            <span className={`stat-chip stat-chip--fire${streak ? "" : " is-off"}`} title="연속 출석한 날">🔥 <b>{streak}</b><span className="stat-unit">일</span></span>
+            {open.has("wallet") ? <a className="stat-chip stat-chip--gold" href="/s/wallet" title="지금 가진 현금">💰 <b>{student.cash.toLocaleString("ko-KR")}</b></a> : null}
+            {open.has("bank") ? <a className="stat-chip stat-chip--blue" href="/s/bank" title="저축한 돈">🏦 <b>{student.savings.toLocaleString("ko-KR")}</b></a> : null}
+            <a className="stat-avatar" href="/s/character" title={`${student.name} · 내 캐릭터`}><Avatar hair={student.avatarHair} background={student.avatarBackground} stage={stage} size={40} /></a>
             <form action={logoutAction} className="mobile-logout"><button className="btn btn--ghost btn--small" aria-label="로그아웃"><Icon name="logout" size={18} /></button></form>
           </div>
         </header>

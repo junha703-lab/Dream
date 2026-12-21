@@ -20,6 +20,8 @@ import {
   reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, randomSeating,
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
+import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
+import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
@@ -418,4 +420,36 @@ export async function reviewApplicationAction(_prev: FormState, form: FormData):
   revalidatePath("/t", "layout");
   if (!done) return { ok: false, message: lastError || "처리할 제출을 골라 주세요." };
   return { ok: true, message: decision === "confirm" ? `${done}건을 확인하고 보수를 보냈어요.` : "돌려보냈어요." };
+}
+
+// ── 생활 규칙 ───────────────────────────────────────
+
+export async function recordConductAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const action = text(form, "action");
+  if (action !== "note" && action !== "fine" && action !== "seat") return { ok: false, message: "무엇을 할지 골라 주세요." };
+  const result = await recordConduct(db, teacher.classId, {
+    studentId: text(form, "studentId"), behavior: text(form, "behavior"), action, memo: text(form, "memo"),
+    amount: Number(text(form, "amount")), seatId: text(form, "seatId"),
+  }, today);
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return result.ok ? { ok: true, message: result.message } : { ok: false, message: result.message };
+}
+
+export async function endTimeoutAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const n = await endTimeouts(db, teacher.classId, { studentId: text(form, "studentId") });
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return n ? { ok: true, message: "원래 자리로 돌려보냈어요." } : { ok: false, message: "이미 돌아간 학생이에요." };
+}
+
+export async function safeWeekBonusAction(): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const result = await giveSafeWeekBonus(db, teacher.classId, today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `${result.week}주차 안전한 한 주! ${result.given}명에게 ${CONDUCT.safeWeekBonus}꿈씩 줬어요.` };
 }

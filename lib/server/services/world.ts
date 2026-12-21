@@ -1,6 +1,6 @@
 // 4단계 나의 세계: 마이룸·캐릭터와 공동체기금.
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 친구별 기부 여부·금액을 싣지 않는다.
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { communityGoals, donations, studentProgress, studentRoom, students, teacherFlags, transactions } from "../db/schema.ts";
 import { checkDonation, checkEquip, checkGoal, goalReached, isBackground, normalizeLook, roomItem, roomLook, type GoalInput } from "../../odyssey/world.ts";
@@ -63,7 +63,10 @@ export async function goalParticipation(db: Db, classId: string, goalId: string)
 
 async function goalTotal(db: Db, goalId: string): Promise<number> {
   const [row] = await db.select({ total: sql<number>`coalesce(sum(${donations.amount}), 0)::int` }).from(donations).where(eq(donations.goalId, goalId));
-  return row?.total ?? 0;
+  // 생활 규칙 과태료도 목표 금액에 더한다(참여 횟수에는 넣지 않는다)
+  const [fines] = await db.select({ total: sql<number>`coalesce(sum(-${transactions.cashDelta}), 0)::int` }).from(transactions)
+    .where(and(eq(transactions.kind, "fine"), like(transactions.idempotencyKey, `fine:${goalId}:%`)));
+  return (row?.total ?? 0) + (fines?.total ?? 0);
 }
 
 /** 진행 중인 목표. 없으면 가장 최근에 이룬 목표 */

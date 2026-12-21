@@ -10,6 +10,7 @@ import { unseenBadges } from "@/lib/server/services/growth.ts";
 import { addDays, voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { attendedDates } from "@/lib/server/services/attendance.ts";
 import { attendanceStreak } from "@/lib/odyssey/streak.ts";
+import { shopHasItems } from "@/lib/server/services/shop.ts";
 import { logoutAction } from "../actions.ts";
 import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
@@ -27,8 +28,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       next: m.state === "next" ? `${m.requirement.label} ${m.requirement.current}/${m.requirement.target}` : undefined,
     })),
   ];
-  // 꿈 상점은 지갑과 함께 열린다
-  if (open.has("wallet")) items.splice(items.findIndex((i) => i.href === "/s/wallet") + 1, 0, { href: "/s/shop", label: "꿈 상점", icon: "🌙" });
+  // 꿈 상점은 지갑이 열리고, 선생님이 간식을 하나 이상 진열했을 때 메뉴에 생긴다
+  if (open.has("wallet") && (await shopHasItems(db, student.classId))) items.splice(items.findIndex((i) => i.href === "/s/wallet") + 1, 0, { href: "/s/shop", label: "꿈 상점", icon: "🌙" });
   items.push({ href: "/s/character", label: "내 캐릭터", icon: "🧑" });
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const newBadges = open.has("badges") ? await unseenBadges(db, student.id) : [];

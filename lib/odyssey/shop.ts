@@ -10,12 +10,6 @@ export const SHOP = {
   descriptionMax: 60,
   /** 선생님이 상품 그림으로 고를 수 있는 것 */
   icons: ["🍬", "🍭", "🍫", "🍪", "🍩", "🧁", "🍦", "🍡", "🥤", "🧃", "🍿", "🥨", "🍙", "🍓", "🎁", "✏️", "📒", "🎟️", "⭐", "🌙"],
-  /** 처음 상점을 열 때 넣어 두는 예시(선생님이 고치거나 지운다) */
-  samples: [
-    { name: "별사탕 한 줌", icon: "🍬", description: "입 안에서 반짝이는 작은 별", price: 200, stock: 15, weeklyLimit: 1 },
-    { name: "초코바", icon: "🍫", description: "든든한 꿈 충전", price: 300, stock: 10, weeklyLimit: 1 },
-    { name: "젤리 한 봉지", icon: "🍭", description: "말랑말랑 달콤한 선물", price: 250, stock: 10, weeklyLimit: 1 },
-  ],
 } as const;
 
 export type ShopItemInput = { name: string; icon: string; description: string; price: number; stock: number; weeklyLimit: number };

@@ -21,7 +21,7 @@ import {
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
-import { addSampleItems, buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
+import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
@@ -489,15 +489,6 @@ export async function toggleShopItemAction(_prev: FormState, form: FormData): Pr
   revalidatePath("/t/shop");
   revalidatePath("/s", "layout");
   return { ok: true, message: active ? "다시 팔아요." : "판매를 멈췄어요." };
-}
-
-export async function sampleShopAction(): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
-  const result = await addSampleItems(db, teacher.classId);
-  if (!result.ok) return { ok: false, message: result.message };
-  revalidatePath("/t/shop");
-  revalidatePath("/s", "layout");
-  return { ok: true, message: `예시 상품 ${result.added}개를 진열했어요. 이름·가격·수량을 우리 반에 맞게 고쳐 주세요.` };
 }
 
 export async function giveShopOrdersAction(_prev: FormState, form: FormData): Promise<FormState> {

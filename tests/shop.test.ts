@@ -9,7 +9,7 @@ import { afterBuyHint, checkBuy, checkItem } from "../lib/odyssey/shop.ts";
 import { bulkCreateStudents, createClassWithTeacher, setFeature } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, getStudent } from "../lib/server/services/student.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
-import { addSampleItems, buyItem, markGiven, refundOrder, saveItem, setItemActive, shopBoard, shopView } from "../lib/server/services/shop.ts";
+import { buyItem, markGiven, refundOrder, saveItem, setItemActive, shopBoard, shopHasItems, shopView } from "../lib/server/services/shop.ts";
 
 const START = "2027-03-08";
 const day = (n: number) => addDays(START, n - 1);
@@ -64,8 +64,10 @@ test("사기: 꿈이 빠지고 수량이 줄며, 한 주 개수와 품절을 지
 
 test("선생님: 건네기, 환불(꿈과 수량 되돌림), 판매 중지, 다른 반 막기", async () => {
   const { db, classId, ids: [a] } = await setup(1);
-  assert.ok((await addSampleItems(db, classId)).ok);
-  assert.equal((await addSampleItems(db, classId)).ok, false, "예시는 한 번만");
+  assert.equal(await shopHasItems(db, classId), false, "간식을 올리기 전에는 상점이 없음");
+  assert.ok((await saveItem(db, classId, null, { ...item, name: "별사탕", icon: "🍬", price: 200 })).ok);
+  assert.ok((await saveItem(db, classId, null, { ...item, name: "젤리", icon: "🍭", price: 250 })).ok);
+  assert.equal(await shopHasItems(db, classId), true);
   await setFeature(db, classId, a, "wallet", true);
   await give(db, a, 1000);
   const first = (await shopBoard(db, classId)).items[0];
@@ -88,4 +90,6 @@ test("선생님: 건네기, 환불(꿈과 수량 되돌림), 판매 중지, 다�
   assert.ok((await setItemActive(db, classId, first.id, false)).ok);
   assert.equal((await shopView(db, a, classId, day(3))).items.some((i) => i.id === first.id), false, "판매 중지한 상품은 학생에게 안 보임");
   assert.equal((await buyItem(db, a, first.id, day(3))).ok, false);
+  assert.ok((await setItemActive(db, classId, (await shopBoard(db, classId)).items.find((i) => i.active)!.id, false)).ok);
+  assert.equal(await shopHasItems(db, classId), false, "모두 판매를 멈추면 메뉴에서 숨음");
 });

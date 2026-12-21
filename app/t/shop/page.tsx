@@ -4,7 +4,7 @@ import { shopBoard } from "@/lib/server/services/shop.ts";
 import { SHOP } from "@/lib/odyssey/shop.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { DreamBundle, StarField } from "../../_components/dream-art.tsx";
-import { giveShopOrdersAction, refundShopOrderAction, sampleShopAction, saveShopItemAction, toggleShopItemAction } from "../../actions.ts";
+import { giveShopOrdersAction, refundShopOrderAction, saveShopItemAction, toggleShopItemAction } from "../../actions.ts";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const when = (d: Date) => new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" }).format(d);
@@ -85,13 +85,8 @@ export default async function TeacherShopPage() {
 
       <div className="grid-2">
         <section className="card stack">
-          <div><span className="eyebrow">새 상품</span><h2>진열대에 올리기</h2></div>
+          <div><span className="eyebrow">새 간식</span><h2>진열대에 올리기</h2><p className="muted">준비한 간식을 올리면 학생 메뉴에 꿈 상점이 생겨요. 모두 판매를 멈추면 다시 숨어요.</p></div>
           <ItemFields item={{ name: "", icon: SHOP.icons[0], description: "", price: 300, stock: 10, weeklyLimit: 1 }} submit="진열하기" />
-          {!board.items.length ? (
-            <ActionForm action={sampleShopAction}>
-              <button className="btn btn--ghost">예시 상품 3개로 시작하기</button>
-            </ActionForm>
-          ) : null}
         </section>
         <section className="card stack">
           <div><span className="eyebrow">가격 정하기 도움말</span><h2>💡 얼마가 알맞을까요?</h2></div>
@@ -125,7 +120,7 @@ export default async function TeacherShopPage() {
               </li>
             ))}
           </ul>
-        ) : <p className="muted">아직 상품이 없어요. 왼쪽에서 올리거나 예시로 시작해 보세요.</p>}
+        ) : <p className="muted">아직 진열한 간식이 없어요. 간식을 올리면 그때 학생 메뉴에 꿈 상점이 생겨요.</p>}
       </section>
 
       {board.done.length ? (

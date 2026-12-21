@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { shopItems, shopOrders, students } from "../db/schema.ts";
-import { checkBuy, checkItem, SHOP, type ShopItemInput } from "../../odyssey/shop.ts";
+import { checkBuy, checkItem, type ShopItemInput } from "../../odyssey/shop.ts";
 import { classVoyage, openFeatures, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -85,12 +85,10 @@ export async function saveItem(db: Db, classId: string, itemId: string | null, i
   return { ok: true };
 }
 
-/** 처음 여는 학급에 예시 상품 세 개(이미 상품이 있으면 넣지 않는다) */
-export async function addSampleItems(db: Db, classId: string): Promise<Result<{ added: number }>> {
-  const [have] = await db.select({ n: counted }).from(shopItems).where(eq(shopItems.classId, classId));
-  if ((have?.n ?? 0) > 0) return { ok: false, message: "이미 상품이 있어요." };
-  await db.insert(shopItems).values(SHOP.samples.map((s) => ({ classId, ...s })));
-  return { ok: true, added: SHOP.samples.length };
+/** 학급에 팔고 있는 상품이 있는지. 선생님이 간식을 올려야 학생 메뉴에 꿈 상점이 생긴다 */
+export async function shopHasItems(db: Db, classId: string): Promise<boolean> {
+  const [row] = await db.select({ n: counted }).from(shopItems).where(and(eq(shopItems.classId, classId), eq(shopItems.active, true)));
+  return (row?.n ?? 0) > 0;
 }
 
 export async function setItemActive(db: Db, classId: string, itemId: string, active: boolean): Promise<Result> {

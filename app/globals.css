@@ -643,3 +643,48 @@ body { font-size: 16px; background: #eef2f6; }
 }
 .hero-stat:focus-visible { box-shadow: 0 0 0 2px var(--tier); }
 .hero-stat-key { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11px; line-height: 1.5; color: #6f879b; font-weight: 700; }
+
+/* ── 정돈: 모서리·간격·높이 규칙 ─────────────────────────
+   바깥 상자 16px · 안쪽 상자 12px · 작은 칩 8px · 알약 99px
+   카드 안쪽 여백 20px(휴대폰 16px) · 안쪽 상자 여백 14px 16px */
+:root { --r-outer: 16px; --r-inner: 12px; --r-chip: 8px; }
+.card, .group-head, .hero-sheet, .stat, .glance { border-radius: var(--r-outer); }
+.card { padding: 20px; }
+@media (max-width: 560px) { .card { padding: 16px; } }
+.todo, .task-item, .submission, .badge-card, .money-box, .notice, .word-help, .thought, .stage-box, .empty-icon, .unlock-goal, .how-box, .world-row, .stat-card .icon-tile { border-radius: var(--r-inner); }
+.task-item, .submission, .money-box, .thought { padding: 14px 16px; }
+.card-title { margin-bottom: 12px; }
+.card > .eyebrow + h2, .card-title .eyebrow + h2 { margin-top: 2px; }
+.card h2 { font-size: 20px; }
+
+/* 나란히 놓인 카드는 높이를 맞추고, 카드 안 마지막 버튼은 아래쪽에 붙인다 */
+.grid-2 { align-items: stretch; }
+.grid-2 > .card { display: flex; flex-direction: column; }
+.grid-2 > .card > :last-child:is(.btn, form, .row) { margin-top: auto; }
+
+/* 같은 줄 타일들 */
+.glance-grid, .stat-grid { align-items: stretch; }
+.glance, .stat { height: 100%; }
+.stat { border-top-width: 3px; box-shadow: 0 1px 2px rgba(15, 28, 42, .05); }
+
+/* 표: 넘치면 표만 옆으로 밀리고, 칸 글자는 줄바꿈 */
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table td { white-space: normal; }
+.table th:first-child, .table th:last-child { border-radius: 0; }
+.table thead th { background: #f3f6f9; }
+
+/* 교사: 확인/돌려보내기 막대 */
+.decide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.decide-bar > .btn, .decide-return > .btn { margin-bottom: 0; flex: 0 0 auto; }
+.decide-return { display: flex; gap: 8px; flex: 1 1 360px; min-width: 0; margin-left: auto; }
+.decide-return .input { flex: 1; min-width: 0; min-height: 50px; }
+@media (max-width: 560px) { .decide-bar > .btn { width: 100%; } .decide-return { flex-direction: column; } }
+
+/* 숫자 입력 여러 개를 한 줄에 고르게 */
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 10px; }
+
+/* 손가락으로 누르기 쉬운 크기 */
+.starter { min-height: 40px; }
+.pill { line-height: 1.4; }
+.grid-2 > .stat-card { flex-direction: row; align-items: center; }
+.stat-card .icon-tile { color: var(--tone-ink); width: 56px; height: 56px; }

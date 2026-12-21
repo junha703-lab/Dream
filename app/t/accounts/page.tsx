@@ -21,7 +21,7 @@ export default async function AccountsPage() {
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">학생 계정 관리</span><h2>우리 반 {rows.length}명</h2><p className="muted">학생이 정한 PIN은 선생님도 볼 수 없어요. 잊어버렸다면 PIN 초기화로 새 임시 PIN을 발급하세요.</p></div></div>
         <div className="table-wrap">
-          <table className="table">
+          <div className="table-wrap"><table className="table">
             <thead><tr><th>번호·이름</th><th>기본직업</th><th>로그인 상태</th><th>첫 로그인</th><th>진행단계</th><th>현금·저축</th><th></th></tr></thead>
             <tbody>
               {rows.map((r) => (
@@ -36,7 +36,7 @@ export default async function AccountsPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
           {!rows.length ? <p className="muted">아직 학생이 없어요. 위에서 명단을 붙여 넣어 한 번에 만들 수 있어요.</p> : null}
         </div>
       </section>

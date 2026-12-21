@@ -29,10 +29,12 @@ export default async function ReviewPage() {
               </div>
             </div>
           ))}
-          <div className="row" style={{ marginTop: 14 }}>
+          <div className="decide-bar">
             <button className="btn" name="decision" value="confirm">고른 업무 확인하기</button>
-            <input className="input" name="feedback" placeholder="돌려보낼 때 한마디 (예: 사진을 붙여 주세요)" style={{ maxWidth: 360 }} />
-            <button className="btn btn--danger" name="decision" value="return">고른 업무 돌려보내기</button>
+            <div className="decide-return">
+              <input className="input" name="feedback" placeholder="돌려보낼 때 한마디 (예: 사진을 붙여 주세요)" aria-label="돌려보낼 때 한마디" />
+              <button className="btn btn--danger" name="decision" value="return">고른 업무 돌려보내기</button>
+            </div>
           </div>
         </ActionForm>
       ) : <p className="muted">모두 확인했어요. 👏</p>}
@@ -54,10 +56,12 @@ export default async function ReviewPage() {
               </div>
             </div>
           ))}
-          <div className="row" style={{ marginTop: 14 }}>
+          <div className="decide-bar">
             <button className="btn" name="decision" value="confirm">고른 공고 업무 확인하기</button>
-            <input className="input" name="feedback" placeholder="돌려보낼 때 한마디" style={{ maxWidth: 360 }} />
-            <button className="btn btn--danger" name="decision" value="return">고른 업무 돌려보내기</button>
+            <div className="decide-return">
+              <input className="input" name="feedback" placeholder="돌려보낼 때 한마디" aria-label="돌려보낼 때 한마디" />
+              <button className="btn btn--danger" name="decision" value="return">고른 업무 돌려보내기</button>
+            </div>
           </div>
         </ActionForm>
       ) : <p className="muted">기다리는 공고 업무가 없어요.</p>}

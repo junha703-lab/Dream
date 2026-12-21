@@ -44,9 +44,9 @@ export default async function SeatsPage() {
           <div><span className="eyebrow">자리 만들기</span><h2 style={{ fontSize: 19 }}>종류별 개수로 만들기</h2><p className="muted">&lsquo;기본 1, 기본 2…&rsquo;처럼 이름을 붙여 만들어요.</p></div>
           <ActionForm action={createSeatsAction} className="stack">
             <input type="hidden" name="mode" value="counts" />
-            <div className="row">
+            <div className="field-row">
               {Object.entries(SEAT_KINDS).map(([key, k]) => (
-                <label key={key} className="field" style={{ width: 110 }}><span>{k.label}</span><input className="input" type="number" name={key} min={0} max={40} defaultValue={0} /></label>
+                <label key={key} className="field"><span>{k.label}</span><input className="input" type="number" name={key} min={0} max={40} defaultValue={0} /></label>
               ))}
             </div>
             <button className="btn">자리 만들기</button>
@@ -66,7 +66,7 @@ export default async function SeatsPage() {
         <div className="card-title"><div><span className="eyebrow">자리 배치</span><h2>우리 반 자리 {seatList.length}개</h2></div></div>
         {seatList.length ? (
           <div className="table-wrap">
-            <table className="table">
+            <div className="table-wrap"><table className="table">
               <thead><tr><th>자리</th><th>종류·주거비</th><th>앉은 학생</th><th /></tr></thead>
               <tbody>
                 {seatList.map((seat) => (
@@ -104,7 +104,7 @@ export default async function SeatsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         ) : <p className="muted">아직 자리가 없어요. 위에서 만들어 주세요.</p>}
       </section>

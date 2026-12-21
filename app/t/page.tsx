@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { classAttendance } from "@/lib/server/services/attendance.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { classCounts, openFlags, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
 import { koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
-import { PROGRAM_DAYS } from "@/lib/odyssey/config.ts";
+import { ECONOMY, PROGRAM_DAYS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
-import { resolveFlagAction, setStartDateAction, settleAction } from "../actions.ts";
+import { cancelAttendanceAction, resolveFlagAction, setStartDateAction, settleAction } from "../actions.ts";
 import { ActionForm } from "../_components/action-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -23,11 +24,12 @@ export default async function TeacherToday() {
     classCounts(db, teacher.classId), pendingSubmissions(db, teacher.classId), openFlags(db, teacher.classId), settleableWeeks(db, teacher.classId, teacher.startDate, today),
     pendingApplications(db, teacher.classId), pendingSeatRequests(db, teacher.classId),
   ]);
+  const roll = voyage.phase === "sailing" && !voyage.weekend ? await classAttendance(db, teacher.classId, today) : null;
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
     counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
     pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 월급·보수가 바로 들어가요", tone: "coral" } : null,
-    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "승인하면 학생이 자리를 옮겨요", tone: "sun" } : null,
+    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 금요일 정산 때 자리를 옮겨요", tone: "sun" } : null,
     weeks.length ? { href: "#settle", icon: "coins", title: "금요일 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
     flags.length ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flags.length}건`, desc: "주거비·주급 문제를 확인해 주세요", tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
@@ -52,6 +54,27 @@ export default async function TeacherToday() {
           </div>
         )}
       </section>
+
+      {roll ? (
+        <section className="card stack" id="attendance">
+          <div className="card-title"><div><span className="eyebrow"><Icon name="check" size={16} /> 오늘 출석</span>
+            <h2>{roll.filter((r) => r.present).length} / {roll.length}명 출석</h2>
+            <p className="muted">학생이 학교 시간({ECONOMY.attendanceHours.from}~{ECONOMY.attendanceHours.to}시)에 직접 출석하면 {won(ECONOMY.attendanceReward)}을 받아요. 오지 않은 학생이 눌렀다면 취소해 주세요.</p></div></div>
+          <div className="attend-roll">
+            {roll.map((r) => (
+              <div key={r.id} className={`attend-chip${r.present ? " attend-chip--on" : ""}`}>
+                <span>{r.number}. {r.name}</span>
+                {r.present ? (
+                  <ActionForm action={cancelAttendanceAction} inline confirm={`${r.name} 학생의 오늘 출석을 취소하고 ${ECONOMY.attendanceReward}꿈을 되돌릴까요?`}>
+                    <input type="hidden" name="studentId" value={r.id} />
+                    <button className="btn btn--ghost btn--small" aria-label={`${r.name} 출석 취소`}>취소</button>
+                  </ActionForm>
+                ) : <small className="muted">{r.cancelled ? "취소함" : "아직"}</small>}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow"><Icon name="bolt" size={16} /> 지금 할 일</span><h2>{actions.length ? "눌러서 바로 처리해요" : "지금은 처리할 일이 없어요 👏"}</h2></div></div>

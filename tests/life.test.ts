@@ -83,8 +83,10 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   const [first, second] = await pendingSeatRequests(db, classId);
   assert.ok((await reviewSeatRequest(db, classId, first.id, true)).ok);
   assert.equal((await reviewSeatRequest(db, classId, second.id, true)).ok, false, "같은 자리 두 번째 신청은 이미 처리됨");
+  assert.equal((await classSeats(db, classId)).find((s) => s.id === window1.id)?.occupantId, null, "승인해도 정산 전에는 옮기지 않음");
+  assert.equal((await seatMap(db, a, classId)).pendingStatus, "reserved");
   const mapB = await seatMap(db, b, classId);
-  assert.equal(mapB.seats.find((s) => s.id === window1.id)?.taken, true);
+  assert.equal(mapB.seats.find((s) => s.id === window1.id)?.taken, true, "예약된 자리는 다른 학생에게 사용 중");
   assert.equal("occupantId" in (mapB.seats[0] as object), false, "학생 화면에는 누가 앉았는지 싣지 않음");
   assert.equal((await requestSeat(db, b, window1.id)).ok, false, "사용 중인 자리");
 
@@ -92,7 +94,10 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   assert.ok((await assignSeat(db, classId, basic1.id, b)).ok, "교사가 바로 배정");
 
   for (const id of ids) await confirmTask(db, teacher, id, 1);
-  assert.ok((await settle(db, teacher, 1, day(5))).ok);
+  const week1 = await settle(db, teacher, 1, day(5));
+  assert.ok(week1.ok && week1.moved === 1, "금요일 정산 때 예약된 자리로 옮김");
+  assert.equal((await classSeats(db, classId)).find((s) => s.id === window1.id)?.occupantId, a);
+  assert.equal((await seatMap(db, a, classId)).pendingStatus, null);
   for (const id of ids) await confirmTask(db, teacher, id, 8);
   assert.ok((await settle(db, teacher, 2, day(12))).ok);
   const rentOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "rent").map((t) => t.cashDelta);
@@ -171,4 +176,46 @@ test("교실 배치도로 자리 만들기: 학생이 앉아 있으면 바꾸지
   const blocked = await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET.slice(0, 3));
   assert.equal(blocked.ok, false, "앉은 학생이 있으면 거절");
   assert.equal((await classSeats(db, classId)).length, 13);
+});
+
+test("자리 맞바꾸기: 두 학생이 서로의 자리를 예약하면 정산 때 함께 옮김", async () => {
+  const { applySeatMoves } = await import("../lib/server/services/life.ts");
+  const { db, classId, ids } = await classWithStudents(2);
+  const [a, b] = ids;
+  assert.ok((await createSeats(db, classId, [{ label: "앞", kind: "standard" }, { label: "뒤", kind: "back" }])).ok);
+  const [front, back] = await classSeats(db, classId);
+  assert.ok((await assignSeat(db, classId, front.id, a)).ok);
+  assert.ok((await assignSeat(db, classId, back.id, b)).ok);
+  for (const id of ids) await setFeature(db, classId, id, "housing", true);
+  // 앉아 있는 자리는 바로 신청할 수 없으므로, 선생님 확인 흐름을 거친 예약을 직접 만든다
+  const { seatRequests } = await import("../lib/server/db/schema.ts");
+  await db.insert(seatRequests).values([{ classId, studentId: a, seatId: back.id, status: "reserved" }, { classId, studentId: b, seatId: front.id, status: "reserved" }]);
+  assert.deepEqual(await applySeatMoves(db, classId), { moved: 2, returned: 0 });
+  const after = await classSeats(db, classId);
+  assert.equal(after.find((s) => s.id === back.id)?.occupantId, a);
+  assert.equal(after.find((s) => s.id === front.id)?.occupantId, b);
+});
+
+test("출석: 평일 학교 시간에 하루 한 번, 선생님은 취소해서 꿈을 되돌림", async () => {
+  const { checkIn, attendanceToday, classAttendance, cancelAttendance } = await import("../lib/server/services/attendance.ts");
+  const { ECONOMY } = await import("../lib/odyssey/config.ts");
+  const { db, classId, ids } = await classWithStudents(2);
+  const [a, b] = ids;
+  const at = (d: number, hourKst: number) => new Date(Date.parse(`${day(d)}T00:30:00Z`) + (hourKst - 9) * 3_600_000);
+  const cash = async (id: string) => (await getStudent(db, id))!.cash;
+  const before = await cash(a);
+  assert.equal((await checkIn(db, a, at(1, 6))).ok, false, "학교 시간 전");
+  assert.equal((await attendanceToday(db, a, classId, at(1, 6))).state, "closed_hours");
+  assert.ok((await checkIn(db, a, at(1, 9))).ok);
+  assert.equal(await cash(a), before + ECONOMY.attendanceReward);
+  assert.equal((await checkIn(db, a, at(1, 10))).ok, false, "하루 한 번");
+  assert.equal((await checkIn(db, a, at(6, 10))).ok, false, "토요일은 출석 없음");
+  assert.ok((await checkIn(db, b, at(1, 9))).ok);
+  const roll = await classAttendance(db, classId, day(1));
+  assert.deepEqual(roll.map((r) => r.present), [true, true]);
+  assert.ok((await cancelAttendance(db, classId, b, day(1))).ok);
+  assert.equal((await cancelAttendance(db, classId, b, day(1))).ok, false, "두 번 취소 안 됨");
+  assert.equal(await cash(b), before, "취소하면 꿈을 되돌림");
+  assert.equal((await attendanceToday(db, b, classId, at(1, 11))).state, "cancelled");
+  assert.equal((await checkIn(db, b, at(1, 11))).ok, false, "취소된 날은 다시 출석 못 함");
 });

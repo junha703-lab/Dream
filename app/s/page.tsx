@@ -1,4 +1,5 @@
 import { studentGate } from "@/lib/server/session.ts";
+import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { classmates, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
 import { growthStage, menuFor } from "@/lib/odyssey/unlocks.ts";
@@ -9,7 +10,7 @@ import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { HeroSheet } from "../_components/hero-sheet.tsx";
 import { heroSheet } from "@/lib/server/services/hero.ts";
 import { ActionForm } from "../_components/action-form.tsx";
-import { friendReviewAction, reflectionAction } from "../actions.ts";
+import { checkInAction, friendReviewAction, reflectionAction } from "../actions.ts";
 import { myReflections, peerQueue } from "@/lib/server/services/journey.ts";
 import { REFLECTION, weeklyQuestion } from "@/lib/odyssey/journey.ts";
 import { TaskForm } from "../_components/task-form.tsx";
@@ -43,6 +44,7 @@ export default async function TodayPage() {
     open.has("housing") ? { href: "/s/home", icon: "chair", tone: "coral", label: "내 자리", value: seat?.label ?? "아직 없음", hint: seat ? `한 주 ${won(seat.rent)}` : "자리를 신청해 보세요" } : null,
   ].filter((g): g is NonNullable<typeof g> => Boolean(g));
   const todayCount = subs.filter((s) => s.day === voyage.day).length;
+  const attend = await attendanceToday(db, student.id, student.classId);
   const todo = [
     { done: todayCount > 0, icon: "pencil", title: "기본업무 기록하기", desc: todayCount ? `오늘 ${todayCount}개 기록했어요` : "오늘 한 일을 적고 확인받아요", href: "#tasks", show: true, reward: "EXP" },
     { done: false, icon: "users", title: `친구 확인 요청 ${requests.length}개`, desc: "함께한 일이 맞는지 확인해 주세요", href: "#friends", show: requests.length > 0, reward: "" },
@@ -53,6 +55,19 @@ export default async function TodayPage() {
     <>
       <HeroSheet sheet={hero} name={student.name} date={koreanDate(voyage.date)} jobTitle={student.jobTitle} jobIcon={student.jobIcon}
         hair={student.avatarHair} background={student.avatarBackground} badge={badge ? { icon: badge.icon, name: badge.name } : null} />
+
+      {attend.state === "open" || attend.state === "done" || attend.state === "cancelled" ? (
+        <section className={`card attend-card${attend.state === "done" ? " attend-card--done" : ""}`}>
+          <span className="attend-icon" aria-hidden="true">{attend.state === "done" ? "✅" : "🔔"}</span>
+          <div>
+            <strong>{attend.state === "done" ? "오늘 출석했어요" : attend.state === "cancelled" ? "오늘 출석이 취소되었어요" : "아침 출석하기"}</strong>
+            <p className="muted">{attend.state === "done" ? `출석 꿈 ${won(attend.reward)}을 받았어요. 내일도 만나요!` : attend.state === "cancelled" ? "선생님께 여쭤 보세요." : `학교에 왔으면 눌러요. 하루 ${won(attend.reward)}, 5일 모두 오면 기본 자리 주거비만큼 모여요.`}</p>
+          </div>
+          {attend.state === "open" ? (
+            <ActionForm action={checkInAction}><button className="btn btn--sun">출석 +{won(attend.reward)}</button></ActionForm>
+          ) : null}
+        </section>
+      ) : null}
 
       {!open.has("wallet") ? (
         <section className="card first-voyage">

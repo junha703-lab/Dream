@@ -22,6 +22,7 @@ import {
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
+import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
 import { COMPETENCIES, POSTING_TEMPLATES, SEAT_KINDS } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
@@ -265,13 +266,31 @@ export async function settleAction(_prev: FormState, form: FormData): Promise<Fo
   const result = await settle(db, teacher, Number(text(form, "week")), today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: `정산했어요. 주급 ${result.paid}명${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
+  return { ok: true, message: `정산했어요. 주급 ${result.paid}명${result.moved ? `, 자리 이동 ${result.moved}명` : ""}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
 }
 
 export async function resolveFlagAction(form: FormData): Promise<void> {
   const { db, teacher } = await requireTeacher();
   await resolveFlag(db, teacher.classId, text(form, "flagId"));
   revalidatePath("/t", "layout");
+}
+
+// ── 출석 ───────────────────────────────────────────
+
+export async function checkInAction(): Promise<FormState> {
+  const { db, student } = await requireStudent("app");
+  const result = await checkIn(db, student.id);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `출석했어요! +${result.reward}꿈` };
+}
+
+export async function cancelAttendanceAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const result = await cancelAttendance(db, teacher.classId, text(form, "studentId"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: "출석을 취소하고 꿈을 되돌렸어요." };
 }
 
 // ── 2단계: 자리·공고 (학생) ───────────────────────────
@@ -281,7 +300,7 @@ export async function requestSeatAction(_prev: FormState, form: FormData): Promi
   const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 옮겨 앉아요." };
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : "자리를 신청했어요. 선생님이 확인하면 금요일 정산 때 옮겨 앉아요." };
 }
 
 export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -345,7 +364,7 @@ export async function seatRequestReviewAction(_prev: FormState, form: FormData):
   const result = await reviewSeatRequest(db, teacher.classId, text(form, "requestId"), approve);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: approve ? "자리를 옮겼어요." : "신청을 돌려보냈어요." };
+  return { ok: true, message: approve ? "확인했어요. 금요일 정산 때 자리를 옮겨요." : "신청을 돌려보냈어요." };
 }
 
 export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {

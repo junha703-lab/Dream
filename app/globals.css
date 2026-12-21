@@ -771,3 +771,13 @@ button.map-seat:hover, button.map-seat:focus-visible { border-color: var(--sea);
   .map-seat strong { font-size: 12px; }
   .map-seat small { font-size: 11px; }
 }
+
+/* ── 출석 ── */
+.attend-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+.attend-card p { margin: 2px 0 0; }
+.attend-icon { font-size: 28px; }
+.attend-card--done { background: var(--leaf-soft, #eaf7ef); }
+.attend-roll { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.attend-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; padding: 6px 10px; border-radius: var(--r-inner); border: 1.5px solid var(--line); background: #f7f9fa; }
+.attend-chip--on { border-color: #9fd6b4; background: #eaf7ef; font-weight: 700; }
+@media (max-width: 560px) { .attend-card { grid-template-columns: auto 1fr; } .attend-card form { grid-column: 1 / -1; } .attend-card .btn { width: 100%; } }

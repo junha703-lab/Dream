@@ -10,6 +10,10 @@ export const ECONOMY = {
   firstSalary: 800,
   /** 금요일 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
   weeklySalary: 800,
+  /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 200꿈 = 기본 자리 한 주 주거비(주급 800의 1/4) */
+  attendanceReward: 40,
+  /** 출석할 수 있는 시간(학교 시각, 시) — 집에서 미리 누르지 않도록 */
+  attendanceHours: { from: 7, to: 16 },
   /** 금요일 정산 때 저축에 붙는 이자 비율 */
   weeklyInterestRate: 0.02,
   /** 주거비(자리 월세)는 이 주차의 정산부터 낸다 */

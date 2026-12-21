@@ -11,7 +11,7 @@ import { LayoutBuilder } from "./layout-builder.tsx";
 
 export default async function SeatsPage() {
   const { db, teacher } = await requireTeacher();
-  const [seatList, requests, students] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), roster(db, teacher.classId)]);
+  const [seatList, requests, reserved, students] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId)]);
   const seated = new Set(seatList.map((s) => s.occupantId).filter(Boolean));
   const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
   const mapped = hasLayout(seatList);
@@ -30,14 +30,29 @@ export default async function SeatsPage() {
 
       {requests.length ? (
         <section className="card stack">
-          <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2></div>
+          <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2><p className="muted">자리 이동은 금요일 주급 정산 때 한꺼번에 해요. 확인해 두면 정산할 때 옮겨져요.</p></div>
           {requests.map((r) => (
             <div key={r.id} className="submission">
               <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} ({isSeatKind(r.seatKind) ? SEAT_KINDS[r.seatKind].label : r.seatKind}, {won(r.rent)}/주){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
               <ActionForm action={seatRequestReviewAction} inline>
                 <input type="hidden" name="requestId" value={r.id} />
-                <button className="btn btn--small" name="decision" value="approve">옮겨 주기</button>
+                <button className="btn btn--small" name="decision" value="approve">금요일에 옮기기</button>
                 <button className="btn btn--small btn--ghost" name="decision" value="reject">돌려보내기</button>
+              </ActionForm>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {reserved.length ? (
+        <section className="card stack">
+          <div><span className="eyebrow">다음 정산 때 이동</span><h2>금요일에 옮길 학생 {reserved.length}명</h2><p className="muted">이번 주 주거비는 지금 자리로 내고, 정산이 끝나면 새 자리로 옮겨요.</p></div>
+          {reserved.map((r) => (
+            <div key={r.id} className="submission">
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} ({won(r.rent)}/주)</span>
+              <ActionForm action={seatRequestReviewAction} inline confirm={`${r.studentName} 학생의 자리 이동 예약을 취소할까요?`}>
+                <input type="hidden" name="requestId" value={r.id} />
+                <button className="btn btn--small btn--ghost" name="decision" value="reject">이동 취소</button>
               </ActionForm>
             </div>
           ))}
@@ -90,6 +105,7 @@ export default async function SeatsPage() {
         {seatList.length ? (
           <div className="table-wrap">
             <div className="table-wrap"><table className="table">
+              <caption className="muted" style={{ captionSide: "top", textAlign: "left", paddingBottom: 8 }}>처음 앉힐 때나 꼭 필요할 때는 여기서 바로 배정할 수 있어요. 학생 신청은 금요일 정산 때 옮겨요.</caption>
               <thead><tr><th>자리</th><th>종류·주거비</th><th>앉은 학생</th><th /></tr></thead>
               <tbody>
                 {seatList.map((seat) => (

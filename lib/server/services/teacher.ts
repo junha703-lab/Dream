@@ -8,7 +8,7 @@ import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
 import { weekTasksConfirmed, type Result } from "./student.ts";
-import { rentByStudent } from "./life.ts";
+import { applySeatMoves, rentByStudent } from "./life.ts";
 import { refreshGoal } from "./world.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
 import { ECONOMY, isFeatureKey } from "../../odyssey/config.ts";
@@ -203,10 +203,10 @@ export async function settleableWeeks(db: Db, classId: string, startDate: string
   return weeks;
 }
 
-export async function settle(db: Db, teacher: { id: string; classId: string; startDate: string | null }, week: number, today: string): Promise<Result<{ paid: number; flagged: number }>> {
+export async function settle(db: Db, teacher: { id: string; classId: string; startDate: string | null }, week: number, today: string): Promise<Result<{ paid: number; flagged: number; moved: number }>> {
   const allowed = await settleableWeeks(db, teacher.classId, teacher.startDate, today);
   if (!allowed.includes(week)) return { ok: false, message: "정산할 수 있는 주가 아니에요. (그 주 금요일부터 한 번만 정산해요)" };
-  let paid = 0; let flagged = 0;
+  let paid = 0; let flagged = 0; let moved = 0;
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
@@ -227,8 +227,10 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
           message: FLAG_MESSAGE[flag](s.name, week) }).onConflictDoNothing();
       }
     }
+    // 이번 주 주거비는 지금 자리로 낸 뒤, 예약된 자리 이동을 한다(새 자리 주거비는 다음 정산부터)
+    moved = (await applySeatMoves(t, teacher.classId)).moved;
   });
-  return { ok: true, paid, flagged };
+  return { ok: true, paid, flagged, moved };
 }
 
 export async function openFlags(db: Db, classId: string) {

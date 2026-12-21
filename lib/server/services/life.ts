@@ -26,12 +26,16 @@ export async function classSeats(db: Db, classId: string) {
 export async function seatMap(db: Db, studentId: string, classId: string) {
   const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
     .from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
-  const [pending] = await db.select({ id: seatRequests.id, seatId: seatRequests.seatId }).from(seatRequests)
-    .where(and(eq(seatRequests.studentId, studentId), eq(seatRequests.status, "pending")));
+  const open = await db.select({ studentId: seatRequests.studentId, seatId: seatRequests.seatId, status: seatRequests.status }).from(seatRequests)
+    .where(and(eq(seatRequests.classId, classId), inArray(seatRequests.status, ["pending", "reserved"])));
+  const pending = open.find((r) => r.studentId === studentId);
+  const reservedByOthers = new Set(open.filter((r) => r.status === "reserved" && r.studentId !== studentId).map((r) => r.seatId));
   return {
-    seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId), mine: s.occupantId === studentId })),
+    seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId) || reservedByOthers.has(s.id), mine: s.occupantId === studentId })),
     mine: rows.find((s) => s.occupantId === studentId) ?? null,
     pendingSeatId: pending?.seatId ?? null,
+    /** reserved: 선생님이 확인해서 금요일 정산 때 옮김 */
+    pendingStatus: (pending?.status ?? null) as "pending" | "reserved" | null,
   };
 }
 
@@ -101,42 +105,74 @@ export async function requestSeat(db: Db, studentId: string, seatId: string): Pr
   if (!seat) return { ok: false, message: "자리를 다시 골라 주세요." };
   if (seat.occupantId === studentId) return { ok: false, message: "이미 내 자리예요." };
   if (seat.occupantId) return { ok: false, message: "다른 친구가 쓰고 있는 자리예요." };
+  const [reserved] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, seatId), eq(seatRequests.status, "reserved"), ne(seatRequests.studentId, studentId)));
+  if (reserved) return { ok: false, message: "다른 친구가 이번 정산 때 옮겨 오기로 한 자리예요." };
   await db.transaction(async (tx) => {
-    await tx.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), eq(seatRequests.status, "pending")));
+    await tx.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), inArray(seatRequests.status, ["pending", "reserved"])));
     await tx.insert(seatRequests).values({ classId: student.classId, studentId, seatId });
   });
   return { ok: true };
 }
 
 export async function cancelSeatRequest(db: Db, studentId: string): Promise<Result> {
-  await db.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), eq(seatRequests.status, "pending")));
+  await db.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), inArray(seatRequests.status, ["pending", "reserved"])));
   return { ok: true };
 }
 
-export async function pendingSeatRequests(db: Db, classId: string) {
+export async function pendingSeatRequests(db: Db, classId: string, status: "pending" | "reserved" = "pending") {
   return db.select({ id: seatRequests.id, studentId: seatRequests.studentId, studentName: students.displayName, studentNumber: students.studentNumber, seatLabel: seats.label, seatKind: seats.kind, rent: seats.weeklyRent, taken: seats.occupantId, createdAt: seatRequests.createdAt })
     .from(seatRequests).innerJoin(students, eq(students.id, seatRequests.studentId)).innerJoin(seats, eq(seats.id, seatRequests.seatId))
-    .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "pending"))).orderBy(asc(seatRequests.createdAt));
+    .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, status))).orderBy(asc(seatRequests.createdAt));
 }
 
+/** 자리 신청 확인. 자리 이동은 금요일 정산 때만 하므로, 승인하면 "예약"해 두고 정산 때 옮긴다 */
 export async function reviewSeatRequest(db: Db, classId: string, requestId: string, approve: boolean): Promise<Result> {
   const [req] = await db.select().from(seatRequests).where(and(eq(seatRequests.id, requestId), eq(seatRequests.classId, classId)));
-  if (!req || req.status !== "pending") return { ok: false, message: "이미 처리한 신청이에요." };
+  if (!req || (req.status !== "pending" && !(req.status === "reserved" && !approve))) return { ok: false, message: "이미 처리한 신청이에요." };
   if (!approve) {
     await db.update(seatRequests).set({ status: "rejected", reviewedAt: new Date() }).where(eq(seatRequests.id, requestId));
     return { ok: true };
   }
   const [seat] = await db.select().from(seats).where(eq(seats.id, req.seatId));
-  if (!seat || (seat.occupantId && seat.occupantId !== req.studentId)) return { ok: false, message: "그사이 다른 친구가 앉은 자리예요. 이 신청은 돌려보내 주세요." };
+  if (!seat) return { ok: false, message: "없어진 자리예요. 이 신청은 돌려보내 주세요." };
+  if (seat.occupantId && seat.occupantId !== req.studentId) {
+    const [leaving] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.studentId, seat.occupantId), eq(seatRequests.status, "reserved")));
+    if (!leaving) return { ok: false, message: "그사이 다른 친구가 앉은 자리예요. 이 신청은 돌려보내 주세요." };
+  }
+  const [taken] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, req.seatId), eq(seatRequests.status, "reserved")));
+  if (taken) return { ok: false, message: "이미 다른 친구가 옮겨 오기로 한 자리예요." };
   await db.transaction(async (tx) => {
-    await tx.update(seats).set({ occupantId: null }).where(and(eq(seats.occupantId, req.studentId), ne(seats.id, req.seatId)));
-    await tx.update(seats).set({ occupantId: req.studentId }).where(eq(seats.id, req.seatId));
-    await tx.update(seatRequests).set({ status: "approved", reviewedAt: new Date() }).where(eq(seatRequests.id, requestId));
+    await tx.update(seatRequests).set({ status: "reserved", reviewedAt: new Date() }).where(eq(seatRequests.id, requestId));
     // 같은 자리를 기다리던 다른 신청은 돌려보낸다
     await tx.update(seatRequests).set({ status: "rejected", reviewedAt: new Date() })
       .where(and(eq(seatRequests.seatId, req.seatId), eq(seatRequests.status, "pending")));
   });
   return { ok: true };
+}
+
+/** 금요일 정산 때: 예약된 자리 이동을 한꺼번에 한다. 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
+export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: number; returned: number }> {
+  const reserved = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, seatId: seatRequests.seatId, occupantId: seats.occupantId })
+    .from(seatRequests).innerJoin(seats, eq(seats.id, seatRequests.seatId))
+    .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved"))).orderBy(asc(seatRequests.reviewedAt));
+  // 옮길 자리가 비었거나, 앉은 친구도 이번에 옮겨 가면 이동할 수 있다(되지 않는 이동이 없어질 때까지 거른다)
+  let valid = reserved;
+  for (;;) {
+    const movers = new Set(valid.map((r) => r.studentId));
+    const next = valid.filter((r) => !r.occupantId || r.occupantId === r.studentId || movers.has(r.occupantId));
+    if (next.length === valid.length) break;
+    valid = next;
+  }
+  const ok = new Set(valid.map((r) => r.id));
+  const now = new Date();
+  if (valid.length) {
+    await db.update(seats).set({ occupantId: null }).where(and(eq(seats.classId, classId), inArray(seats.occupantId, valid.map((r) => r.studentId))));
+    for (const r of valid) await db.update(seats).set({ occupantId: r.studentId }).where(eq(seats.id, r.seatId));
+    await db.update(seatRequests).set({ status: "approved", reviewedAt: now }).where(inArray(seatRequests.id, [...ok]));
+  }
+  const failed = reserved.filter((r) => !ok.has(r.id)).map((r) => r.id);
+  if (failed.length) await db.update(seatRequests).set({ status: "rejected", reviewedAt: now }).where(inArray(seatRequests.id, failed));
+  return { moved: valid.length, returned: failed.length };
 }
 
 /** 정산용: 학생별 주거비. 자리를 하나도 만들지 않은 학급은 주거비 없이 운영한다 */

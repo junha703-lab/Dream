@@ -236,6 +236,7 @@ test("같은 업무는 하루에 한 번, 확인 전이어도 다음 날 또 기
   assert.ok((await chooseJob(db, id, "environment")).ok);
   const tasks = await tasksForJob(db, "environment");
   assert.equal(tasks[0].title, "1인1역 검사표 확인(비서)");
+  assert.deepEqual(tasks.map((t) => t.title), ["1인1역 검사표 확인(비서)", "교실 쓰레기 줍기", "자리 정돈", "교실 환경 점검"]);
   assert.ok(!tasks.some((t) => /분리배출|환기/.test(t.title + t.description)), "분리배출·환기는 1인1역이라 뺌");
   const day = (n: number) => addDays("2027-03-08", n - 1);
   const secretary = { taskKey: tasks[0].key, summary: "검사표를 확인해서 냈어요" };

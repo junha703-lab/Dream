@@ -143,3 +143,32 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   assert.equal(desk.students, 3);
   assert.equal("names" in desk, false);
 });
+
+test("교실 배치도: 위치 읽기·이름 붙이기·잘못된 배치 거르기", async () => {
+  const { CLASSROOM_PRESET, layoutLabels, parseLayout, seatPosition, layoutOrder } = await import("../lib/odyssey/seat-layout.ts");
+  assert.equal(CLASSROOM_PRESET.length, 13, "6학년 1반 사진대로 13자리");
+  assert.deepEqual(CLASSROOM_PRESET.filter((c) => c.kind === "back").map((c) => c.row), [3, 3, 3], "칠판에서 가장 먼 뒷줄이 뒷자리");
+  assert.deepEqual(seatPosition(layoutOrder(3, 4)), { row: 3, col: 4 });
+  assert.equal(seatPosition(2), null, "예전 방식(0,1,2…) 자리는 위치 없음");
+  assert.deepEqual(layoutLabels([{ row: 1, col: 1, kind: "window" }, { row: 1, col: 4, kind: "standard" }, { row: 3, col: 2, kind: "back" }]), ["1줄 1번", "1줄 2번", "3줄 1번"]);
+  assert.equal(parseLayout(JSON.stringify([{ row: 1, col: 1, kind: "standard" }, { row: 1, col: 1, kind: "window" }])).ok, false, "같은 칸 두 번");
+  assert.equal(parseLayout(JSON.stringify([{ row: 9, col: 1, kind: "standard" }])).ok, false, "배치도 밖");
+  assert.equal(parseLayout(JSON.stringify([{ row: 1, col: 1, kind: "palace" }])).ok, false, "모르는 종류");
+  assert.equal(parseLayout("[]").ok, false);
+});
+
+test("교실 배치도로 자리 만들기: 학생이 앉아 있으면 바꾸지 않음", async () => {
+  const { replaceSeatsWithLayout } = await import("../lib/server/services/life.ts");
+  const { CLASSROOM_PRESET } = await import("../lib/odyssey/seat-layout.ts");
+  const { db, classId, ids } = await classWithStudents(1);
+  assert.ok((await createSeats(db, classId, [{ label: "기본 1", kind: "standard" }])).ok);
+  assert.ok((await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET)).ok, "빈 자리만 있으면 새 배치로 바꿈");
+  const list = await classSeats(db, classId);
+  assert.equal(list.length, 13);
+  assert.equal(list.find((s) => s.label === "3줄 2번")?.rent, 400, "뒷줄 가운데는 뒷자리 주거비");
+  assert.equal(list[0].label, "1줄 1번");
+  assert.ok((await assignSeat(db, classId, list[0].id, ids[0])).ok);
+  const blocked = await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET.slice(0, 3));
+  assert.equal(blocked.ok, false, "앉은 학생이 있으면 거절");
+  assert.equal((await classSeats(db, classId)).length, 13);
+});

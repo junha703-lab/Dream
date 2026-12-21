@@ -145,6 +145,7 @@ export function josa(word: string, withFinal: string, withoutFinal: string): str
 export const SEAT_KINDS = {
   standard: { label: "기본 자리", rent: 200, icon: "🪑" },
   window: { label: "창가 자리", rent: 300, icon: "🪟" },
+  back: { label: "뒷자리", rent: 400, icon: "⭐" },
   wide: { label: "넓은 자리", rent: 400, icon: "🛋️" },
 } as const;
 export type SeatKind = keyof typeof SEAT_KINDS;

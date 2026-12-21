@@ -6,6 +6,7 @@ import { competencyEvents, postingApplications, postings, seatRequests, seats, s
 import { ECONOMY, SEAT_KINDS, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
+import { layoutLabels, layoutOrder, type LayoutCell } from "../../odyssey/seat-layout.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -16,19 +17,19 @@ const hasFeature = async (db: Db, studentId: string, feature: "housing" | "job_b
 
 /** 교사용: 이름까지 보이는 자리 목록 */
 export async function classSeats(db: Db, classId: string) {
-  return db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, occupantName: students.displayName, occupantNumber: students.studentNumber })
+  return db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, sortOrder: seats.sortOrder, occupantName: students.displayName, occupantNumber: students.studentNumber })
     .from(seats).leftJoin(students, eq(students.id, seats.occupantId))
     .where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
 }
 
 /** 학생용: 누가 앉았는지는 숨기고 "사용 중"만 */
 export async function seatMap(db: Db, studentId: string, classId: string) {
-  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId })
+  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: seats.weeklyRent, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
     .from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
   const [pending] = await db.select({ id: seatRequests.id, seatId: seatRequests.seatId }).from(seatRequests)
     .where(and(eq(seatRequests.studentId, studentId), eq(seatRequests.status, "pending")));
   return {
-    seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, taken: Boolean(s.occupantId), mine: s.occupantId === studentId })),
+    seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId), mine: s.occupantId === studentId })),
     mine: rows.find((s) => s.occupantId === studentId) ?? null,
     pendingSeatId: pending?.seatId ?? null,
   };
@@ -44,6 +45,19 @@ export async function createSeats(db: Db, classId: string, list: { label: string
     await db.insert(seats).values(fresh.map((s, i) => ({ classId, label: s.label, kind: s.kind, weeklyRent: SEAT_KINDS[s.kind].rent, sortOrder: n + i })));
   }
   return { ok: true, created: fresh.length, skipped: list.filter((s) => existing.has(s.label)).map((s) => s.label) };
+}
+
+/** 배치도대로 자리를 새로 만든다. 학생이 앉은 자리가 있으면 바꾸지 않는다(학생이 갑자기 자리를 잃지 않게) */
+export async function replaceSeatsWithLayout(db: Db, classId: string, cells: LayoutCell[]): Promise<Result<{ created: number }>> {
+  if (!cells.length) return { ok: false, message: "자리를 하나 이상 놓아 주세요." };
+  const [{ n }] = await db.select({ n: count() }).from(seats).where(and(eq(seats.classId, classId), sql`${seats.occupantId} is not null`));
+  if (n) return { ok: false, message: `학생이 앉아 있는 자리가 ${n}개 있어요. 배치도를 바꾸려면 먼저 자리를 모두 비워 주세요.` };
+  const labels = layoutLabels(cells);
+  await db.transaction(async (tx) => {
+    await tx.delete(seats).where(eq(seats.classId, classId));
+    await tx.insert(seats).values(cells.map((c, i) => ({ classId, label: labels[i], kind: c.kind, weeklyRent: SEAT_KINDS[c.kind].rent, sortOrder: layoutOrder(c.row, c.col) })));
+  });
+  return { ok: true, created: cells.length };
 }
 
 export async function deleteSeat(db: Db, classId: string, seatId: string): Promise<Result> {

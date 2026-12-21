@@ -6,6 +6,7 @@ import { LockedView } from "../../_components/locked-view.tsx";
 import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { requestSeatAction } from "../../actions.ts";
+import { ClassroomMap, hasLayout } from "../../_components/classroom-map.tsx";
 
 const kindInfo = (kind: string) => (isSeatKind(kind) ? SEAT_KINDS[kind] : SEAT_KINDS.standard);
 
@@ -40,11 +41,24 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">자리 고르기</span><h2>우리 교실 자리</h2>
-          <p className="muted">넓거나 창가에 있는 자리는 주거비가 더 들어요. 내 현금과 저축을 생각해서 골라 보세요.</p></div></div>
+          <p className="muted">칠판에서 먼 뒷자리와 창가 자리는 인기가 많아서 주거비가 더 들어요. 내 현금과 저축을 생각해서 골라 보세요.</p></div></div>
         <div className="row" style={{ marginBottom: 12 }}>
           {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}
         </div>
-        {map.seats.length ? (
+        {hasLayout(map.seats) ? (
+          <ClassroomMap seats={map.seats} label="우리 교실 자리 배치도" render={(seat) => {
+            const info = kindInfo(seat.kind);
+            const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
+            const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong><small>{won(seat.rent)}</small>
+              <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? "신청함" : state === "taken" ? "사용 중" : pending ? "빈 자리" : "신청"}</small></>;
+            return state === "free" && !pending ? (
+              <ActionForm action={requestSeatAction}>
+                <input type="hidden" name="seatId" value={seat.id} />
+                <button className={`map-seat map-seat--${seat.kind} map-seat--free`} aria-label={`${seat.label} ${info.label} 신청하기, 한 주 ${won(seat.rent)}`}>{body}</button>
+              </ActionForm>
+            ) : <div className={`map-seat map-seat--${seat.kind} map-seat--${state}`}>{body}</div>;
+          }} />
+        ) : map.seats.length ? (
           <div className="seat-grid">
             {map.seats.map((seat) => {
               const info = kindInfo(seat.kind);

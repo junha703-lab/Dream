@@ -16,12 +16,13 @@ import {
 import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie } from "@/lib/server/session.ts";
 import { parseRoster } from "@/lib/roster.ts";
 import {
-  applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, requestSeat, reviewApplication,
+  applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
   reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication,
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
-import { COMPETENCIES, POSTING_TEMPLATES } from "@/lib/odyssey/config.ts";
+import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
+import { COMPETENCIES, POSTING_TEMPLATES, SEAT_KINDS } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
 
@@ -306,12 +307,23 @@ export async function createSeatsAction(_prev: FormState, form: FormData): Promi
     list = parsed.seats;
   } else {
     const existing = new Set((await classSeats(db, teacher.classId)).map((s) => s.label));
-    list = generateSeats({ standard: Number(text(form, "standard")), window: Number(text(form, "window")), wide: Number(text(form, "wide")) }, existing);
+    list = generateSeats(Object.fromEntries(Object.keys(SEAT_KINDS).map((k) => [k, Number(text(form, k))])), existing);
   }
   const result = await createSeats(db, teacher.classId, list);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: `자리 ${result.created}개를 만들었어요.${result.skipped.length ? ` (이미 있는 이름 ${result.skipped.length}개는 건너뜀)` : ""}` };
+}
+
+export async function seatLayoutAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const parsed = parseLayout(text(form, "cells"));
+  if (!parsed.ok) return { ok: false, message: parsed.message };
+  const result = await replaceSeatsWithLayout(db, teacher.classId, parsed.cells);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `배치도대로 자리 ${result.created}개를 만들었어요. 아래에서 학생을 앉혀 주세요.` };
 }
 
 export async function seatAdminAction(_prev: FormState, form: FormData): Promise<FormState> {

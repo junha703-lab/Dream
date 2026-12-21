@@ -7,6 +7,7 @@ import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { GoalProgress } from "../../_components/goal-progress.tsx";
 import { donateAction } from "../../actions.ts";
+import { Icon } from "../../_components/icon.tsx";
 
 export default async function CommunityPage() {
   const gate = await requireFeature("community_fund");
@@ -28,7 +29,7 @@ export default async function CommunityPage() {
     <>
       <WordHelp words={["donation"]} />
       <section className="card stack">
-        <div><span className="eyebrow">🤝 공동체기금</span><h2 className="page-lead">{goal.title}</h2><p className="muted">{goal.description}</p></div>
+        <div><span className="eyebrow"><Icon name="hands" size={16} /> 공동체기금</span><h2 className="page-lead">{goal.title}</h2><p className="muted">{goal.description}</p></div>
         {active ? (
           <>
             <GoalProgress total={goal.total} target={goal.targetAmount} joined={goal.joined} members={goal.members} minDonations={goal.minDonations} />

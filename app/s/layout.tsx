@@ -9,6 +9,7 @@ import { voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { logoutAction } from "../actions.ts";
 import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
+import { Icon } from "../_components/icon.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   return (
     <div className="app-shell">
       <aside className="side-nav">
-        <div className="side-brand"><b>F</b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>
+        <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>
         <div className="me-card">
           <span className="me-job" aria-hidden="true">{student.jobIcon ?? "🙂"}</span>
           <div>
@@ -45,15 +46,15 @@ export default async function StudentLayout({ children }: { children: ReactNode 
           </div>
         </div>
         <StudentSideNav items={items} />
-        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide">로그아웃</button></form>
+        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide"><Icon name="logout" size={18} /> 로그아웃</button></form>
       </aside>
       <div className="main-col">
         <header className="topbar">
-          <span className="voyage-chip">🧭 {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
+          <span className="voyage-chip"><Icon name="compass" size={18} /> {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
           <div className="topbar-right">
-            {open.has("wallet") ? <span className="money-chip" title="지금 가진 현금">💰 {won(student.cash)}</span> : null}
+            {open.has("wallet") ? <span className="money-chip" title="지금 가진 현금"><Icon name="wallet" size={18} /> {won(student.cash)}</span> : null}
             <span className="who-chip">{student.jobIcon} {student.name}</span>
-            <form action={logoutAction} className="mobile-logout"><button className="btn btn--ghost btn--small">로그아웃</button></form>
+            <form action={logoutAction} className="mobile-logout"><button className="btn btn--ghost btn--small" aria-label="로그아웃"><Icon name="logout" size={18} /></button></form>
           </div>
         </header>
         <StudentMain>

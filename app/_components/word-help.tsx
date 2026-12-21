@@ -1,4 +1,5 @@
 // 경제 낱말이 낯선 학생을 위한 짧은 풀이. 눌러서 펼친다.
+import { Icon } from "./icon.tsx";
 const WORDS: Record<string, { icon: string; word: string; mean: string }> = {
   ggum: { icon: "🪙", word: "꿈", mean: "우리 반에서 쓰는 돈의 단위예요. 일을 하면 벌고, 저축하거나 자리값을 낼 때 써요." },
   salary: { icon: "💼", word: "주급", mean: "일주일 동안 맡은 일을 한 대가로 금요일에 받는 돈이에요." },
@@ -13,10 +14,10 @@ export type WordKey = keyof typeof WORDS;
 export function WordHelp({ words }: { words: WordKey[] }) {
   return (
     <details className="word-help">
-      <summary>💡 낱말 도움말 <small>{words.map((w) => WORDS[w].word).join(" · ")}</small></summary>
+      <summary><Icon name="bulb" size={18} /> 낱말 도움말 <small>{words.map((w) => WORDS[w].word).join(" · ")}</small></summary>
       <dl>
         {words.map((w) => (
-          <div key={w}><dt><span aria-hidden="true">{WORDS[w].icon}</span> {WORDS[w].word}</dt><dd>{WORDS[w].mean}</dd></div>
+          <div key={w}><dt>{WORDS[w].word}</dt><dd>{WORDS[w].mean}</dd></div>
         ))}
       </dl>
     </details>

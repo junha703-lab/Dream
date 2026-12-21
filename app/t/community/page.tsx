@@ -6,6 +6,7 @@ import { won } from "@/lib/odyssey/config.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { GoalProgress } from "../../_components/goal-progress.tsx";
 import { finishGoalAction, saveGoalAction } from "../../actions.ts";
+import { Icon } from "../../_components/icon.tsx";
 
 export default async function TeacherCommunityPage() {
   const { db, teacher } = await requireTeacher();
@@ -16,7 +17,7 @@ export default async function TeacherCommunityPage() {
   return (
     <>
       <section className="card stack">
-        <div><span className="eyebrow">🤝 공동체기금</span><h1 style={{ fontSize: 22 }}>{active ? active.title : "함께 이룰 목표를 정해 주세요"}</h1>
+        <div><span className="eyebrow"><Icon name="hands" size={16} /> 공동체기금</span><h1 style={{ fontSize: 22 }}>{active ? active.title : "함께 이룰 목표를 정해 주세요"}</h1>
           <p className="muted">{active ? active.description : "학생은 공고 업무 1번과 저축 1번을 경험하면(늦어도 D22) 참여할 수 있어요. 목표는 4주차 전에 정해 두면 좋아요."}</p></div>
         {active ? (
           <>

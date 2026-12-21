@@ -8,6 +8,7 @@ import { CompletionCard } from "../../_components/completion-card.tsx";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { PrintButton } from "../../_components/print-button.tsx";
 import { Radar } from "../../_components/radar.tsx";
+import { Icon } from "../../_components/icon.tsx";
 
 export default async function VoyageLogPage() {
   const gate = await requireFeature("voyage_log");
@@ -21,7 +22,7 @@ export default async function VoyageLogPage() {
   return (
     <>
       <section className="card stack no-print">
-        <div><span className="eyebrow">📔 항해 일지</span><h2 className="page-lead">{student.name}님의 40일 항해</h2>
+        <div><span className="eyebrow"><Icon name="book" size={16} /> 항해 일지</span><h2 className="page-lead">{student.name}님의 40일 항해</h2>
           <p className="muted">친구와 비교하지 않고, 처음의 나와 지금의 나를 견주어 보세요.</p></div>
         <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
           <div className="stat"><strong>{log.tasks.reduce((n, t) => n + t.times, 0)}번</strong><span>기본직업 업무</span></div>

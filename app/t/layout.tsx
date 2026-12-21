@@ -5,6 +5,7 @@ import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/
 import { voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { logoutAction } from "../actions.ts";
 import { TeacherNav } from "../_components/teacher-nav.tsx";
+import { Icon } from "../_components/icon.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -15,18 +16,18 @@ export default async function TeacherLayout({ children }: { children: ReactNode 
   return (
     <div className="app-shell teacher-shell">
       <aside className="side-nav">
-        <div className="side-brand"><b>F</b><span>미래탐험대<small>선생님 화면</small></span></div>
+        <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>미래탐험대<small>선생님 화면</small></span></div>
         <div className="me-card">
-          <span className="me-job" aria-hidden="true">🏫</span>
+          <span className="me-job"><Icon name="users" size={24} /></span>
           <div><strong>{teacher.className}</strong><small>학급코드 {teacher.classCode}<br />{voyageLabel(voyage)}</small></div>
         </div>
         <TeacherNav pending={pending} seatRequests={seatReqs.length} variant="side" />
-        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide">로그아웃</button></form>
+        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide"><Icon name="logout" size={18} /> 로그아웃</button></form>
       </aside>
       <div className="main-col">
         <header className="teacher-top">
           <div className="teacher-top-row">
-            <div className="side-brand"><b>F</b><span>{teacher.className}<small>학급코드 {teacher.classCode} · {voyageLabel(voyage)}</small></span></div>
+            <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>{teacher.className}<small>학급코드 {teacher.classCode} · {voyageLabel(voyage)}</small></span></div>
             <form action={logoutAction}><button className="btn btn--ghost btn--small">로그아웃</button></form>
           </div>
           <TeacherNav pending={pending} seatRequests={seatReqs.length} variant="top" />

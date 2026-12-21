@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FEATURE_INFO, type FeatureKey } from "@/lib/odyssey/config.ts";
 import type { Requirement } from "@/lib/odyssey/unlocks.ts";
+import { Icon, ROUTE_ICON } from "./icon.tsx";
 
 /** 잠긴 기능 주소로 들어왔을 때: 데이터 없이 조건과 진행도만 보여 준다. */
 export function LockedView({ feature, requirement }: { feature: FeatureKey; requirement: Requirement & { floorDay: number | null } }) {
@@ -20,19 +21,19 @@ export function LockedView({ feature, requirement }: { feature: FeatureKey; requ
   const left = Math.max(0, requirement.target - requirement.current);
   return (
     <section className="card locked-page">
-      <span className="lock-badge" aria-hidden="true"><span>{info.icon}</span><b>🔒</b></span>
+      <span className="lock-badge"><Icon name={ROUTE_ICON[info.path] ?? "sparkle"} size={44} stroke={1.8} /><b><Icon name="lock" size={20} /></b></span>
       <div className="stack" style={{ gap: 6 }}>
         <span className="eyebrow">아직 잠긴 항로예요</span>
         <h2 className="page-lead">{info.lockedTitle}</h2>
         <p className="muted">{info.lockedHint}</p>
       </div>
       <div className="unlock-goal">
-        <div className="row" style={{ justifyContent: "space-between" }}><strong>🎯 {requirement.label}</strong><strong className="money">{requirement.current.toLocaleString()} / {requirement.target.toLocaleString()}</strong></div>
+        <div className="row" style={{ justifyContent: "space-between" }}><strong className="row" style={{ gap: 6 }}><Icon name="target" size={18} /> {requirement.label}</strong><strong className="money">{requirement.current.toLocaleString()} / {requirement.target.toLocaleString()}</strong></div>
         <div className="progress" role="progressbar" aria-label={requirement.label} aria-valuemin={0} aria-valuemax={requirement.target} aria-valuenow={requirement.current}><i style={{ width: `${pct}%` }} /></div>
         <p>{pct >= 50 ? "거의 다 왔어요! " : "천천히 하나씩 해 봐요. "}{left ? `앞으로 ${left.toLocaleString()}만 더 채우면 열려요.` : ""}</p>
-        {requirement.floorDay ? <p className="muted">📅 걱정 마세요. 늦어도 D{requirement.floorDay}에는 모두에게 열려요.</p> : null}
+        {requirement.floorDay ? <p className="muted">걱정 마세요. 늦어도 D{requirement.floorDay}에는 모두에게 열려요.</p> : null}
       </div>
-      <Link className="btn" href="/s">✅ 오늘 할 일 하러 가기</Link>
+      <Link className="btn" href="/s"><Icon name="clipboard" size={20} /> 오늘 할 일 하러 가기</Link>
     </section>
   );
 }

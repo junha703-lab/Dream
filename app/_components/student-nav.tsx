@@ -4,10 +4,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { Icon, ROUTE_ICON } from "./icon.tsx";
 
 export type NavItem = { href: string; label: string; icon: string; next?: string };
 
 type Group = { key: string; label: string; short: string; icon: string; tone: string; hrefs: string[] };
+const GROUP_ICON: Record<string, string> = { work: "sail", money: "coins", life: "home", me: "sprout" };
+const iconOf = (item: NavItem) => (item.next ? "lock" : ROUTE_ICON[item.href] ?? "sparkle");
 const NAV_GROUPS: Group[] = [
   { key: "work", label: "일하기", short: "일하기", icon: "⛵", tone: "sea", hrefs: ["/s", "/s/jobs"] },
   { key: "money", label: "돈 관리", short: "돈", icon: "💰", tone: "sun", hrefs: ["/s/wallet", "/s/bank", "/s/bank-desk"] },
@@ -28,10 +31,10 @@ export function StudentSideNav({ items }: { items: NavItem[] }) {
         if (!list.length) return null;
         return (
           <div key={g.key} className={`side-group tone-${g.tone}`}>
-            <p className="side-group-title"><span aria-hidden="true">{g.icon}</span> {g.label}</p>
+            <p className="side-group-title">{g.label}</p>
             {list.map((item) => (
               <Link key={item.href} href={item.href} prefetch={false} className={`nav-link${item.next ? " nav-link--next" : ""}`} aria-current={path === item.href ? "page" : undefined}>
-                <span className="nav-icon" aria-hidden="true">{item.next ? "🔒" : item.icon}</span>
+                <span className="nav-icon"><Icon name={iconOf(item)} size={19} /></span>
                 <span className="nav-text">{item.label}{item.next ? <small>{item.next}</small> : null}</span>
               </Link>
             ))}
@@ -54,7 +57,7 @@ export function StudentBottomNav({ items }: { items: NavItem[] }) {
         const href = (list.some((i) => i.href === path) ? path : openOne?.href) ?? list[0]?.href ?? g.hrefs[0];
         return (
           <Link key={g.key} href={href} prefetch={false} className={`bottom-tab tone-${g.tone}${openOne ? "" : " bottom-tab--locked"}`} aria-current={current.key === g.key ? "page" : undefined}>
-            <span className="bottom-tab-icon" aria-hidden="true">{openOne ? g.icon : "🔒"}</span>
+            <span className="bottom-tab-icon"><Icon name={openOne ? GROUP_ICON[g.key] : "lock"} size={23} /></span>
             <span>{g.short}</span>
           </Link>
         );
@@ -78,14 +81,14 @@ export function StudentGroupTabs({ items }: { items: NavItem[] }) {
   return (
     <div className={`group-head tone-${g.tone}`}>
       <div className="group-title">
-        <span className="icon-tile" aria-hidden="true">{here && !here.next ? here.icon : g.icon}</span>
+        <span className="icon-tile"><Icon name={here ? iconOf(here) : GROUP_ICON[g.key]} size={30} stroke={2.2} /></span>
         <div><small>{g.label}</small><h1>{here?.label ?? g.label}</h1></div>
       </div>
       {list.length > 1 ? (
         <nav className="seg-tabs" aria-label={`${g.label} 메뉴`}>
           {list.map((item) => (
             <Link key={item.href} href={item.href} prefetch={false} className={`seg-tab${item.next ? " seg-tab--next" : ""}`} aria-current={path === item.href ? "page" : undefined} title={item.next}>
-              <span aria-hidden="true">{item.next ? "🔒" : item.icon}</span>{item.label}
+              <Icon name={iconOf(item)} size={18} />{item.label}
             </Link>
           ))}
         </nav>

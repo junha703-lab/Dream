@@ -4,6 +4,7 @@ import { roster } from "@/lib/server/services/teacher.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { createSeatsAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
+import { Icon } from "../../_components/icon.tsx";
 
 export default async function SeatsPage() {
   const { db, teacher } = await requireTeacher();
@@ -13,7 +14,7 @@ export default async function SeatsPage() {
   return (
     <>
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">🏠 집·자리</span><h1 style={{ fontSize: 22 }}>교실 자리와 주거비</h1>
+        <div className="card-title"><div><span className="eyebrow"><Icon name="home" size={16} /> 집·자리</span><h1 style={{ fontSize: 22 }}>교실 자리와 주거비</h1>
           <p className="muted">학생은 첫 저축을 하면(늦어도 D7) 집·자리 메뉴가 열리고, 빈 자리를 신청할 수 있어요. 주거비는 {ECONOMY.rentStartsWeek}주차 금요일 정산부터 나가요. 자리를 하나도 만들지 않으면 주거비 없이 운영돼요.</p></div></div>
         <div className="row">
           {Object.values(SEAT_KINDS).map((k) => <span key={k.label} className="pill pill--gray">{k.icon} {k.label} {won(k.rent)}/주</span>)}

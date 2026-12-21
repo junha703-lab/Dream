@@ -4,6 +4,7 @@ import { classReflections, classReport } from "@/lib/server/services/journey.ts"
 import { stageName } from "@/lib/odyssey/unlocks.ts";
 import { weeklyQuestion } from "@/lib/odyssey/journey.ts";
 import { FEATURES, FEATURE_INFO, PROGRAM_WEEKS } from "@/lib/odyssey/config.ts";
+import { Icon } from "../../_components/icon.tsx";
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
   const { db, teacher, voyage } = await requireTeacher();
@@ -14,7 +15,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <section className="card stack">
-        <div className="card-title" style={{ marginBottom: 0 }}><div><span className="eyebrow">📊 진행 리포트</span><h1 style={{ fontSize: 22 }}>우리 반은 지금 어디쯤일까요?</h1>
+        <div className="card-title" style={{ marginBottom: 0 }}><div><span className="eyebrow"><Icon name="chart" size={16} /> 진행 리포트</span><h1 style={{ fontSize: 22 }}>우리 반은 지금 어디쯤일까요?</h1>
           <p className="muted">순위가 아니라 번호 순서예요. 아직 해 보지 못한 경험이 있는 학생을 먼저 살펴보세요.</p></div>
           <Link className="btn btn--ghost btn--small" href="/t/report/cards">수료 카드 보기·인쇄</Link></div>
         {care.length ? (

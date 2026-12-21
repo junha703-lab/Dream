@@ -6,6 +6,7 @@ import { PROGRAM_DAYS } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { resolveFlagAction, setStartDateAction, settleAction } from "../actions.ts";
 import { ActionForm } from "../_components/action-form.tsx";
+import { Icon } from "../_components/icon.tsx";
 
 const WEEK_GUIDE = [
   "입장권 로그인 · PIN 만들기 · 직업 고르기 · 첫 기본업무 → 첫 월급, 지갑·은행·첫 저축",
@@ -24,11 +25,11 @@ export default async function TeacherToday() {
   ]);
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
-    counts.students === 0 ? { href: "/t/accounts", icon: "👥", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
-    pending.length + apps.length ? { href: "/t/review", icon: "✅", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 월급·보수가 바로 들어가요", tone: "coral" } : null,
-    seatReqs.length ? { href: "/t/seats", icon: "🪑", title: `자리 신청 ${seatReqs.length}건`, desc: "승인하면 학생이 자리를 옮겨요", tone: "sun" } : null,
-    weeks.length ? { href: "#settle", icon: "💰", title: "금요일 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
-    flags.length ? { href: "#flags", icon: "🔎", title: `살펴볼 학생 ${flags.length}건`, desc: "주거비·주급 문제를 확인해 주세요", tone: "violet" } : null,
+    counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
+    pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 월급·보수가 바로 들어가요", tone: "coral" } : null,
+    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "승인하면 학생이 자리를 옮겨요", tone: "sun" } : null,
+    weeks.length ? { href: "#settle", icon: "coins", title: "금요일 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
+    flags.length ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flags.length}건`, desc: "주거비·주급 문제를 확인해 주세요", tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
   return (
     <>
@@ -53,14 +54,14 @@ export default async function TeacherToday() {
       </section>
 
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">⚡ 지금 할 일</span><h2>{actions.length ? "눌러서 바로 처리해요" : "지금은 처리할 일이 없어요 👏"}</h2></div></div>
+        <div className="card-title"><div><span className="eyebrow"><Icon name="bolt" size={16} /> 지금 할 일</span><h2>{actions.length ? "눌러서 바로 처리해요" : "지금은 처리할 일이 없어요 👏"}</h2></div></div>
         {actions.length ? (
           <div className="todo-list">
             {actions.map((a) => (
               <Link key={a.title} href={a.href} className={`todo tone-${a.tone}`}>
-                <span className="todo-check" aria-hidden="true">{a.icon}</span>
+                <span className="todo-check"><Icon name={a.icon} size={22} /></span>
                 <span className="todo-text"><strong>{a.title}</strong><small>{a.desc}</small></span>
-                <span className="todo-go" aria-hidden="true">›</span>
+                <span className="todo-go"><Icon name="arrow" size={20} /></span>
               </Link>
             ))}
           </div>
@@ -68,15 +69,15 @@ export default async function TeacherToday() {
       </section>
 
       <div className="stat-row">
-        <Link className="stat" href="/t/accounts"><span className="stat-icon" aria-hidden="true">👥</span><strong>{counts.students}</strong><span>학생 계정</span></Link>
-        <Link className={`stat${counts.waitingFirstLogin ? " stat--alert" : ""}`} href="/t/accounts"><span className="stat-icon" aria-hidden="true">🎫</span><strong>{counts.waitingFirstLogin}</strong><span>아직 첫 로그인 전</span></Link>
-        <Link className={`stat${counts.noJob ? " stat--alert" : ""}`} href="/t/accounts"><span className="stat-icon" aria-hidden="true">🧭</span><strong>{counts.noJob}</strong><span>직업 고르기 전</span></Link>
-        <Link className={`stat${pending.length + apps.length ? " stat--alert" : ""}`} href="/t/review"><span className="stat-icon" aria-hidden="true">✅</span><strong>{pending.length + apps.length}</strong><span>확인 기다리는 업무</span></Link>
+        <Link className="stat" href="/t/accounts"><span className="stat-icon"><Icon name="users" size={22} /></span><strong>{counts.students}</strong><span>학생 계정</span></Link>
+        <Link className={`stat${counts.waitingFirstLogin ? " stat--alert" : ""}`} href="/t/accounts"><span className="stat-icon"><Icon name="ticket" size={22} /></span><strong>{counts.waitingFirstLogin}</strong><span>아직 첫 로그인 전</span></Link>
+        <Link className={`stat${counts.noJob ? " stat--alert" : ""}`} href="/t/accounts"><span className="stat-icon"><Icon name="compass" size={22} /></span><strong>{counts.noJob}</strong><span>직업 고르기 전</span></Link>
+        <Link className={`stat${pending.length + apps.length ? " stat--alert" : ""}`} href="/t/review"><span className="stat-icon"><Icon name="check" size={22} /></span><strong>{pending.length + apps.length}</strong><span>확인 기다리는 업무</span></Link>
       </div>
 
       {weeks.length ? (
         <section className="card stack" id="settle">
-          <div><span className="eyebrow">💰 금요일 정산</span><h2 style={{ fontSize: 19 }}>주급·저축 이자를 정산할 주가 있어요</h2></div>
+          <div><span className="eyebrow"><Icon name="coins" size={16} /> 금요일 정산</span><h2 style={{ fontSize: 19 }}>주급·저축 이자를 정산할 주가 있어요</h2></div>
           <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요.</p>
           {weeks.map((week) => (
             <ActionForm key={week} action={settleAction} inline confirm={`${week}주차를 정산할까요? 한 번만 할 수 있어요.`}>
@@ -88,7 +89,7 @@ export default async function TeacherToday() {
       ) : null}
 
       <section className="card" id="flags">
-        <div className="card-title"><div><span className="eyebrow">🔎 살펴볼 일</span><h2>학생 상황</h2></div></div>
+        <div className="card-title"><div><span className="eyebrow"><Icon name="search" size={16} /> 살펴볼 일</span><h2>학생 상황</h2></div></div>
         {flags.length ? flags.map((flag) => (
           <div key={flag.id} className="submission" style={{ marginBottom: 8 }}>
             <span>{flag.message}</span>

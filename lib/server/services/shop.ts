@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { shopItems, shopOrders, students } from "../db/schema.ts";
-import { checkBuy, checkItem, type ShopItemInput } from "../../odyssey/shop.ts";
+import { checkBuy, checkItem, iconText, type ShopItemInput } from "../../odyssey/shop.ts";
 import { classVoyage, openFeatures, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -47,7 +47,7 @@ export async function buyItem(db: Db, studentId: string, itemId: string, today: 
       const check = checkBuy(item, me?.cash ?? 0, bought?.n ?? 0);
       if (!check.ok) return check;
       const [order] = await tx.insert(shopOrders).values({ classId: student.classId, itemId, studentId, itemName: item.name, itemIcon: item.icon, price: item.price, week }).returning({ id: shopOrders.id });
-      await applyMoney(tx, { studentId, kind: "shop", cashDelta: -item.price, memo: `꿈 상점 · ${item.icon} ${item.name}`, idempotencyKey: `shop:${week}:${order.id}` });
+      await applyMoney(tx, { studentId, kind: "shop", cashDelta: -item.price, memo: `꿈 상점 · ${iconText(item.icon)} ${item.name}`, idempotencyKey: `shop:${week}:${order.id}` });
       await tx.update(shopItems).set({ stock: item.stock - 1, updatedAt: new Date() }).where(eq(shopItems.id, itemId));
       return { ok: true, name: item.name, icon: item.icon, price: item.price } as const;
     });
@@ -112,7 +112,7 @@ export async function refundOrder(db: Db, classId: string, orderId: string): Pro
     if (!order) return { ok: false, message: "구매 기록을 찾을 수 없어요." } as const;
     if (order.status !== "waiting") return { ok: false, message: "이미 건넸거나 돌려준 구매예요." } as const;
     await tx.update(shopOrders).set({ status: "refunded", handledAt: new Date() }).where(eq(shopOrders.id, orderId));
-    await applyMoney(tx, { studentId: order.studentId, kind: "shop_refund", cashDelta: order.price, memo: `꿈 상점 환불 · ${order.itemIcon} ${order.itemName}`, idempotencyKey: `shop-refund:${order.id}` });
+    await applyMoney(tx, { studentId: order.studentId, kind: "shop_refund", cashDelta: order.price, memo: `꿈 상점 환불 · ${iconText(order.itemIcon)} ${order.itemName}`, idempotencyKey: `shop-refund:${order.id}` });
     await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + 1`, updatedAt: new Date() }).where(eq(shopItems.id, order.itemId));
     return { ok: true, name: order.itemName } as const;
   });

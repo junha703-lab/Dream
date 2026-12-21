@@ -8,9 +8,32 @@ export const SHOP = {
   maxWeeklyLimit: 10,
   nameMax: 20,
   descriptionMax: 60,
-  /** 선생님이 상품 그림으로 고를 수 있는 것 */
-  icons: ["🍬", "🍭", "🍫", "🍪", "🍩", "🧁", "🍦", "🍡", "🥤", "🧃", "🍿", "🥨", "🍙", "🍓", "🎁", "✏️", "📒", "🎟️", "⭐", "🌙"],
+  /** 선생님이 상품 그림으로 고를 수 있는 것. 앞의 네 개(art:…)는 직접 그린 그림 */
+  icons: ["art:choco", "art:candy", "art:jelly", "art:snack", "🍬", "🍭", "🍫", "🍪", "🍩", "🧁", "🍦", "🍡", "🥤", "🧃", "🍿", "🥨", "🍙", "🍓", "🎁", "✏️", "📒", "🎟️", "⭐", "🌙"],
 } as const;
+
+/** 직접 그린 그림과, 글자로 적을 때(지갑 기록·확인 창) 대신 쓰는 이모지 */
+export const SHOP_ART: Record<string, { label: string; emoji: string }> = {
+  "art:choco": { label: "초콜릿", emoji: "🍫" },
+  "art:candy": { label: "사탕", emoji: "🍬" },
+  "art:jelly": { label: "젤리", emoji: "🐻" },
+  "art:snack": { label: "특식 과자", emoji: "🍪" },
+};
+
+/**
+ * 선생님이 누르면 입력 칸을 채워 주는 빠른 선택. 진열대에 바로 올라가지 않고, 선생님이 확인하고 "진열하기"를 눌러야 생긴다.
+ * 가격은 권장값(주급 1,000 · 주거비 400이라 한 주에 쓸 수 있는 돈은 600꿈 정도)
+ */
+export const SHOP_PRESETS = [
+  { key: "choco", name: "초콜릿", icon: "art:choco", description: "달콤하게 꿈 충전", price: 300, stock: 10, weeklyLimit: 1 },
+  { key: "candy", name: "사탕", icon: "art:candy", description: "입 안에서 반짝이는 작은 별", price: 200, stock: 15, weeklyLimit: 1 },
+  { key: "jelly", name: "젤리", icon: "art:jelly", description: "말랑말랑 달콤한 선물", price: 250, stock: 10, weeklyLimit: 1 },
+  { key: "snack", name: "특식 과자", icon: "art:snack", description: "특별한 날의 바삭한 선물", price: 500, stock: 5, weeklyLimit: 1 },
+] as const;
+
+export const isArtIcon = (icon: string) => icon.startsWith("art:");
+/** 글자 자리에 넣을 상품 그림(직접 그린 그림은 비슷한 이모지로) */
+export const iconText = (icon: string) => SHOP_ART[icon]?.emoji ?? icon;
 
 export type ShopItemInput = { name: string; icon: string; description: string; price: number; stock: number; weeklyLimit: number };
 type Check<T = object> = ({ ok: true } & T) | { ok: false; message: string };

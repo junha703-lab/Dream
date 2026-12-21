@@ -21,6 +21,7 @@ import {
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
+import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
@@ -463,7 +464,7 @@ export async function buyShopItemAction(_prev: FormState, form: FormData): Promi
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   revalidatePath("/t/shop");
-  return { ok: true, message: `${result.icon} ${josa(result.name, "을", "를")} 꿈보따리에 담았어요! 선생님께 교환권을 보여 주고 받아요.` };
+  return { ok: true, message: `${iconText(result.icon)} ${josa(result.name, "을", "를")} 꿈보따리에 담았어요! 선생님께 교환권을 보여 주고 받아요.` };
 }
 
 const shopInput = (form: FormData) => ({

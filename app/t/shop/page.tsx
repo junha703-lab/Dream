@@ -1,38 +1,14 @@
 // 꿈 상점(교사): 상품 진열·고치기·판매 멈춤, 기다리는 교환권 건네기·취소(환불).
 import { requireTeacher } from "@/lib/server/session.ts";
 import { shopBoard } from "@/lib/server/services/shop.ts";
-import { SHOP } from "@/lib/odyssey/shop.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { DreamBundle, StarField } from "../../_components/dream-art.tsx";
-import { giveShopOrdersAction, refundShopOrderAction, saveShopItemAction, toggleShopItemAction } from "../../actions.ts";
+import { ShopIcon } from "../../_components/shop-icon.tsx";
+import { giveShopOrdersAction, refundShopOrderAction, toggleShopItemAction } from "../../actions.ts";
+import { ItemForm } from "./item-form.tsx";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
 const when = (d: Date) => new Intl.DateTimeFormat("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" }).format(d);
-
-type ItemDefaults = { id?: string; name: string; icon: string; description: string; price: number; stock: number; weeklyLimit: number };
-
-function ItemFields({ item, submit }: { item: ItemDefaults; submit: string }) {
-  const key = item.id ?? "new";
-  return (
-    <ActionForm action={saveShopItemAction} className="stack">
-      {item.id ? <input type="hidden" name="itemId" value={item.id} /> : null}
-      <fieldset className="icon-pick">
-        <legend>그림</legend>
-        {SHOP.icons.map((icon) => (
-          <label key={icon} className="icon-chip"><input type="radio" name="icon" value={icon} defaultChecked={icon === item.icon} /><span>{icon}</span></label>
-        ))}
-      </fieldset>
-      <div className="shop-fields">
-        <label className="field"><span>이름</span><input className="input" name="name" defaultValue={item.name} maxLength={SHOP.nameMax} required placeholder="예: 초코바" id={`name-${key}`} /></label>
-        <label className="field"><span>한 줄 설명</span><input className="input" name="description" defaultValue={item.description} maxLength={SHOP.descriptionMax} placeholder="예: 든든한 꿈 충전" /></label>
-        <label className="field"><span>가격(꿈)</span><input className="input" type="number" name="price" defaultValue={item.price} min={SHOP.minPrice} max={SHOP.maxPrice} step={10} required /></label>
-        <label className="field"><span>남은 수량</span><input className="input" type="number" name="stock" defaultValue={item.stock} min={0} max={SHOP.maxStock} required /></label>
-        <label className="field"><span>한 사람 한 주에</span><input className="input" type="number" name="weeklyLimit" defaultValue={item.weeklyLimit} min={0} max={SHOP.maxWeeklyLimit} required /><small className="muted">0이면 제한 없음</small></label>
-      </div>
-      <button className="btn">{submit}</button>
-    </ActionForm>
-  );
-}
 
 export default async function TeacherShopPage() {
   const { db, teacher } = await requireTeacher();
@@ -59,7 +35,7 @@ export default async function TeacherShopPage() {
               <ul className="order-list">
                 {board.waiting.map((o) => (
                   <li key={o.id} className="order-row">
-                    <label><input type="checkbox" name="orderId" value={o.id} /> <span className="order-icon" aria-hidden="true">{o.itemIcon}</span> <b>{o.studentNumber}번 {o.studentName}</b> · {o.itemName} <small className="muted">{n(o.price)}꿈 · {when(o.createdAt)}</small></label>
+                    <label><input type="checkbox" name="orderId" value={o.id} /> <span className="order-icon"><ShopIcon icon={o.itemIcon} size={26} /></span> <b>{o.studentNumber}번 {o.studentName}</b> · {o.itemName} <small className="muted">{n(o.price)}꿈 · {when(o.createdAt)}</small></label>
                   </li>
                 ))}
               </ul>
@@ -70,7 +46,7 @@ export default async function TeacherShopPage() {
               <ul className="order-list">
                 {board.waiting.map((o) => (
                   <li key={o.id} className="list-row">
-                    <span>{o.itemIcon} {o.studentNumber}번 {o.studentName} · {o.itemName}</span>
+                    <span className="shop-admin-name"><ShopIcon icon={o.itemIcon} size={22} /> {o.studentNumber}번 {o.studentName} · {o.itemName}</span>
                     <ActionForm action={refundShopOrderAction} inline confirm={`${o.studentName} 학생의 ${o.itemName} 구매를 취소하고 ${n(o.price)}꿈을 돌려줄까요?`}>
                       <input type="hidden" name="orderId" value={o.id} />
                       <button className="btn btn--ghost btn--small">취소·환불</button>
@@ -86,7 +62,7 @@ export default async function TeacherShopPage() {
       <div className="grid-2">
         <section className="card stack">
           <div><span className="eyebrow">새 간식</span><h2>진열대에 올리기</h2><p className="muted">준비한 간식을 올리면 학생 메뉴에 꿈 상점이 생겨요. 모두 판매를 멈추면 다시 숨어요.</p></div>
-          <ItemFields item={{ name: "", icon: SHOP.icons[0], description: "", price: 300, stock: 10, weeklyLimit: 1 }} submit="진열하기" />
+          <ItemForm item={{ name: "", icon: "art:choco", description: "", price: 300, stock: 10, weeklyLimit: 1 }} submit="진열하기" presets />
         </section>
         <section className="card stack">
           <div><span className="eyebrow">가격 정하기 도움말</span><h2>💡 얼마가 알맞을까요?</h2></div>
@@ -106,7 +82,7 @@ export default async function TeacherShopPage() {
             {board.items.map((item) => (
               <li key={item.id} className={`shop-admin-item${item.active ? "" : " is-off"}`}>
                 <div className="list-row">
-                  <span className="shop-admin-name"><span className="order-icon" aria-hidden="true">{item.icon}</span> <b>{item.name}</b> <small className="muted">{n(item.price)}꿈 · 남은 {item.stock}개 · 팔린 {item.sold}개{item.weeklyLimit ? ` · 한 주 ${item.weeklyLimit}개` : ""}</small>{item.active ? null : <span className="pill pill--warn">판매 멈춤</span>}</span>
+                  <span className="shop-admin-name"><span className="order-icon"><ShopIcon icon={item.icon} size={30} /></span> <b>{item.name}</b> <small className="muted">{n(item.price)}꿈 · 남은 {item.stock}개 · 팔린 {item.sold}개{item.weeklyLimit ? ` · 한 주 ${item.weeklyLimit}개` : ""}</small>{item.active ? null : <span className="pill pill--warn">판매 멈춤</span>}</span>
                   <ActionForm action={toggleShopItemAction} inline>
                     <input type="hidden" name="itemId" value={item.id} />
                     <input type="hidden" name="active" value={item.active ? "0" : "1"} />
@@ -115,7 +91,7 @@ export default async function TeacherShopPage() {
                 </div>
                 <details className="shop-details">
                   <summary>고치기 · 수량 채우기</summary>
-                  <ItemFields item={item} submit="저장하기" />
+                  <ItemForm item={{ id: item.id, name: item.name, icon: item.icon, description: item.description, price: item.price, stock: item.stock, weeklyLimit: item.weeklyLimit }} submit="저장하기" />
                 </details>
               </li>
             ))}
@@ -128,7 +104,7 @@ export default async function TeacherShopPage() {
           <div><span className="eyebrow">지난 기록</span><h2>건넨·취소한 교환권</h2></div>
           <ul className="order-list">
             {board.done.map((o) => (
-              <li key={o.id} className="list-row"><span>{o.itemIcon} {o.studentNumber}번 {o.studentName} · {o.itemName} <small className="muted">{n(o.price)}꿈</small></span><small className="muted">{o.status === "given" ? "건넴" : "취소·환불"} · {o.handledAt ? when(o.handledAt) : ""}</small></li>
+              <li key={o.id} className="list-row"><span className="shop-admin-name"><ShopIcon icon={o.itemIcon} size={22} /> {o.studentNumber}번 {o.studentName} · {o.itemName} <small className="muted">{n(o.price)}꿈</small></span><small className="muted">{o.status === "given" ? "건넴" : "취소·환불"} · {o.handledAt ? when(o.handledAt) : ""}</small></li>
             ))}
           </ul>
         </section>

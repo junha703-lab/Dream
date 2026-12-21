@@ -6,6 +6,8 @@ import { createPortal } from "react-dom";
 import { buyShopItemAction, type FormState } from "../../actions.ts";
 import { DreamBundle } from "../../_components/dream-art.tsx";
 import { josa } from "@/lib/odyssey/config.ts";
+import { iconText } from "@/lib/odyssey/shop.ts";
+import { ShopIcon } from "../../_components/shop-icon.tsx";
 
 export function BuyButton({ itemId, icon, name, price, disabledReason, hint }: { itemId: string; icon: string; name: string; price: number; disabledReason: string | null; hint: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(buyShopItemAction, {});
@@ -13,7 +15,7 @@ export function BuyButton({ itemId, icon, name, price, disabledReason, hint }: {
   const [dismissed, setDismissed] = useState<FormState | null>(null);
   const shown = state.message && dismissed !== state ? state : null;
   return (
-    <form action={action} onSubmit={(e) => { if (!window.confirm(`${icon} ${josa(name, "을", "를")} ${price.toLocaleString("ko-KR")}꿈에 살까요?\n${hint}`)) e.preventDefault(); }}>
+    <form action={action} onSubmit={(e) => { if (!window.confirm(`${iconText(icon)} ${josa(name, "을", "를")} ${price.toLocaleString("ko-KR")}꿈에 살까요?\n${hint}`)) e.preventDefault(); }}>
       <input type="hidden" name="itemId" value={itemId} />
       <button className="shop-buy" disabled={pending || Boolean(disabledReason)}>
         {pending ? "담는 중…" : disabledReason ?? <>꿈보따리에 담기</>}
@@ -22,7 +24,7 @@ export function BuyButton({ itemId, icon, name, price, disabledReason, hint }: {
       {shown?.ok ? createPortal(
         <div className="shop-pop" role="dialog" aria-modal="true" aria-label="샀어요">
           <div className="shop-pop-card">
-            <div className="shop-pop-art"><DreamBundle size={210} uid={`pop-${itemId}`} /><span className="shop-pop-item" aria-hidden="true">{icon}</span></div>
+            <div className="shop-pop-art"><DreamBundle size={210} uid={`pop-${itemId}`} /><span className="shop-pop-item"><ShopIcon icon={icon} size={54} /></span></div>
             <h2>꿈보따리에 담았어요!</h2>
             <p>{shown.message}</p>
             <button type="button" className="shop-buy" onClick={() => setDismissed(state)}>좋아요</button>

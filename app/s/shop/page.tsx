@@ -6,6 +6,7 @@ import { shopView } from "@/lib/server/services/shop.ts";
 import { afterBuyHint, checkBuy } from "@/lib/odyssey/shop.ts";
 import { ECONOMY } from "@/lib/odyssey/config.ts";
 import { DreamBundle, Moon, StarField } from "../../_components/dream-art.tsx";
+import { ShopIcon } from "../../_components/shop-icon.tsx";
 import { BuyButton } from "./buy-button.tsx";
 
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -52,7 +53,7 @@ export default async function ShopPage() {
           <div className="ticket-row">
             {view.waiting.map((o) => (
               <div key={o.id} className="dream-ticket">
-                <span className="ticket-icon" aria-hidden="true">{o.itemIcon}</span>
+                <span className="ticket-icon"><ShopIcon icon={o.itemIcon} size={42} /></span>
                 <div><b>{o.itemName}</b><small>{when(o.createdAt)} · {n(o.price)}꿈</small></div>
                 <span className="ticket-stamp">교환권</span>
               </div>
@@ -73,7 +74,7 @@ export default async function ShopPage() {
                 : `${n(item.price - student.cash)}꿈 더 모아요`;
               return (
                 <article key={item.id} className={`shop-card${item.stock <= 0 ? " is-soldout" : ""}`} style={{ animationDelay: `${i * 60}ms` }}>
-                  <div className="shop-orb"><span aria-hidden="true">{item.icon}</span></div>
+                  <div className="shop-orb"><span className="shop-orb-art"><ShopIcon icon={item.icon} size={60} /></span></div>
                   <h3>{item.name}</h3>
                   {item.description ? <p className="shop-desc">{item.description}</p> : null}
                   <p className="shop-price"><span aria-hidden="true">⭐</span> {n(item.price)}<small>꿈</small></p>
@@ -109,7 +110,7 @@ export default async function ShopPage() {
           <h2 className="dream-title">📜 지난 구매</h2>
           <ul className="dream-history">
             {view.history.map((o) => (
-              <li key={o.id}><span aria-hidden="true">{o.itemIcon}</span> {o.itemName} <small>{when(o.createdAt)} · {n(o.price)}꿈 · {o.status === "given" ? "받았어요" : "취소하고 꿈을 돌려받았어요"}</small></li>
+              <li key={o.id}><ShopIcon icon={o.itemIcon} size={24} /> {o.itemName} <small>{when(o.createdAt)} · {n(o.price)}꿈 · {o.status === "given" ? "받았어요" : "취소하고 꿈을 돌려받았어요"}</small></li>
             ))}
           </ul>
         </section>

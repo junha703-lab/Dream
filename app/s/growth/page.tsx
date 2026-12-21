@@ -20,7 +20,7 @@ export default async function GrowthPage() {
   return (
     <>
       <section className="card stack">
-        <div><span className="eyebrow">🧩 나의 역량</span><h1 style={{ fontSize: 22 }}>여러 일을 해 보며 쌓인 나의 힘</h1>
+        <div><h2 className="page-lead">여러 일을 해 보며 쌓인 나의 힘</h2>
           <p className="muted">친구와 비교하는 점수가 아니에요. 내가 어떤 힘을 자주 썼는지 보여 주는 나만의 지도예요.</p></div>
         {max > 0 ? (
           <>

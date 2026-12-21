@@ -1,20 +1,36 @@
 "use client";
+// 교사 메뉴. 넓은 화면은 왼쪽 세로 메뉴(묶음 제목·아이콘·처리할 건수), 좁은 화면은 위쪽 가로 탭.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const ITEMS = [
-  { href: "/t", label: "오늘" }, { href: "/t/review", label: "업무 확인" }, { href: "/t/jobs", label: "공고" }, { href: "/t/seats", label: "자리" }, { href: "/t/community", label: "공동체" }, { href: "/t/report", label: "리포트" }, { href: "/t/accounts", label: "학생 계정" }, { href: "/t/settings", label: "학급 설정" },
+const GROUPS = [
+  { title: "오늘", items: [{ href: "/t", label: "오늘 할 일", icon: "📋" }, { href: "/t/review", label: "업무 확인", icon: "✅" }] },
+  { title: "학급 운영", items: [{ href: "/t/jobs", label: "일자리 공고", icon: "🧭" }, { href: "/t/seats", label: "집·자리", icon: "🪑" }, { href: "/t/community", label: "공동체기금", icon: "🤝" }] },
+  { title: "살펴보기", items: [{ href: "/t/report", label: "진행 리포트", icon: "📊" }] },
+  { title: "관리", items: [{ href: "/t/accounts", label: "학생 계정", icon: "👥" }, { href: "/t/settings", label: "학급 설정", icon: "⚙️" }] },
 ];
 
-export function TeacherNav({ pending, seatRequests }: { pending: number; seatRequests: number }) {
+export function TeacherNav({ pending, seatRequests, variant }: { pending: number; seatRequests: number; variant: "side" | "top" }) {
   const path = usePathname();
+  const count = (href: string) => (href === "/t/review" ? pending : href === "/t/seats" ? seatRequests : 0);
+  const link = (item: { href: string; label: string; icon: string }) => {
+    const n = count(item.href);
+    return (
+      <Link key={item.href} href={item.href} prefetch={false} className="nav-link" aria-current={(item.href === "/t" ? path === "/t" : path.startsWith(item.href)) ? "page" : undefined}>
+        <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+        <span className="nav-text">{item.label}</span>
+        {n ? <span className="count-badge" aria-label={`${n}건 기다림`}>{n}</span> : null}
+      </Link>
+    );
+  };
+  if (variant === "top") return <nav className="teacher-tabs" aria-label="교사 메뉴">{GROUPS.flatMap((g) => g.items).map(link)}</nav>;
   return (
-    <nav aria-label="교사 메뉴">
-      {ITEMS.map((item) => (
-        <Link key={item.href} href={item.href} prefetch={false} className="nav-link" aria-current={(item.href === "/t" ? path === "/t" : path.startsWith(item.href)) ? "page" : undefined}>
-          {item.label}{item.href === "/t/review" && pending ? <span className="pill pill--sun">{pending}</span> : null}
-          {item.href === "/t/seats" && seatRequests ? <span className="pill pill--sun">{seatRequests}</span> : null}
-        </Link>
+    <nav className="side-groups" aria-label="교사 메뉴">
+      {GROUPS.map((g) => (
+        <div key={g.title} className="side-group tone-sea">
+          <p className="side-group-title">{g.title}</p>
+          {g.items.map(link)}
+        </div>
       ))}
     </nav>
   );

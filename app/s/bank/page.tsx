@@ -12,10 +12,10 @@ export default async function BankPage() {
   return (
     <>
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">🏦 우리 반 은행</span><h2>번 돈의 일부를 저축해 보세요</h2></div></div>
-        <div className="grid-2">
-          <div><span className="muted">현금</span><p className="big-number">{won(student.cash)}</p></div>
-          <div><span className="muted">저축</span><p className="big-number">{won(student.savings)}</p></div>
+        <div className="card-title"><div><h2 className="page-lead">번 돈의 일부를 저축해 보세요</h2></div></div>
+        <div className="money-pair">
+          <div className="money-box tone-sun"><span aria-hidden="true">👛</span><div><small>현금</small><strong className="money">{won(student.cash)}</strong></div></div>
+          <div className="money-box tone-leaf"><span aria-hidden="true">🐷</span><div><small>저축</small><strong className="money">{won(student.savings)}</strong></div></div>
         </div>
         <p className="muted" style={{ marginTop: 8 }}>저축에는 매주 금요일 {Math.round(ECONOMY.weeklyInterestRate * 100)}% 이자가 붙어요.</p>
       </section>

@@ -18,7 +18,7 @@ export default async function JobsPage() {
   return (
     <>
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">🧭 일자리 공고</span><h1 style={{ fontSize: 22 }}>다른 직업의 일에도 도전해 보세요</h1>
+        <div className="card-title"><div><h2 className="page-lead">다른 직업의 일에도 도전해 보세요</h2>
           <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 한 번에 {POSTING.maxActivePerStudent}개까지 맡을 수 있어요.</p></div></div>
         {closedDay ? <p className="notice notice--info">{closedDay}</p> : null}
       </section>

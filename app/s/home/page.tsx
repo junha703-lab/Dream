@@ -19,7 +19,7 @@ export default async function HomePage() {
   return (
     <>
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">🏠 집·자리</span><h1 style={{ fontSize: 22 }}>내가 지내는 자리</h1></div></div>
+        <div className="card-title"><div><h2 className="page-lead">내가 지내는 자리</h2></div></div>
         {map.mine ? (
           <div className="grid-2">
             <div><span className="muted">내 자리</span><p className="big-number">{kindInfo(map.mine.kind).icon} {map.mine.label}</p><p className="muted">{kindInfo(map.mine.kind).label}</p></div>

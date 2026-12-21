@@ -13,7 +13,7 @@ export function BankForm({ kind, max }: { kind: "save" | "withdraw"; max: number
   const label = kind === "save" ? "저축하기" : "찾기";
   return (
     <form action={action} className="card stack">
-      <div><span className="eyebrow">{kind === "save" ? "현금 → 저축" : "저축 → 현금"}</span><h2 style={{ fontSize: 19 }}>{kind === "save" ? "저축하기" : "저축한 돈 찾기"}</h2></div>
+      <div><span className="eyebrow">{kind === "save" ? "현금 → 저축" : "저축 → 현금"}</span><h2>{kind === "save" ? "🐷 저축하기" : "💸 저축한 돈 찾기"}</h2></div>
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="amount" value={amount} />
       {options.length ? (

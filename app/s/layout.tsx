@@ -7,7 +7,7 @@ import { BADGE_INFO, badgeFor } from "@/lib/odyssey/badges.ts";
 import { unseenBadges } from "@/lib/server/services/growth.ts";
 import { voyageLabel } from "@/lib/odyssey/calendar.ts";
 import { logoutAction } from "../actions.ts";
-import { StudentNav, type NavItem } from "../_components/student-nav.tsx";
+import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
 
 export const dynamic = "force-dynamic";
@@ -35,28 +35,33 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
   return (
     <div className="app-shell">
-      <aside className="side-nav" aria-label="학생 메뉴">
-        <div className="side-brand"><b>F</b>FUTURE ODYSSEY</div>
-        <StudentNav items={items} variant="side" />
-        <div className="side-foot">
-          <div className="card" style={{ padding: 14 }}>
+      <aside className="side-nav">
+        <div className="side-brand"><b>F</b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>
+        <div className="me-card">
+          <span className="me-job" aria-hidden="true">{student.jobIcon ?? "🙂"}</span>
+          <div>
             <strong>{student.name}{badge ? <span title={`대표 배지: ${badge.name}`}> {badge.icon}</span> : null}</strong>
-            <p className="muted">{student.jobIcon} {student.jobTitle} · {stageName(stage)}</p>
-            {open.has("wallet") ? <p className="money" style={{ marginTop: 6 }}>{won(student.cash)}</p> : null}
+            <small>{student.jobTitle ?? "직업 고르기 전"} · {stage}단계 {stageName(stage)}</small>
           </div>
-          <form action={logoutAction}><button className="btn btn--ghost btn--wide">로그아웃</button></form>
         </div>
+        <StudentSideNav items={items} />
+        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide">로그아웃</button></form>
       </aside>
-      <div>
-        <main className="main">
-          <div className="topbar">
-            <span className="voyage-chip">🧭 {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
+      <div className="main-col">
+        <header className="topbar">
+          <span className="voyage-chip">🧭 {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
+          <div className="topbar-right">
+            {open.has("wallet") ? <span className="money-chip" title="지금 가진 현금">💰 {won(student.cash)}</span> : null}
+            <span className="who-chip">{student.jobIcon} {student.name}</span>
             <form action={logoutAction} className="mobile-logout"><button className="btn btn--ghost btn--small">로그아웃</button></form>
           </div>
+        </header>
+        <StudentMain>
+          <StudentGroupTabs items={items} />
           {children}
-        </main>
+        </StudentMain>
       </div>
-      <nav className="bottom-nav" aria-label="학생 메뉴"><StudentNav items={items.filter((i) => !i.next)} variant="bottom" /></nav>
+      <StudentBottomNav items={items} />
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}
       <UnlockCelebration key={unseen.map((u) => u.key).join()} unlocks={unseen} badges={newBadges} />
     </div>

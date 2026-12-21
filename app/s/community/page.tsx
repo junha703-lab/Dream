@@ -16,7 +16,7 @@ export default async function CommunityPage() {
     return (
       <section className="card locked-page">
         <span className="lock-icon" aria-hidden="true">🤝</span>
-        <h1 style={{ fontSize: 22 }}>우리 반 목표를 정하고 있어요</h1>
+        <h2 className="page-lead">우리 반 목표를 정하고 있어요</h2>
         <p className="muted">선생님이 함께 이룰 목표를 정하면 여기에 나와요. 어떤 목표가 좋을지 친구들과 이야기해 보세요.</p>
       </section>
     );
@@ -26,7 +26,7 @@ export default async function CommunityPage() {
   return (
     <>
       <section className="card stack">
-        <div><span className="eyebrow">🤝 공동체기금</span><h1 style={{ fontSize: 24 }}>{goal.title}</h1><p className="muted">{goal.description}</p></div>
+        <div><span className="eyebrow">🤝 공동체기금</span><h2 className="page-lead">{goal.title}</h2><p className="muted">{goal.description}</p></div>
         {active ? (
           <>
             <GoalProgress total={goal.total} target={goal.targetAmount} joined={goal.joined} members={goal.members} minDonations={goal.minDonations} />

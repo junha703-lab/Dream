@@ -20,7 +20,7 @@ export default async function MyRoomPage() {
   return (
     <>
       <section className="card stack">
-        <div><span className="eyebrow">🛋️ 마이룸</span><h1 style={{ fontSize: 22 }}>{student.name}님의 방</h1>
+        <div><h2 className="page-lead">{student.name}님의 방</h2>
           <p className="muted">소품은 돈을 쓰지 않고, 저축이 목표에 닿을 때마다 열려요. 한 번 열린 소품은 저축을 찾아도 그대로 있어요.</p></div>
         <RoomScene look={look} hair={student.avatarHair} badgeIcon={badge?.icon ?? null} label={`내 방: ${placed}`} />
         <p className="notice notice--info">{next ? <>다음 소품은 <strong>{josa(next.name, "이에요", "예요")}</strong>. 저축이 {won(next.required)}에 닿으면 열려요. (가장 많았을 때 {won(best)})</> : "모든 소품을 열었어요!"}</p>

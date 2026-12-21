@@ -16,7 +16,7 @@ export default async function BadgesPage() {
   return (
     <>
       <section className="card stack">
-        <div><span className="eyebrow">🎖️ 배지</span><h1 style={{ fontSize: 22 }}>내가 해 본 일이 배지로 남아요</h1>
+        <div><h2 className="page-lead">내가 해 본 일이 배지로 남아요</h2>
           <p className="muted">배지는 등급이 아니라 경험의 기록이에요. 마음에 드는 배지를 대표 배지로 고르면 내 이름 옆에 보여요.</p></div>
         {mine.length ? (
           <div className="badge-grid">

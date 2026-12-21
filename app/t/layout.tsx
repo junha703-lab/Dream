@@ -13,13 +13,26 @@ export default async function TeacherLayout({ children }: { children: ReactNode 
   const [tasks, apps, seatReqs] = await Promise.all([pendingSubmissions(db, teacher.classId), pendingApplications(db, teacher.classId), pendingSeatRequests(db, teacher.classId)]);
   const pending = tasks.length + apps.length;
   return (
-    <div>
-      <header className="teacher-top">
-        <div className="side-brand" style={{ padding: 0 }}><b>F</b><span>{teacher.className}<small className="muted" style={{ display: "block", letterSpacing: 0 }}>학급코드 {teacher.classCode} · {voyageLabel(voyage)}</small></span></div>
-        <TeacherNav pending={pending} seatRequests={seatReqs.length} />
-        <form action={logoutAction}><button className="btn btn--ghost btn--small">로그아웃</button></form>
-      </header>
-      <main className="teacher-main">{children}</main>
+    <div className="app-shell teacher-shell">
+      <aside className="side-nav">
+        <div className="side-brand"><b>F</b><span>미래탐험대<small>선생님 화면</small></span></div>
+        <div className="me-card">
+          <span className="me-job" aria-hidden="true">🏫</span>
+          <div><strong>{teacher.className}</strong><small>학급코드 {teacher.classCode}<br />{voyageLabel(voyage)}</small></div>
+        </div>
+        <TeacherNav pending={pending} seatRequests={seatReqs.length} variant="side" />
+        <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide">로그아웃</button></form>
+      </aside>
+      <div className="main-col">
+        <header className="teacher-top">
+          <div className="teacher-top-row">
+            <div className="side-brand"><b>F</b><span>{teacher.className}<small>학급코드 {teacher.classCode} · {voyageLabel(voyage)}</small></span></div>
+            <form action={logoutAction}><button className="btn btn--ghost btn--small">로그아웃</button></form>
+          </div>
+          <TeacherNav pending={pending} seatRequests={seatReqs.length} variant="top" />
+        </header>
+        <main className="teacher-main">{children}</main>
+      </div>
     </div>
   );
 }

@@ -15,7 +15,7 @@ export default async function BankDeskPage() {
   return (
     <>
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">🏦 은행원 창구</span><h1 style={{ fontSize: 22 }}>우리 반 은행 장부</h1>
+        <div className="card-title"><div><h2 className="page-lead">우리 반 은행 장부</h2>
           <p className="muted">친구 한 명 한 명의 돈은 비밀이에요. 은행원은 반 전체 합계를 보고 은행이 잘 돌아가는지 살펴요.</p></div></div>
         <div className="grid-2">
           <div><span className="muted">우리 반 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p></div>

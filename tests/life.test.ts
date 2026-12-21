@@ -79,8 +79,8 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   assert.equal((await requestSeat(db, a, window1.id)).ok, false, "집·자리가 열리기 전에는 신청 불가");
   await setFeature(db, classId, a, "housing", true);
   await setFeature(db, classId, b, "housing", true);
-  assert.equal((await requestSeat(db, a, window1.id)).ok, false, "선점비(1,000꿈)가 없으면 신청 불가");
-  for (const id of [a, b]) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1200 }));
+  assert.equal((await requestSeat(db, a, window1.id)).ok, false, "선점비(1,500꿈)가 없으면 신청 불가");
+  for (const id of [a, b]) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1600 }));
   assert.ok((await requestSeat(db, a, window1.id)).ok);
   assert.ok((await requestSeat(db, b, window1.id)).ok);
   const [first, second] = await pendingSeatRequests(db, classId);
@@ -104,12 +104,12 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   for (const id of ids) await confirmTask(db, teacher, id, 8);
   assert.ok((await settle(db, teacher, 2, day(12))).ok);
   const rentOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "rent").map((t) => t.cashDelta);
-  assert.deepEqual(await rentOf(a), [-300], "주거비(세금)는 어느 자리든 300");
-  assert.deepEqual(await rentOf(b), [-300], "주거비(세금)는 어느 자리든 300");
+  assert.deepEqual(await rentOf(a), [-400], "주거비(세금)는 어느 자리든 400");
+  assert.deepEqual(await rentOf(b), [-400], "주거비(세금)는 어느 자리든 400");
   const feeOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "seat_fee").map((t) => t.cashDelta);
-  assert.deepEqual(await feeOf(a), [-1000], "신청해서 옮긴 학생만 선점비");
+  assert.deepEqual(await feeOf(a), [-1500], "신청해서 옮긴 학생만 선점비");
   assert.deepEqual(await feeOf(b), [], "선생님이 바로 앉힌 학생은 선점비 없음");
-  assert.deepEqual(await classTaxTotals(db, classId), { rent: 600, seatFee: 1000 });
+  assert.deepEqual(await classTaxTotals(db, classId), { rent: 800, seatFee: 1500 });
   assert.deepEqual(await rentOf(c), []);
   assert.ok((await openFlags(db, classId)).some((f) => f.kind === "no_seat" && f.studentId === c));
 });
@@ -177,7 +177,7 @@ test("교실 배치도로 자리 만들기: 학생이 앉아 있으면 바꾸지
   assert.ok((await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET)).ok, "빈 자리만 있으면 새 배치로 바꿈");
   const list = await classSeats(db, classId);
   assert.equal(list.length, 13);
-  assert.equal(list.find((s) => s.label === "3줄 2번")?.rent, 300, "뒷줄도 주거비는 같음");
+  assert.equal(list.find((s) => s.label === "3줄 2번")?.rent, 400, "뒷줄도 주거비는 같음");
   assert.equal(list[0].label, "1줄 1번");
   assert.ok((await assignSeat(db, classId, list[0].id, ids[0])).ok);
   const blocked = await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET.slice(0, 3));
@@ -194,12 +194,12 @@ test("자리 맞바꾸기: 두 학생이 서로의 자리를 예약하면 정산
   assert.ok((await assignSeat(db, classId, front.id, a)).ok);
   assert.ok((await assignSeat(db, classId, back.id, b)).ok);
   for (const id of ids) await setFeature(db, classId, id, "housing", true);
-  for (const id of ids) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1000 }));
+  for (const id of ids) await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: id, kind: "adjustment", cashDelta: 1500 }));
   // 앉아 있는 자리는 바로 신청할 수 없으므로, 선생님 확인 흐름을 거친 예약을 직접 만든다
   const { seatRequests } = await import("../lib/server/db/schema.ts");
   await db.insert(seatRequests).values([{ classId, studentId: a, seatId: back.id, status: "reserved" }, { classId, studentId: b, seatId: front.id, status: "reserved" }]);
   assert.deepEqual(await applySeatMoves(db, classId), { moved: 2, returned: 0 });
-  assert.equal((await getStudent(db, a))!.cash, 0, "선점비 1,000꿈");
+  assert.equal((await getStudent(db, a))!.cash, 0, "선점비 1,500꿈");
   const after = await classSeats(db, classId);
   assert.equal(after.find((s) => s.id === back.id)?.occupantId, a);
   assert.equal(after.find((s) => s.id === front.id)?.occupantId, b);

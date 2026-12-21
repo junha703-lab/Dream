@@ -23,8 +23,8 @@ test("마이룸 소품: 저축 기준, 자리마다 하나, 기본 소품으로 
   assert.equal(roomLook([{ slot: "floor", itemKey: "rug" }]).floor, "rug");
   assert.deepEqual(roomLook([{ slot: "wall", itemKey: "rug" }, { slot: "decor", itemKey: "없는것" }]), basic, "맞지 않는 값은 무시");
   assert.equal(nextRoomItem(0)?.key, "plant");
-  assert.equal(nextRoomItem(3000)?.key, "wall_nature", "마이룸이 열린 뒤에도 다음 목표가 남아 있음");
-  assert.equal(nextRoomItem(4000), null);
+  assert.equal(nextRoomItem(ECONOMY.myRoomSavingGoal)?.key, "rug", "마이룸이 열린 뒤에도 다음 목표가 남아 있음");
+  assert.equal(nextRoomItem(5000), null);
   assert.ok(ROOM_ITEMS.every((i) => i.slot in ROOM_SLOTS));
   assert.equal(new Set(ROOM_ITEMS.map((i) => i.key)).size, ROOM_ITEMS.length);
 });
@@ -63,7 +63,7 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" })).ok, "캐릭터 꾸미기는 첫날부터");
   await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
-  assert.ok((await saveMoney(db, a, ECONOMY.myRoomSavingGoal, day(17))).ok);
+  assert.ok((await saveMoney(db, a, 4000, day(17))).ok);
   assert.ok(openFeatures(await unlockRows(db, a)).has("my_room"));
 
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok);
@@ -79,7 +79,7 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await toggleRoomItem(db, a, "rug")).ok);
   assert.ok((await withdrawMoney(db, a, 2500)).ok);
   const after = await myRoom(db, a);
-  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 3000);
+  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 4000);
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok, "이미 열린 소품은 계속 쓸 수 있음");
   assert.deepEqual((await myRoom(db, b)).look, roomLook([]), "다른 학생 방은 그대로");
 

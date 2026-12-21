@@ -20,8 +20,8 @@ test("이번 주 생각·주급·살펴볼 점 규칙", () => {
   assert.equal(weeklyQuestion(99), WEEKLY_QUESTIONS[5]);
   assert.ok(checkReflection("인터뷰가 재미있었다", "sailing").ok);
   for (const [body, phase] of [["짧다", "sailing"], ["가".repeat(201), "sailing"], ["충분히 긴 생각", "before"], ["충분히 긴 생각", "finished"]] as const) assert.equal(checkReflection(body, phase).ok, false);
-  assert.ok(checkSalary(400).ok && checkSalary(1600).ok);
-  for (const n of [300, 1700, 850, NaN, 800.5]) assert.equal(checkSalary(n).ok, false);
+  assert.ok(checkSalary(500).ok && checkSalary(2000).ok);
+  for (const n of [400, 2100, 850, NaN, 1000.5]) assert.equal(checkSalary(n).ok, false);
   const base = { phase: "sailing" as const, day: 17, firstLogin: false, hasJob: true, tasksThisWeek: 0, postings: 0, saved: false };
   assert.deepEqual(careSignals(base), ["이번 주 업무 없음", "저축 경험 전", "공고 경험 전"]);
   assert.deepEqual(careSignals({ ...base, day: 1 }), [], "주 초에는 재촉하지 않음");
@@ -83,13 +83,13 @@ test("친구 확인: 부탁받은 친구만, 한 번만 확인하고 첫 월급�
 test("직업별 주급: 우리 반만, 다음 정산부터", async () => {
   const { db, classId, teacher, ids: [a, b] } = await setup(["reporter", "designer"]);
   assert.equal((await setSalaries(db, classId, { reporter: 1000, designer: 99999 })).ok, false);
-  assert.equal((await classSalaries(db, classId)).find((j) => j.code === "reporter")?.salary, 800, "하나라도 틀리면 아무것도 바꾸지 않음");
+  assert.equal((await classSalaries(db, classId)).find((j) => j.code === "reporter")?.salary, 1000, "하나라도 틀리면 아무것도 바꾸지 않음");
   assert.ok((await setSalaries(db, classId, { reporter: 1000 })).ok);
   assert.ok((await setSalaries(db, classId, { reporter: 1200 })).ok);
   assert.equal((await getStudent(db, a))?.salary, 1200);
-  assert.equal((await getStudent(db, b))?.salary, 800);
+  assert.equal((await getStudent(db, b))?.salary, 1000);
   const other = await createClassWithTeacher(db, { classCode: "604", className: "6학년 4반", teacherName: "담임", pin: "1357" });
-  assert.equal((await classSalaries(db, other.classId)).find((j) => j.code === "reporter")?.salary, 800);
+  assert.equal((await classSalaries(db, other.classId)).find((j) => j.code === "reporter")?.salary, 1000);
   assert.ok((await submitTask(db, a, { taskKey: "reporter_interview", summary: "인터뷰를 했어요" }, day(9))).ok);
   const [sub] = await pendingSubmissions(db, classId);
   await reviewSubmission(db, teacher, sub.id, "confirm", "", day(9));

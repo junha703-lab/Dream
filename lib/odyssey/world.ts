@@ -9,15 +9,15 @@ export type RoomSlot = keyof typeof ROOM_SLOTS;
 /** 소품은 사지 않는다. 저축이 이 금액에 닿으면 열리고, 나중에 돈을 찾아도 그대로 남는다. */
 export const ROOM_ITEMS = [
   { key: "wall_basic", name: "밝은 벽지", slot: "wall", required: 0, icon: "🌤️" },
-  { key: "wall_nature", name: "숲빛 벽지", slot: "wall", required: 4000, icon: "🌿" },
+  { key: "wall_nature", name: "숲빛 벽지", slot: "wall", required: 5000, icon: "🌿" },
   { key: "floor_basic", name: "포근한 바닥", slot: "floor", required: 0, icon: "🟫" },
-  { key: "rug", name: "포근한 러그", slot: "floor", required: 2000, icon: "🟣" },
+  { key: "rug", name: "포근한 러그", slot: "floor", required: 2500, icon: "🟣" },
   { key: "desk_basic", name: "나의 책상", slot: "desk", required: 0, icon: "✏️" },
-  { key: "digital_desk", name: "디지털 작업대", slot: "desk", required: 3000, icon: "💻" },
+  { key: "digital_desk", name: "디지털 작업대", slot: "desk", required: 3500, icon: "💻" },
   { key: "stool_basic", name: "동그란 의자", slot: "chair", required: 0, icon: "🪑" },
-  { key: "chair_reading", name: "독서 의자", slot: "chair", required: 2000, icon: "📖" },
-  { key: "bookshelf", name: "원목 책장", slot: "large", required: 3000, icon: "📚" },
-  { key: "maker_shelf", name: "메이커 공구함", slot: "large", required: 3000, icon: "🧰" },
+  { key: "chair_reading", name: "독서 의자", slot: "chair", required: 2500, icon: "📖" },
+  { key: "bookshelf", name: "원목 책장", slot: "large", required: 3500, icon: "📚" },
+  { key: "maker_shelf", name: "메이커 공구함", slot: "large", required: 3500, icon: "🧰" },
   { key: "plant", name: "초록 화분", slot: "decor", required: 1000, icon: "🪴" },
 ] as const satisfies readonly { key: string; name: string; slot: RoomSlot; required: number; icon: string }[];
 export type RoomItem = (typeof ROOM_ITEMS)[number];
@@ -129,7 +129,7 @@ export function partColor(part: "hc" | "sk" | "ou", key: string): string {
 
 // ── 공동체기금 ────────────────────────────────────────
 
-export const DONATION = { amounts: [100, 300, 500], minTarget: 1000, maxTarget: 100000, targetUnit: 100, maxMinDonations: 10, defaultMinDonations: 2, suggestedPerStudent: 400 } as const;
+export const DONATION = { amounts: [100, 300, 500], minTarget: 1000, maxTarget: 100000, targetUnit: 100, maxMinDonations: 10, defaultMinDonations: 2, suggestedPerStudent: 500 } as const;
 
 export type GoalInput = { title: string; description: string; target: number; minDonations: number };
 

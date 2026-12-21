@@ -27,7 +27,7 @@ export function checkReflection(body: string, phase: VoyagePhase): Check {
 }
 
 /** 직업별 주급. 직업 사이의 차이가 너무 벌어지지 않게 범위를 둔다 */
-export const SALARY = { min: 400, max: 1600, unit: 100 } as const;
+export const SALARY = { min: 500, max: 2000, unit: 100 } as const;
 
 export function checkSalary(amount: number): Check {
   if (!Number.isInteger(amount) || amount < SALARY.min || amount > SALARY.max || amount % SALARY.unit) {

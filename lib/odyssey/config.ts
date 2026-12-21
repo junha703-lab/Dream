@@ -21,25 +21,25 @@ export const SCHOOL_HOLIDAYS: readonly string[] = [
 
 export const ECONOMY = {
   /** 주급날(그 주 마지막 등교일) 정산 때 받는 주급(그 주 기본업무를 1회 이상 확인받은 경우) */
-  weeklySalary: 800,
-  /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 200꿈(주급 800의 1/4) */
-  attendanceReward: 40,
+  weeklySalary: 1000,
+  /** 평일 등교해서 출석하면 받는 꿈. 5일 다 오면 250꿈(주급의 1/4) */
+  attendanceReward: 50,
   /** 출석할 수 있는 시간(학교 시각, 시) — 집에서 미리 누르지 않도록 */
   attendanceHours: { from: 7, to: 16 },
   /** 주급날 정산 때 저축에 붙는 이자 비율 */
   weeklyInterestRate: 0.02,
-  /** 주거비(세금): 자리가 있는 학생이 매주 똑같이 내는 돈. 어느 자리든 같다 */
-  weeklyRent: 300,
+  /** 주거비(세금): 자리가 있는 학생이 매주 똑같이 내는 돈. 어느 자리든 같다. 한 주 수입(주급+출석 1,250)의 약 1/3, 출석만으로는 못 낸다 */
+  weeklyRent: 400,
   /** 자리 선점비: 원하는 자리로 옮길 때 한 번 내는 돈(주급날 이동할 때). 한 주 넘게 모아야 하는 비싼 값 */
-  seatClaimFee: 1000,
+  seatClaimFee: 1500,
   /** 1주차는 인턴 주간: 업무를 배우는 주라 주급이 없고(출석 꿈은 받음), 이 주차부터 주급을 준다 */
   salaryStartsWeek: 2,
   /** 주거비는 이 주차의 정산부터 낸다 */
   rentStartsWeek: 2,
   savingUnit: 100,
-  maxSavingPerRequest: 3000,
-  /** 마이룸이 열리는 저축 목표 */
-  myRoomSavingGoal: 3000,
+  maxSavingPerRequest: 4000,
+  /** 마이룸이 열리는 저축 목표: 꾸준히 저축하면 4주차, 절반쯤 저축하면 5주차에 닿는다 */
+  myRoomSavingGoal: 2000,
 } as const;
 
 export const FEATURES = [
@@ -178,7 +178,7 @@ export function isSeatKind(value: string): value is SeatKind {
 /** 일자리 공고 기준 */
 export const POSTING = {
   minReward: 100,
-  maxReward: 1000,
+  maxReward: 1200,
   rewardUnit: 100,
   maxCapacity: 10,
   /** 한 학생이 동시에 맡을 수 있는 공고 수(수행 중 + 확인 대기) */
@@ -187,10 +187,10 @@ export const POSTING = {
 
 /** 선생님이 바로 열 수 있는 공고 예시 */
 export const POSTING_TEMPLATES = [
-  { icon: "📚", title: "학급 문고 정리", worldKey: "info", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 300, capacity: 2, competencies: { self_management: 1, community: 1 } },
-  { icon: "🖍️", title: "행사 포스터 만들기", worldKey: "express", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 400, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
-  { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 300, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
-  { icon: "♻️", title: "분리수거 도우미", worldKey: "space", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 200, capacity: 2, competencies: { community: 1, self_management: 1 } },
-  { icon: "🔎", title: "교실 불편 조사", worldKey: "make", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 400, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
-  { icon: "🎂", title: "축하 카드 만들기", worldKey: "help", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 200, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+  { icon: "📚", title: "학급 문고 정리", worldKey: "info", description: "학급 문고를 종류별로 정리하고 빌려 간 책 목록을 확인해요.", reward: 400, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "🖍️", title: "행사 포스터 만들기", worldKey: "express", description: "다가오는 학급 행사를 알리는 포스터를 만들어 게시해요.", reward: 500, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
+  { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 400, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
+  { icon: "♻️", title: "분리수거 도우미", worldKey: "space", description: "분리수거함을 확인하고 잘못 버려진 것을 바르게 나눠요.", reward: 300, capacity: 2, competencies: { community: 1, self_management: 1 } },
+  { icon: "🔎", title: "교실 불편 조사", worldKey: "make", description: "친구 3명 이상에게 교실의 불편한 점을 묻고 해결 아이디어를 정리해요.", reward: 500, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
+  { icon: "🎂", title: "축하 카드 만들기", worldKey: "help", description: "이번 주 생일이거나 축하할 일이 있는 친구에게 학급 카드를 만들어요.", reward: 300, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
 ] as const;

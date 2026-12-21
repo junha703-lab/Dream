@@ -179,7 +179,7 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   const r = await settle(db, teacher, 2, day(12));
   assert.ok(r.ok);
   assert.equal(r.paid, 1); assert.equal(r.flagged, 1);
-  assert.equal((await getStudent(db, a))?.cash, 800, "2주차부터 주급");
+  assert.equal((await getStudent(db, a))?.cash, 1000, "2주차부터 주급");
   assert.equal((await settle(db, teacher, 2, day(12))).ok, false, "같은 주는 한 번만");
   const [s] = await db.select().from(students).where(eq(students.id, a));
   assert.equal(s.savings, 0);

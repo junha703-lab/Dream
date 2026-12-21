@@ -23,7 +23,7 @@ test("배지 규칙: 조건 바로 앞에서는 받지 않고, 채우면 받고,
     [{ postingsByWorld: { express: 1 } }, { postingsByWorld: { express: 2 } }, "design"],
     [{ communicationPoints: 9 }, { communicationPoints: 10 }, "communication"],
     [{ worldsExperienced: 2 }, { worldsExperienced: 3 }, "explorer"],
-    [{ savings: 2999 }, { savings: 3000 }, "saving"],
+    [{ savings: 1999 }, { savings: 2000 }, "saving"],
     [{ donations: 1 }, { donations: 2 }, "community"],
   ];
   assert.deepEqual(cases.map((c) => c[2]).sort(), [...BADGES].sort(), "모든 배지를 검사");

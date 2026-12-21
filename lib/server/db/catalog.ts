@@ -1,5 +1,6 @@
 // 직업 세계·직업·기본업무 기본 목록. ensureCatalog가 매번 같은 내용으로 맞춘다(덮어쓰기).
 import { sql } from "drizzle-orm";
+import { ECONOMY } from "../../odyssey/config.ts";
 import { JOB_WORLDS } from "../../odyssey/config.ts";
 import type { Db } from "./client.ts";
 import { basicJobTasks, jobWorlds, jobs } from "./schema.ts";
@@ -85,9 +86,9 @@ export async function ensureCatalog(db: Db): Promise<void> {
   await db.insert(jobWorlds).values([...JOB_WORLDS]).onConflictDoUpdate({
     target: jobWorlds.key, set: { name: sql`excluded.name`, description: sql`excluded.description`, sortOrder: sql`excluded.sort_order` },
   });
-  await db.insert(jobs).values(JOBS).onConflictDoUpdate({
+  await db.insert(jobs).values(JOBS.map((job) => ({ ...job, salary: ECONOMY.weeklySalary }))).onConflictDoUpdate({
     target: jobs.code,
-    set: { worldKey: sql`excluded.world_key`, title: sql`excluded.title`, description: sql`excluded.description`, icon: sql`excluded.icon`, competencies: sql`excluded.competencies` },
+    set: { worldKey: sql`excluded.world_key`, title: sql`excluded.title`, description: sql`excluded.description`, icon: sql`excluded.icon`, competencies: sql`excluded.competencies`, salary: sql`excluded.salary` },
   });
   await db.insert(basicJobTasks).values(BASIC_TASKS.map((task, index) => ({ ...task, sortOrder: index }))).onConflictDoUpdate({
     target: basicJobTasks.key,

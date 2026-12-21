@@ -29,3 +29,10 @@ test("성장단계마다 칭호와 테두리 등급이 오른다", () => {
   assert.equal(heroRank(99).title, "함대의 선장");
   assert.deepEqual(HERO_GEAR.map((g) => g.stage), [2, 3, 4, 5, 6]);
 });
+
+test("6역량마다 서로 다른 게임 능력치 이름이 있다", async () => {
+  const { HERO_STATS } = await import("../lib/odyssey/hero.ts");
+  const { COMPETENCIES } = await import("../lib/odyssey/config.ts");
+  for (const c of COMPETENCIES) assert.ok(HERO_STATS[c.key], c.key);
+  assert.equal(new Set(Object.values(HERO_STATS).map((s) => s.stat)).size, COMPETENCIES.length);
+});

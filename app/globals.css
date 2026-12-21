@@ -585,7 +585,7 @@ body { font-size: 16px; background: #eef2f6; }
 .xp-bar i { display: block; height: 100%; min-width: 6px; border-radius: inherit; background: linear-gradient(90deg, #2bb3a8, #4fd1c5 50%, #8f7bff); box-shadow: 0 0 12px rgba(79, 209, 197, .6); }
 .xp small { font-size: 12.5px; color: #8fa6b9; font-weight: 700; }
 .hero-stats { display: grid; gap: 7px; padding: 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); border: 1px solid var(--night-line); }
-.hero-stat { display: grid; grid-template-columns: 78px 1fr 24px; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; color: #cfdbe5; }
+.hero-stat { display: grid; grid-template-columns: 74px 1fr 24px; gap: 8px; align-items: center; font-size: 13px; font-weight: 800; color: #cfdbe5; }
 .hero-stat b { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
 .hero-stat-bar { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
 .hero-stat-bar i { display: block; height: 100%; min-width: 4px; border-radius: inherit; }
@@ -631,3 +631,15 @@ body { font-size: 16px; background: #eef2f6; }
   .hero-node { width: 28px; height: 28px; font-size: 13px; }
   .hero-path::before, .hero-path li.done::after { top: 13px; }
 }
+
+/* 능력치 이름(게임식) · 원래 역량은 툴팁과 아래 설명 */
+.hero-stat { position: relative; cursor: help; border-radius: 6px; outline: none; }
+.hero-stat-name { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.hero-stat-name em { font-style: normal; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; min-width: 26px; }
+.hero-stat[data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip); position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(100% + 6px);
+  padding: 8px 10px; border-radius: 10px; background: #fff; color: var(--ink); font-size: 12.5px; font-weight: 700; line-height: 1.45; white-space: normal;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.hero-stat:focus-visible { box-shadow: 0 0 0 2px var(--tier); }
+.hero-stat-key { grid-column: 1 / -1; margin: 4px 0 0; font-size: 11px; line-height: 1.5; color: #6f879b; font-weight: 700; }

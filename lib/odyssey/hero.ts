@@ -50,3 +50,13 @@ export const HERO_GEAR = [
   { stage: 5, name: "개척자 망토" },
   { stage: 6, name: "선장 모자" },
 ] as const;
+
+/** 6역량을 게임 능력치 이름으로 바꿔 보여 준다(원래 역량 이름은 툴팁·아래 설명으로) */
+export const HERO_STATS: Record<string, { stat: string; code: string }> = {
+  self_management: { stat: "끈기", code: "END" },
+  knowledge_information: { stat: "지력", code: "INT" },
+  creative_thinking: { stat: "영감", code: "INS" },
+  aesthetic_emotion: { stat: "매력", code: "CHA" },
+  collaborative_communication: { stat: "교감", code: "SYN" },
+  community: { stat: "신뢰", code: "TRU" },
+};

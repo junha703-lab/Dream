@@ -35,12 +35,13 @@ export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, backgrou
 
       <div className="hero-stats" aria-label="능력치">
         {sheet.stats.map((s) => (
-          <div key={s.key} className="hero-stat">
-            <span>{s.name}</span>
+          <div key={s.key} className="hero-stat" tabIndex={0} title={`${s.name}: ${s.description}`} data-tip={`${s.name} · ${s.description}`}>
+            <span className="hero-stat-name"><em style={{ color: s.color }}>{s.code}</em>{s.stat}</span>
             <span className="hero-stat-bar"><i style={{ width: `${Math.round((s.value / statMax) * 100)}%`, background: s.color }} /></span>
             <b>{s.value}</b>
           </div>
         ))}
+        <p className="hero-stat-key">{sheet.stats.map((s) => `${s.stat}=${s.name}`).join(" · ")}</p>
       </div>
 
       <ol className="hero-path" aria-label={`성장 ${GROWTH_STAGES.length}단계 중 ${sheet.stage}단계`}>

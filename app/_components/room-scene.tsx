@@ -2,7 +2,7 @@
 import type { RoomItemKey, RoomSlot } from "../../lib/odyssey/world.ts";
 import { AvatarFigure } from "./avatar.tsx";
 
-export function RoomScene({ look, hair, badgeIcon, label }: { look: Partial<Record<RoomSlot, RoomItemKey>>; hair: string; badgeIcon: string | null; label: string }) {
+export function RoomScene({ look, hair, badgeIcon, label, stage = 1 }: { look: Partial<Record<RoomSlot, RoomItemKey>>; hair: string; badgeIcon: string | null; label: string; stage?: number }) {
   const nature = look.wall === "wall_nature";
   return (
     <svg className="room-scene" viewBox="0 0 640 420" role="img" aria-label={label}>
@@ -57,7 +57,7 @@ export function RoomScene({ look, hair, badgeIcon, label }: { look: Partial<Reco
       {look.decor === "plant" ? (
         <g transform="translate(176 236)"><path d="M28 62 C6 48 -2 22 10 6 C26 18 30 40 28 62Z" fill="#4fae78" /><path d="M28 62 C50 48 58 22 46 6 C30 18 26 40 28 62Z" fill="#3f9867" /><path d="M28 62 C20 36 22 8 28 -8 C34 8 36 36 28 62Z" fill="#69c28f" /><path d="M6 60 H50 L44 98 H12Z" fill="#e58b62" /><circle cx="21" cy="76" r="2" fill="#7b3f27" /><circle cx="35" cy="76" r="2" fill="#7b3f27" /><path d="M23 83 q5 5 10 0" stroke="#7b3f27" strokeWidth="2" fill="none" /></g>
       ) : null}
-      <g transform="translate(222 190) scale(.92)"><AvatarFigure hair={hair} badgeIcon={badgeIcon} /></g>
+      <g transform="translate(222 190) scale(.92)"><AvatarFigure hair={hair} badgeIcon={badgeIcon} stage={stage} /></g>
     </svg>
   );
 }

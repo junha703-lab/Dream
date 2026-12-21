@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/server/session.ts";
+import { growthStage } from "@/lib/odyssey/unlocks.ts";
 import { competencyStory, worldCounts } from "@/lib/server/services/growth.ts";
 import { COMPETENCIES, JOB_WORLDS, josa } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
@@ -11,6 +12,7 @@ export default async function GrowthPage() {
   const gate = await requireFeature("competencies");
   if (gate.locked) return <LockedView feature="competencies" requirement={gate.requirement} />;
   const { db, student, open } = gate;
+  const stage = student.stageOverride ?? growthStage(gate.open, gate.progress.donations, gate.progress.badgesEarned);
   const story = await competencyStory(db, student.id);
   const worlds = await worldCounts(db, student.id);
   const rows = COMPETENCIES.map((c) => ({ ...c, total: story[c.key]?.total ?? 0, sources: story[c.key]?.sources ?? [] }));
@@ -56,7 +58,7 @@ export default async function GrowthPage() {
           {open.has("job_board") ? <Link className="btn btn--ghost" href="/s/jobs">새로운 세계의 공고 보러 가기</Link> : null}
         </section>
       </div>
-      <AvatarEditor hair={student.avatarHair} background={student.avatarBackground} icon={student.jobIcon} badgeIcon={badge?.icon ?? null} />
+      <AvatarEditor hair={student.avatarHair} background={student.avatarBackground} icon={student.jobIcon} badgeIcon={badge?.icon ?? null} stage={stage} />
     </>
   );
 }

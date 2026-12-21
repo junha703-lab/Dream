@@ -1,0 +1,52 @@
+// 캐릭터 성장(RPG 느낌) 규칙. 순위가 아니라 "내가 얼마나 해 봤는지"를 레벨·경험치로 보여 준다.
+// 순수 함수라 DB 없이 테스트한다.
+
+/** 경험치: 확인받은 역량 점수 1점 = 10, 배지 1개 = 30, 서로 다른 일 경험 1개 = 15 */
+export const XP_RULE = { perCompetencyPoint: 10, perBadge: 30, perDistinctActivity: 15 } as const;
+
+export function heroXp(input: { competencyPoints: number; badges: number; distinctActivities: number }): number {
+  const n = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  return n(input.competencyPoints) * XP_RULE.perCompetencyPoint + n(input.badges) * XP_RULE.perBadge + n(input.distinctActivities) * XP_RULE.perDistinctActivity;
+}
+
+export const MAX_LEVEL = 20;
+
+/** 레벨 L에 닿는 데 필요한 누적 경험치: 40 × (L-1)L/2  → 0, 40, 120, 240, 400, 600 … */
+export function xpForLevel(level: number): number {
+  const l = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
+  return (40 * (l - 1) * l) / 2;
+}
+
+export function heroLevel(xp: number): { level: number; current: number; need: number; pct: number } {
+  let level = 1;
+  while (level < MAX_LEVEL && xp >= xpForLevel(level + 1)) level += 1;
+  if (level === MAX_LEVEL) return { level, current: 0, need: 0, pct: 100 };
+  const base = xpForLevel(level);
+  const need = xpForLevel(level + 1) - base;
+  const current = Math.max(0, xp - base);
+  return { level, current, need, pct: Math.min(100, Math.round((current / need) * 100)) };
+}
+
+/** 성장단계(1~6)에 따른 칭호와 테두리 등급 */
+export const HERO_RANKS = [
+  { title: "견습 선원", tier: "bronze" },
+  { title: "갑판 선원", tier: "bronze" },
+  { title: "항로 탐험가", tier: "silver" },
+  { title: "숙련 탐험가", tier: "silver" },
+  { title: "섬의 개척자", tier: "gold" },
+  { title: "함대의 선장", tier: "legend" },
+] as const;
+export type HeroTier = (typeof HERO_RANKS)[number]["tier"];
+
+export function heroRank(stage: number) {
+  return HERO_RANKS[Math.min(HERO_RANKS.length, Math.max(1, Math.floor(stage) || 1)) - 1];
+}
+
+/** 성장단계마다 캐릭터에 더해지는 장비 */
+export const HERO_GEAR = [
+  { stage: 2, name: "가죽 허리띠" },
+  { stage: 3, name: "탐험가 코트" },
+  { stage: 4, name: "나침반 견장" },
+  { stage: 5, name: "개척자 망토" },
+  { stage: 6, name: "선장 모자" },
+] as const;

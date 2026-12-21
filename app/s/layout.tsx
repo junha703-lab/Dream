@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { studentGate } from "@/lib/server/session.ts";
 import { unseenUnlocks } from "@/lib/server/services/progress.ts";
-import { menuFor, stageName, growthStage } from "@/lib/odyssey/unlocks.ts";
+import { menuFor, growthStage } from "@/lib/odyssey/unlocks.ts";
+import { heroSheet } from "@/lib/server/services/hero.ts";
+import { Avatar } from "../_components/avatar.tsx";
 import { FEATURE_INFO, josa, won } from "@/lib/odyssey/config.ts";
 import { BADGE_INFO, badgeFor } from "@/lib/odyssey/badges.ts";
 import { unseenBadges } from "@/lib/server/services/growth.ts";
@@ -34,17 +36,19 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   ];
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const hero = await heroSheet(db, student.id, stage, progress);
   return (
     <div className="app-shell">
       <aside className="side-nav">
         <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>
-        <div className="me-card">
-          <span className="me-job" aria-hidden="true">{student.jobIcon ?? "🙂"}</span>
-          <div>
+        <a className="me-card" href="/s" style={{ textDecoration: "none" }}>
+          <span className="me-portrait"><Avatar hair={student.avatarHair} background={student.avatarBackground} stage={stage} size={52} /><b>Lv.{hero.level}</b></span>
+          <div style={{ minWidth: 0, flex: 1 }}>
             <strong>{student.name}{badge ? <span title={`대표 배지: ${badge.name}`}> {badge.icon}</span> : null}</strong>
-            <small>{student.jobTitle ?? "직업 고르기 전"} · {stage}단계 {stageName(stage)}</small>
+            <small>{hero.rank.title} · {student.jobTitle ?? "직업 고르기 전"}</small>
+            <span className="me-xp" aria-label={`경험치 ${hero.pct}%`}><i style={{ width: `${hero.pct}%` }} /></span>
           </div>
-        </div>
+        </a>
         <StudentSideNav items={items} />
         <form action={logoutAction} className="side-foot"><button className="btn btn--ghost btn--wide"><Icon name="logout" size={18} /> 로그아웃</button></form>
       </aside>

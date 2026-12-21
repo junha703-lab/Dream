@@ -5,14 +5,14 @@ import { AVATAR_BACKGROUND, AVATAR_HAIR } from "../../lib/odyssey/world.ts";
 import { Avatar } from "./avatar.tsx";
 
 /** 고르는 대로 미리 보고, 저장하면 오늘의 항해와 마이룸에 같은 모습이 나온다. */
-export function AvatarEditor({ hair: savedHair, background: savedBackground, icon, badgeIcon }: { hair: string; background: string; icon: string | null; badgeIcon: string | null }) {
+export function AvatarEditor({ hair: savedHair, background: savedBackground, icon, badgeIcon, stage = 1 }: { hair: string; background: string; icon: string | null; badgeIcon: string | null; stage?: number }) {
   const [hair, setHair] = useState(savedHair);
   const [background, setBackground] = useState(savedBackground);
   const [state, action, pending] = useActionState<FormState, FormData>(avatarAction, {});
   const changed = hair !== savedHair || background !== savedBackground;
   return (
     <form action={action} className="card avatar-editor">
-      <Avatar hair={hair} background={background} icon={icon} badgeIcon={badgeIcon} size={130} />
+      <Avatar hair={hair} background={background} icon={icon} badgeIcon={badgeIcon} stage={stage} size={130} />
       <div className="stack">
         <div><span className="eyebrow">나의 모습</span><h2 style={{ fontSize: 19 }}>캐릭터 꾸미기</h2></div>
         <input type="hidden" name="hair" value={hair} /><input type="hidden" name="background" value={background} />

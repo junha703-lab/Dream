@@ -1,5 +1,5 @@
 // 기능 해금 규칙. 활동 조건을 채우거나, 핵심 기능은 "늦어도 이 날까지(바닥일)"가 되면 열린다.
-import { ECONOMY, FEATURES, FEATURE_INFO, GROWTH_STAGES, type FeatureKey } from "./config.ts";
+import { ECONOMY, FEATURES, FEATURE_INFO, GROWTH_STAGES, type FeatureKey, LAST_WEEK_DAY } from "./config.ts";
 
 export type ProgressSnapshot = {
   /** 확인받은 기본직업 업무 수 */
@@ -38,11 +38,11 @@ type Rule = {
 const clampCount = (n: number) => Math.max(0, n);
 
 /**
- * 해금 사다리(D1 = 1주차 월요일, 주말 포함 40일)
+ * 해금 사다리(D1 = 1주차 월요일, 주말 포함 7주)
  *  1주차  지갑(첫 업무 확인, D1~) → 은행(기본업무 2번, D3~)
  *  2주차  집·자리(첫 저축, D8~) → 일자리 공고(기본업무 4번, D10~) → 배지(첫 배지, D12~)
  *  3주차  나의 역량(서로 다른 업무 4가지, D15~) → 마이룸(저축 목표, D17~) → 공동체기금(공고 1번+저축, D19~)
- *  6주차  항해 일지(D36)
+ *  마지막 주(7주차)  항해 일지(D43)
  */
 export const UNLOCK_RULES: readonly Rule[] = [
   { feature: "wallet", met: (p) => p.firstSalaryReceived, openDay: 1, floorDay: 3, activityReason: "첫 업무 확인",
@@ -61,8 +61,8 @@ export const UNLOCK_RULES: readonly Rule[] = [
     requirement: (p) => ({ label: "저축 목표(꿈)", current: Math.min(ECONOMY.myRoomSavingGoal, clampCount(p.savings)), target: ECONOMY.myRoomSavingGoal }) },
   { feature: "community_fund", met: (p) => p.postingsCompleted >= 1 && p.firstSavingDone, openDay: 19, floorDay: 24, activityReason: "공고 업무와 저축 경험",
     requirement: (p) => ({ label: "공고 업무 1번 + 저축 1번", current: (p.postingsCompleted >= 1 ? 1 : 0) + (p.firstSavingDone ? 1 : 0), target: 2 }) },
-  { feature: "voyage_log", met: () => false, openDay: 36, floorDay: 36, activityReason: "마지막 주",
-    requirement: (p) => ({ label: "6주차(D36)까지", current: Math.min(36, Math.max(0, p.day)), target: 36 }) },
+  { feature: "voyage_log", met: () => false, openDay: LAST_WEEK_DAY, floorDay: LAST_WEEK_DAY, activityReason: "마지막 주",
+    requirement: (p) => ({ label: `마지막 주(D${LAST_WEEK_DAY})까지`, current: Math.min(LAST_WEEK_DAY, Math.max(0, p.day)), target: LAST_WEEK_DAY }) },
 ];
 
 const RULE_BY_FEATURE = new Map(UNLOCK_RULES.map((rule) => [rule.feature, rule]));

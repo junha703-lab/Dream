@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, isMonday, programDay, schoolDate, voyageDay, voyageLabel, weekDates, isSchoolDay } from "../lib/odyssey/calendar.ts";
+import { addDays, isMonday, paydayOfWeek, programDay, schoolDate, voyageDay, voyageLabel, weekDates, isSchoolDay } from "../lib/odyssey/calendar.ts";
 import { checkSaving, checkWithdrawal, settleWeek } from "../lib/odyssey/economy.ts";
 import { dueUnlocks, growthStage, menuFor, type ProgressSnapshot } from "../lib/odyssey/unlocks.ts";
-import { ECONOMY } from "../lib/odyssey/config.ts";
+import { ECONOMY, PROGRAM_DAYS } from "../lib/odyssey/config.ts";
 
 const START = "2027-03-08"; // 월요일
 
@@ -12,13 +12,16 @@ const fresh = (over: Partial<ProgressSnapshot> = {}): ProgressSnapshot => ({
   savings: 0, savingGoalReached: false, badgesEarned: 0, donations: 0, day: 1, ...over,
 });
 
-test("40일 달력: 월요일 시작, 6주차 금요일이 D40", () => {
+test("항해 달력: 월요일 시작, 7주차 금요일이 D47", () => {
   assert.ok(isMonday(START));
   assert.equal(programDay(START, START), 1);
-  const last = addDays(START, 39);
+  assert.equal(PROGRAM_DAYS, 47);
+  const last = addDays(START, 46);
   const v = voyageDay(START, last);
-  assert.equal(v.day, 40); assert.equal(v.week, 6); assert.equal(v.phase, "sailing"); assert.equal(v.payday, true); assert.equal(v.weekend, false);
-  assert.equal(voyageDay(START, addDays(START, 40)).phase, "finished");
+  assert.equal(v.day, 47); assert.equal(v.week, 7); assert.equal(v.phase, "sailing"); assert.equal(v.payday, true); assert.equal(v.weekend, false);
+  assert.equal(voyageDay(START, addDays(START, 47)).phase, "finished");
+  assert.equal(addDays("2026-12-21", PROGRAM_DAYS - 1), "2027-02-05", "우리 반: 12/21 시작이면 2/5에 끝남");
+  assert.equal(paydayOfWeek("2027-02-01"), "2027-02-04", "설 연휴(2/5)라 마지막 주 주급날은 목요일");
   assert.equal(voyageDay(START, addDays(START, 5)).weekend, true); // D6 토요일
   assert.equal(voyageLabel(voyageDay(START, addDays(START, -3))), "출항까지 3일");
   assert.equal(voyageLabel(voyageDay(START, addDays(START, 9))), "2주차 · D10");
@@ -64,8 +67,9 @@ test("핵심 기능은 바닥일에 모두에게 열리고, 마이룸·배지는
   assert.deepEqual(at(5), ["wallet", "bank"]);
   assert.deepEqual(at(24), ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
   assert.ok(dueUnlocks(fresh({ day: 24 }), new Set()).every((d) => d.byFloor));
-  assert.ok(at(36).includes("voyage_log"));
-  assert.ok(!at(40).some((f) => f === "my_room" || f === "badges"));
+  assert.ok(!at(42).includes("voyage_log"));
+  assert.ok(at(43).includes("voyage_log"), "마지막 주 월요일");
+  assert.ok(!at(47).some((f) => f === "my_room" || f === "badges"));
 });
 
 test("메뉴: 첫 주에는 다음 목표 1개, 그 뒤로는 2개, 사다리 순서대로", () => {

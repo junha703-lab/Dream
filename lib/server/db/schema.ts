@@ -206,7 +206,7 @@ export const classJobSalaries = odyssey.table("class_job_salaries", {
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.classId, t.jobCode] })]);
 
-/** 이번 주 생각. 본인과 선생님만 본다(6주차 문장은 수료 카드에 들어감) */
+/** 이번 주 생각. 본인과 선생님만 본다(마지막 주 문장은 수료 카드에 들어감) */
 export const weeklyReflections = odyssey.table("weekly_reflections", {
   studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
   week: integer("week").notNull(),

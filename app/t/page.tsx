@@ -3,7 +3,7 @@ import { classAttendance } from "@/lib/server/services/attendance.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { classCounts, openFlags, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
 import { koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
-import { ECONOMY, PROGRAM_DAYS, won } from "@/lib/odyssey/config.ts";
+import { ECONOMY, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { cancelAttendanceAction, resolveFlagAction, setStartDateAction, settleAction } from "../actions.ts";
 import { ActionForm } from "../_components/action-form.tsx";
@@ -14,8 +14,9 @@ const WEEK_GUIDE = [
   "첫 저축 → 집·자리(D8~, 늦어도 D10) · 주거비 시작 · 기본업무 4번 → 일자리 공고(D10~, 늦어도 D12) · 배지(D12~)",
   "서로 다른 업무 4가지 → 나의 역량(D15~, 늦어도 D19) · 저축 목표 → 마이룸(D17~) · 공고+저축 → 공동체기금(D19~, 늦어도 D24)",
   "공동체 목표 모으기 · 공고 업무로 여러 직업 경험",
-  "공동체 목표 모으기",
-  "항해 일지(D36) · 돌아보기 · 공동체 행사",
+  "공동체 목표 모으기 · 마이룸 꾸미기",
+  "공동체 목표 마무리 · 자리 옮기기·저축 계획 돌아보기",
+  "항해 일지(D43) · 돌아보기 · 공동체 행사 · 수료 카드(마지막 등교일)",
 ];
 
 export default async function TeacherToday() {
@@ -43,14 +44,14 @@ export default async function TeacherToday() {
             <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${(voyage.day / PROGRAM_DAYS) * 100}%` }} /></div>
             <p className="muted" style={{ marginTop: 10 }}>이번 주 흐름: {WEEK_GUIDE[voyage.week - 1]}</p>
           </>
-        ) : voyage.phase === "finished" ? <h1 style={{ fontSize: 26 }}>40일 항해를 마쳤어요 🎉</h1> : (
+        ) : voyage.phase === "finished" ? <h1 style={{ fontSize: 26 }}>항해를 마쳤어요 🎉</h1> : (
           <div className="stack">
             <h1 style={{ fontSize: 24 }}>{teacher.startDate ? `${koreanDate(teacher.startDate)}에 출항해요` : "항해 시작일(월요일)을 정해 주세요"}</h1>
             <ActionForm action={setStartDateAction} inline>
               <input className="input" type="date" name="startDate" defaultValue={teacher.startDate ?? ""} required style={{ width: 200 }} />
               <button className="btn">시작일 정하기</button>
             </ActionForm>
-            <p className="muted">시작일부터 40일(6주차 마지막 등교일까지)이 항해 기간이에요. 학생은 시작일 전에도 로그인·PIN 만들기·직업 고르기를 할 수 있어요.</p>
+            <p className="muted">1주차 월요일을 시작일로 정하면, 그날부터 {PROGRAM_WEEKS}주차 금요일까지({PROGRAM_DAYS}일)가 항해 기간이에요. 첫 주에 늦게 시작해도 월요일로 두면 주차가 맞아요. 학생은 시작일 전에도 로그인·PIN 만들기·직업 고르기를 할 수 있어요.</p>
           </div>
         )}
       </section>

@@ -1,7 +1,10 @@
-// Future Odyssey 공용 기준값. 숫자를 바꿀 때는 tests/odyssey.test.ts의 40일 시뮬레이션이 통과하는지 확인한다.
+// Future Odyssey 공용 기준값. 숫자를 바꿀 때는 tests/odyssey.test.ts의 경제 시뮬레이션이 통과하는지 확인한다.
 
-export const PROGRAM_DAYS = 40;
-export const PROGRAM_WEEKS = 6;
+/** 항해 기간: 시작일(1주차 월요일)부터 7주차 금요일까지. 2026-12-21 시작이면 2027-02-05에 끝난다 */
+export const PROGRAM_WEEKS = 7;
+export const PROGRAM_DAYS = (PROGRAM_WEEKS - 1) * 7 + 5;
+/** 마지막 주 월요일(항해 일지가 열리는 날) */
+export const LAST_WEEK_DAY = (PROGRAM_WEEKS - 1) * 7 + 1;
 /** 한국 표준시(UTC+9). 학교 날짜는 항상 이 기준으로 센다. */
 export const SCHOOL_UTC_OFFSET_HOURS = 9;
 
@@ -9,6 +12,8 @@ export const SCHOOL_UTC_OFFSET_HOURS = 9;
 export const SCHOOL_HOLIDAYS: readonly string[] = [
   "2026-12-25", // 성탄절
   "2027-01-01", // 새해 첫날
+  "2027-02-05", // 설 연휴(설날 2월 6일 전날)
+  "2027-02-08", // 설 연휴 대체공휴일
   "2027-03-01", // 삼일절
   "2027-05-05", // 어린이날
   "2027-05-13", // 부처님오신날
@@ -118,8 +123,8 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   },
   voyage_log: {
     label: "항해 일지", path: "/s/log", icon: "📔", voyage: "항해의 끝이 보여요",
-    unlockMessage: "40일 동안 내가 해 본 일과 성장을 돌아볼 수 있어요.",
-    lockedTitle: "항해 일지는 마지막 주에 열려요", lockedHint: "6주차가 되면 모두에게 열려요.", personal: false,
+    unlockMessage: "항해 동안 내가 해 본 일과 성장을 돌아볼 수 있어요.",
+    lockedTitle: "항해 일지는 마지막 주에 열려요", lockedHint: "마지막 주가 되면 모두에게 열려요.", personal: false,
   },
 };
 

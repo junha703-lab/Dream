@@ -1,5 +1,6 @@
 // 인쇄용 수료 카드. 친구와 나눠 봐도 되는 내용만 담는다(금액·순위 없음).
 import type { CompletionCard as Card } from "../../lib/server/services/journey.ts";
+import { PROGRAM_WEEKS } from "@/lib/odyssey/config.ts";
 import { koreanDate } from "../../lib/odyssey/calendar.ts";
 import { BADGE_INFO } from "../../lib/odyssey/badges.ts";
 import { Avatar } from "./avatar.tsx";
@@ -13,7 +14,7 @@ export function CompletionCard({ card }: { card: Card }) {
   ].filter((x) => x !== null);
   return (
     <article className="diploma">
-      <header><span>FUTURE ODYSSEY · 미래탐험대</span><h2>40일 항해 수료 카드</h2></header>
+      <header><span>FUTURE ODYSSEY · 미래탐험대</span><h2>미래탐험대 항해 수료 카드</h2></header>
       <div className="diploma-body">
         <Avatar hair={card.hair} background={card.background} icon={card.jobIcon} size={104} />
         <div>
@@ -24,7 +25,7 @@ export function CompletionCard({ card }: { card: Card }) {
         </div>
       </div>
       {card.sentence ? <blockquote>“{card.sentence}”</blockquote> : null}
-      <footer><span>{card.startDate && card.endDate ? `${koreanDate(card.startDate)} ~ ${koreanDate(card.endDate)}` : ""}</span><span>위 학생은 40일 동안 일하고, 모으고, 나누며 자신의 미래를 탐험했습니다.</span></footer>
+      <footer><span>{card.startDate && card.endDate ? `${koreanDate(card.startDate)} ~ ${koreanDate(card.endDate)}` : ""}</span><span>위 학생은 {PROGRAM_WEEKS}주 동안 일하고, 모으고, 나누며 자신의 미래를 탐험했습니다.</span></footer>
     </article>
   );
 }

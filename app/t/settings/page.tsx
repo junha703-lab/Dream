@@ -2,7 +2,7 @@ import { requireTeacher } from "@/lib/server/session.ts";
 import { koreanDate, addDays } from "@/lib/odyssey/calendar.ts";
 import { classSalaries } from "@/lib/server/services/journey.ts";
 import { SALARY } from "@/lib/odyssey/journey.ts";
-import { ECONOMY, won } from "@/lib/odyssey/config.ts";
+import { ECONOMY, won, PROGRAM_DAYS, PROGRAM_WEEKS } from "@/lib/odyssey/config.ts";
 import { salaryAction, setClassNameAction, setStartDateAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 
@@ -14,7 +14,7 @@ export default async function SettingsPage() {
     <div className="grid-2">
       <section className="card stack">
         <div><span className="eyebrow">항해 기간</span><h2 style={{ fontSize: 19 }}>시작일(월요일)</h2>
-          <p className="muted">{teacher.startDate ? `${koreanDate(teacher.startDate)} ~ ${koreanDate(addDays(teacher.startDate, 39))} (40일)` : "아직 정하지 않았어요."}</p></div>
+          <p className="muted">{teacher.startDate ? `${koreanDate(teacher.startDate)} ~ ${koreanDate(addDays(teacher.startDate, PROGRAM_DAYS - 1))} (${PROGRAM_WEEKS}주, ${PROGRAM_DAYS}일)` : "아직 정하지 않았어요."}</p></div>
         <ActionForm action={setStartDateAction} inline>
           <input className="input" type="date" name="startDate" defaultValue={teacher.startDate ?? ""} style={{ width: 200 }} />
           <button className="btn">저장</button>

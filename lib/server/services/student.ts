@@ -86,7 +86,7 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const voyage = await classVoyage(db, student.classId, today);
   if (voyage.phase === "before") return { ok: false, message: "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." };
-  if (voyage.phase === "finished") return { ok: false, message: "40일 항해가 끝났어요." };
+  if (voyage.phase === "finished") return { ok: false, message: "항해가 끝났어요." };
   if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 업무는 학교에 오는 날 기록해요." };
   const [task] = await db.select().from(basicJobTasks).where(eq(basicJobTasks.key, input.taskKey));
   if (!task || task.jobCode !== student.jobCode) return { ok: false, message: "내 기본직업의 업무를 골라 주세요." };

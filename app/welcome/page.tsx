@@ -15,7 +15,7 @@ export default async function WelcomePage() {
           <ol className="steps" aria-label="처음 시작하기 1단계 중">{["PIN 만들기", "직업 고르기", "출항"].map((t, i) => <li key={t} className={i < 1 ? "done" : i === 1 ? "now" : ""}><b>{i < 1 ? "✓" : i + 1}</b>{t}</li>)}</ol>
           <div>
             <span className="eyebrow">FUTURE ODYSSEY에 온 것을 환영합니다</span>
-            <h1>40일 동안 맡을 첫 직업을 골라 주세요</h1>
+            <h1>항해 동안 맡을 첫 직업을 골라 주세요</h1>
             <p className="muted">한 번 고르면 선생님만 바꿀 수 있어요. 일을 해 보며 다른 직업도 경험할 수 있어요.</p>
           </div>
           <JobChooser choices={choices} />

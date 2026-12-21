@@ -11,7 +11,7 @@ import { careSignals, checkReflection, checkSalary } from "../../odyssey/journey
 import { checkPosting, type PostingInput } from "../../odyssey/life.ts";
 import { BADGES, type BadgeKey } from "../../odyssey/badges.ts";
 import { addDays, type VoyageDay } from "../../odyssey/calendar.ts";
-import { COMPETENCIES, PROGRAM_DAYS, type FeatureKey } from "../../odyssey/config.ts";
+import { COMPETENCIES, PROGRAM_DAYS, PROGRAM_WEEKS, type FeatureKey } from "../../odyssey/config.ts";
 import { classVoyage } from "./progress.ts";
 import { createPosting } from "./life.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -112,7 +112,7 @@ export async function completionCards(db: Db, classId: string, studentId?: strin
   const postingWorlds = await db.selectDistinct({ id: postingApplications.studentId, world: postings.worldKey }).from(postingApplications)
     .innerJoin(postings, eq(postings.id, postingApplications.postingId)).where(and(inArray(postingApplications.studentId, ids), eq(postingApplications.status, "confirmed")));
   // 마지막 주에 쓴 한 문장만 카드에 싣는다. 다른 주의 생각은 본인과 교사만 본다
-  const sentences = await db.select({ id: weeklyReflections.studentId, body: weeklyReflections.body }).from(weeklyReflections).where(and(inArray(weeklyReflections.studentId, ids), eq(weeklyReflections.week, 6)));
+  const sentences = await db.select({ id: weeklyReflections.studentId, body: weeklyReflections.body }).from(weeklyReflections).where(and(inArray(weeklyReflections.studentId, ids), eq(weeklyReflections.week, PROGRAM_WEEKS)));
   return rows.map((r) => {
     const mine = points.filter((p) => p.id === r.id);
     const max = Math.max(0, ...mine.map((p) => p.total));

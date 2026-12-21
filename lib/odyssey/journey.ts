@@ -9,7 +9,8 @@ export const WEEKLY_QUESTIONS = [
   "새로 해 보니 생각과 달랐던 일은 무엇인가요?",
   "나는 어떤 힘을 자주 쓰는 사람인 것 같나요?",
   "친구들과 함께해서 더 잘된 일은 무엇인가요?",
-  "40일 항해를 한 문장으로 말한다면?",
+  "내가 번 꿈을 어디에 쓰고 모았나요? 잘 쓴 것 같나요?",
+  "이번 항해를 한 문장으로 말한다면?",
 ] as const;
 
 export const REFLECTION = { min: 5, max: 200 } as const;
@@ -20,7 +21,7 @@ export function weeklyQuestion(week: number): string {
 
 export function checkReflection(body: string, phase: VoyagePhase): Check {
   if (phase === "before") return { ok: false, message: "아직 출항 전이에요. 항해가 시작되면 쓸 수 있어요." };
-  if (phase === "finished") return { ok: false, message: "40일 항해가 끝나서 더 쓸 수 없어요." };
+  if (phase === "finished") return { ok: false, message: "항해가 끝나서 더 쓸 수 없어요." };
   const n = body.trim().length;
   if (n < REFLECTION.min || n > REFLECTION.max) return { ok: false, message: `생각을 ${REFLECTION.min}~${REFLECTION.max}글자로 적어 주세요.` };
   return { ok: true };

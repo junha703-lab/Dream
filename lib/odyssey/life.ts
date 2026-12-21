@@ -77,7 +77,7 @@ export type ApplyContext = {
 
 export function checkApply(ctx: ApplyContext): Check {
   if (ctx.phase === "before") return { ok: false, message: "아직 출항 전이에요." };
-  if (ctx.phase === "finished") return { ok: false, message: "40일 항해가 끝났어요." };
+  if (ctx.phase === "finished") return { ok: false, message: "항해가 끝났어요." };
   if (ctx.weekend) return { ok: false, message: "주말은 정박일이에요. 공고 지원은 학교에 오는 날 해요." };
   if (!ctx.postingOpen) return { ok: false, message: "마감된 공고예요." };
   if (ctx.alreadyApplied) return { ok: false, message: "이미 지원한 공고예요." };

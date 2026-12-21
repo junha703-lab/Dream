@@ -33,7 +33,7 @@ export default async function TodayPage() {
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
-    voyage.phase === "finished" ? "40일 항해가 끝났어요. 수고했어요!" :
+    voyage.phase === "finished" ? "항해가 끝났어요. 수고했어요!" :
     voyage.weekend ? "오늘은 주말 정박일이에요. 업무는 학교에 오는 날 기록해요." : undefined;
   const seat = open.has("housing") ? (await seatMap(db, student.id, student.classId)).mine : null;
   const nextGoals = menuFor(open, progress).filter((m) => m.state === "next");

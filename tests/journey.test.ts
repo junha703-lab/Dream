@@ -17,7 +17,7 @@ import {
 
 test("이번 주 생각·주급·살펴볼 점 규칙", () => {
   assert.equal(WEEKLY_QUESTIONS.length, PROGRAM_WEEKS);
-  assert.equal(weeklyQuestion(99), WEEKLY_QUESTIONS[5]);
+  assert.equal(weeklyQuestion(99), WEEKLY_QUESTIONS[PROGRAM_WEEKS - 1]);
   assert.ok(checkReflection("인터뷰가 재미있었다", "sailing").ok);
   for (const [body, phase] of [["짧다", "sailing"], ["가".repeat(201), "sailing"], ["충분히 긴 생각", "before"], ["충분히 긴 생각", "finished"]] as const) assert.equal(checkReflection(body, phase).ok, false);
   assert.ok(checkSalary(500).ok && checkSalary(2000).ok);
@@ -135,9 +135,9 @@ test("이번 주 생각 → 항해 일지·수료 카드·리포트", async () =
   }
   let [card] = await completionCards(db, classId, a);
   assert.equal(card.sentence, null, "다른 주의 생각은 카드에 싣지 않음");
-  assert.ok((await saveReflection(db, a, "나는 듣는 힘을 찾았다", day(38))).ok);
+  assert.ok((await saveReflection(db, a, "나는 듣는 힘을 찾았다", day(45))).ok);
   [card] = await completionCards(db, classId, a);
-  assert.deepEqual([card.name, card.tasks, card.worlds, card.sentence, card.endDate], ["학생1", 2, 1, "나는 듣는 힘을 찾았다", day(40)]);
+  assert.deepEqual([card.name, card.tasks, card.worlds, card.sentence, card.endDate], ["학생1", 2, 1, "나는 듣는 힘을 찾았다", day(47)]);
   assert.ok(card.strengths.length >= 1);
   assert.equal("cash" in card || "savings" in card, false, "카드에는 금액이 없음");
 

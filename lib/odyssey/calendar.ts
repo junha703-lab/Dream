@@ -1,4 +1,4 @@
-// 40일 항해 달력. 날짜는 모두 한국 학교 날짜("YYYY-MM-DD") 문자열로 다룬다.
+// 항해 달력. 날짜는 모두 한국 학교 날짜("YYYY-MM-DD") 문자열로 다룬다.
 import { PROGRAM_DAYS, PROGRAM_WEEKS, SCHOOL_HOLIDAYS, SCHOOL_UTC_OFFSET_HOURS } from "./config.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,7 +30,7 @@ export function isWeekend(date: string): boolean {
   return d === 0 || d === 6;
 }
 
-/** 시작일이 1일째. 시작 전이면 0 이하, 끝난 뒤면 40 초과. */
+/** 시작일이 1일째. 시작 전이면 0 이하, 끝난 뒤면 PROGRAM_DAYS 초과. */
 export function programDay(startDate: string, today: string): number {
   return Math.round((toUtc(today) - toUtc(startDate)) / DAY_MS) + 1;
 }
@@ -43,7 +43,7 @@ export type VoyagePhase = "before" | "sailing" | "finished";
 
 export type VoyageDay = {
   date: string;
-  /** 1~40으로 자른 날 (시작 전 0, 끝난 뒤 40) */
+  /** 1~PROGRAM_DAYS로 자른 날 (시작 전 0) */
   day: number;
   rawDay: number;
   week: number;

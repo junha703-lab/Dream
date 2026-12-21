@@ -17,7 +17,7 @@ import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSe
 import { parseRoster } from "@/lib/roster.ts";
 import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
-  reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication,
+  reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, randomSeating,
 } from "@/lib/server/services/life.ts";
 import { createFirstClass } from "@/lib/server/services/setup.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
@@ -356,6 +356,15 @@ export async function seatAdminAction(_prev: FormState, form: FormData): Promise
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: "반영했어요." };
+}
+
+export async function randomSeatingAction(): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await randomSeating(db, teacher.classId);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `무작위로 ${result.placed}명을 앉혔어요.${result.kept ? ` 선점한 ${result.kept}명은 그대로예요.` : ""}${result.unseated ? ` 자리가 모자라 ${result.unseated}명은 자리가 없어요.` : ""}` };
 }
 
 export async function seatRequestReviewAction(_prev: FormState, form: FormData): Promise<FormState> {

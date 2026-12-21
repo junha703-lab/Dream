@@ -6,7 +6,8 @@ import { competencyEvents, postingApplications, postings, seatRequests, seats, s
 import { ECONOMY, SEAT_KINDS, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
-import { layoutLabels, layoutOrder, type LayoutCell } from "../../odyssey/seat-layout.ts";
+import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
+import { randomInt } from "node:crypto";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -17,9 +18,41 @@ const hasFeature = async (db: Db, studentId: string, feature: "housing" | "job_b
 
 /** 교사용: 이름까지 보이는 자리 목록 */
 export async function classSeats(db: Db, classId: string) {
-  return db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder, occupantName: students.displayName, occupantNumber: students.studentNumber })
+  const claimed = await claimedSeatIds(db, classId);
+  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder, occupantName: students.displayName, occupantNumber: students.studentNumber })
     .from(seats).leftJoin(students, eq(students.id, seats.occupantId))
     .where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
+  return rows.map((r) => ({ ...r, claimed: claimed.has(r.id) }));
+}
+
+/** 선점비를 내고 옮겨 와서 지금도 앉아 있는 자리(무작위 배치에서 빼는 자리) */
+export async function claimedSeatIds(db: Db, classId: string): Promise<Set<string>> {
+  const rows = await db.select({ seatId: seats.id }).from(seatRequests)
+    .innerJoin(seats, and(eq(seats.id, seatRequests.seatId), eq(seats.occupantId, seatRequests.studentId)))
+    .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "approved")));
+  return new Set(rows.map((r) => r.seatId));
+}
+
+/** 교사용 무작위 배치: 선점한 학생은 그대로, 나머지 학생은 남은 자리에 무작위로. 주급날 이동이 남아 있으면 하지 않는다 */
+export async function randomSeating(db: Db, classId: string, random: () => number = () => randomInt(0, 2 ** 32) / 2 ** 32): Promise<Result<{ placed: number; kept: number; unseated: number }>> {
+  const [waiting] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved")));
+  if (waiting) return { ok: false, message: "주급날에 옮길 자리 예약이 남아 있어요. 정산으로 선점 자리를 먼저 옮긴 뒤 섞어 주세요." };
+  const list = await db.select({ id: seats.id, occupantId: seats.occupantId }).from(seats).where(eq(seats.classId, classId));
+  if (!list.length) return { ok: false, message: "먼저 자리를 만들어 주세요." };
+  const claimed = await claimedSeatIds(db, classId);
+  const keptStudents = new Set(list.filter((s) => claimed.has(s.id) && s.occupantId).map((s) => s.occupantId!));
+  const people = await db.select({ id: students.id }).from(students)
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+  const movers = people.map((p) => p.id).filter((id) => !keptStudents.has(id));
+  const open = list.filter((s) => !claimed.has(s.id)).map((s) => s.id);
+  if (!movers.length) return { ok: false, message: "섞을 학생이 없어요." };
+  if (!open.length) return { ok: false, message: "남은 자리가 없어요." };
+  const plan = shuffleSeating(open, movers, random);
+  await db.transaction(async (tx) => {
+    await tx.update(seats).set({ occupantId: null }).where(inArray(seats.id, open));
+    for (const p of plan) await tx.update(seats).set({ occupantId: p.studentId }).where(eq(seats.id, p.seatId));
+  });
+  return { ok: true, placed: plan.length, kept: keptStudents.size, unseated: movers.length - plan.length };
 }
 
 /** 학생용: 누가 앉았는지는 숨기고 "사용 중"만 */

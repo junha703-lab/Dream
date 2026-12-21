@@ -239,3 +239,33 @@ test("자리 선점비: 주급날에 현금이 모자라면 이동하지 않고 
   assert.deepEqual(await applySeatMoves(db, classId), { moved: 0, returned: 1 });
   assert.equal((await classSeats(db, classId))[0].occupantId, null);
 });
+
+test("무작위 배치: 선점한 학생은 그대로, 나머지는 남은 자리에 한 명씩, 예약이 남아 있으면 하지 않음", async () => {
+  const { randomSeating, applySeatMoves } = await import("../lib/server/services/life.ts");
+  const { shuffleSeating } = await import("../lib/odyssey/seat-layout.ts");
+  const { seatRequests } = await import("../lib/server/db/schema.ts");
+  const plan = shuffleSeating(["s1", "s2"], ["a", "b", "c"], () => 0.5);
+  assert.equal(plan.length, 2, "자리보다 학생이 많으면 자리 수만큼");
+  assert.equal(new Set(plan.map((p) => p.seatId)).size, 2);
+
+  const { db, classId, ids } = await classWithStudents(3);
+  const [a] = ids;
+  assert.equal((await randomSeating(db, classId)).ok, false, "자리가 없으면 안 됨");
+  assert.ok((await createSeats(db, classId, [{ label: "1", kind: "standard" }, { label: "2", kind: "standard" }, { label: "3", kind: "back" }, { label: "4", kind: "window" }])).ok);
+  const [first, , back] = await classSeats(db, classId);
+  await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: a, kind: "adjustment", cashDelta: 2000 }));
+  await db.insert(seatRequests).values({ classId, studentId: a, seatId: back.id, status: "reserved" });
+  assert.equal((await randomSeating(db, classId)).ok, false, "주급날 이동 전에는 섞지 않음");
+  assert.deepEqual(await applySeatMoves(db, classId), { moved: 1, returned: 0 });
+  assert.ok((await assignSeat(db, classId, first.id, ids[1])).ok);
+
+  for (let round = 0; round < 5; round += 1) {
+    const r = await randomSeating(db, classId);
+    assert.ok(r.ok && r.placed === 2 && r.kept === 1 && r.unseated === 0);
+    const after = await classSeats(db, classId);
+    assert.equal(after.find((s) => s.id === back.id)?.occupantId, a, "선점 자리는 그대로");
+    assert.ok(after.find((s) => s.id === back.id)?.claimed);
+    const seated = after.map((s) => s.occupantId).filter(Boolean);
+    assert.equal(new Set(seated).size, 3, "모두 한 자리씩");
+  }
+});

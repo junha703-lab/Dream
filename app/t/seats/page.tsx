@@ -2,7 +2,7 @@ import { requireTeacher } from "@/lib/server/session.ts";
 import { classSeats, classTaxTotals, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { roster } from "@/lib/server/services/teacher.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
-import { createSeatsAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
+import { createSeatsAction, randomSeatingAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { Icon } from "../../_components/icon.tsx";
 import { ClassroomMap, hasLayout } from "../../_components/classroom-map.tsx";
@@ -12,6 +12,7 @@ import { LayoutBuilder } from "./layout-builder.tsx";
 export default async function SeatsPage() {
   const { db, teacher } = await requireTeacher();
   const [seatList, requests, reserved, students, tax] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId), classTaxTotals(db, teacher.classId)]);
+  const claimedCount = seatList.filter((seat) => seat.claimed).length;
   const seated = new Set(seatList.map((s) => s.occupantId).filter(Boolean));
   const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
   const mapped = hasLayout(seatList);
@@ -94,13 +95,21 @@ export default async function SeatsPage() {
       </details>
 
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">자리 배치</span><h2>우리 반 자리 {seatList.length}개</h2></div></div>
+        <div className="card-title"><div><span className="eyebrow">자리 배치</span><h2>우리 반 자리 {seatList.length}개</h2>
+          <p className="muted">🎟️ 표시는 선점비를 내고 옮겨 온 자리예요. 무작위 배치를 해도 그대로 남아요.</p></div>
+          {seatList.length ? (
+            <ActionForm action={randomSeatingAction} inline confirm={`선점한 ${claimedCount}명은 그대로 두고, 나머지 학생을 남은 자리에 무작위로 앉힐까요? 지금 자리는 바뀌어요.`}>
+              <button className="btn" disabled={reserved.length > 0}>🎲 무작위 배치</button>
+            </ActionForm>
+          ) : null}
+        </div>
+        {reserved.length ? <p className="muted">주급날에 옮길 예약이 {reserved.length}건 남아 있어요. 정산으로 선점 자리를 옮긴 뒤 무작위 배치를 할 수 있어요.</p> : null}
         {mapped ? (
           <ClassroomMap seats={seatList} label="지금 자리 배치" render={(seat) => (
             <div className={`map-seat map-seat--${seat.kind}${seat.occupantId ? "" : " map-seat--empty"}`}>
               <small>{seat.label}</small>
               <strong>{seat.occupantName ?? "빈 자리"}</strong>
-              <small>{isSeatKind(seat.kind) ? SEAT_KINDS[seat.kind].label : ""}</small>
+              <small>{seat.claimed ? "🎟️ 선점" : isSeatKind(seat.kind) ? SEAT_KINDS[seat.kind].label : ""}</small>
             </div>
           )} />
         ) : null}

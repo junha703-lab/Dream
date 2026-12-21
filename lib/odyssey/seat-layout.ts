@@ -48,3 +48,21 @@ export const CLASSROOM_PRESET: LayoutCell[] = [
   { row: 2, col: 1, kind: "window" }, { row: 2, col: 2, kind: "standard" }, { row: 2, col: 4, kind: "standard" }, { row: 2, col: 6, kind: "standard" }, { row: 2, col: 7, kind: "standard" },
   { row: 3, col: 2, kind: "back" }, { row: 3, col: 4, kind: "back" }, { row: 3, col: 6, kind: "back" },
 ];
+
+/**
+ * 무작위 자리 배치: 선점한 학생은 그대로 두고, 나머지 학생을 남은 자리에 무작위로 앉힌다.
+ * 자리보다 학생이 많으면 남는 학생은 자리 없이 둔다. random은 테스트에서 바꿔 끼운다.
+ */
+export function shuffleSeating(seatIds: readonly string[], studentIds: readonly string[], random: () => number = Math.random): { seatId: string; studentId: string }[] {
+  const shuffled = [...seatIds];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const people = [...studentIds];
+  for (let i = people.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [people[i], people[j]] = [people[j], people[i]];
+  }
+  return people.slice(0, shuffled.length).map((studentId, i) => ({ seatId: shuffled[i], studentId }));
+}

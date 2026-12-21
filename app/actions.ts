@@ -10,7 +10,7 @@ import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
 import { donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
-  bulkCreateStudents, changeStudentJob, resetStudentPin, resolveFlag, reviewSubmission, setClassName, setFeature,
+  bulkCreateStudents, changeStudentJob, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
 } from "@/lib/server/services/teacher.ts";
 import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie } from "@/lib/server/session.ts";
@@ -271,6 +271,12 @@ export async function settleAction(_prev: FormState, form: FormData): Promise<Fo
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: `정산했어요. 주급 ${result.paid}명${result.moved ? `, 자리 이동 ${result.moved}명` : ""}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
+}
+
+export async function resolveFlagKindAction(form: FormData): Promise<void> {
+  const { db, teacher } = await requireTeacher();
+  await resolveFlagsOfKind(db, teacher.classId, text(form, "kind"));
+  revalidatePath("/t", "layout");
 }
 
 export async function resolveFlagAction(form: FormData): Promise<void> {

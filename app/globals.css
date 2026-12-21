@@ -1197,3 +1197,25 @@ a.quest:hover { background: #fafcfc; }
 @media (max-width: 560px) { .preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .icon-pick:disabled, .shop-fields:disabled { opacity: .7; }
 fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+/* 선생님 오늘 할 일: 학생 상황을 종류별로 */
+.flag-jump { display: flex; flex-wrap: wrap; gap: 8px; }
+.flag-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 99px; border: 2px solid var(--line); font-weight: 900; text-decoration: none; color: var(--ink); background: #fff; }
+.flag-chip b { font-size: 17px; }
+.flag-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.flag-group { display: grid; align-content: start; gap: 8px; padding: 14px 16px; border-radius: 20px; border: 2px solid var(--line); background: #fff; scroll-margin-top: 90px; }
+.flag-group.tone-coral { border-color: #ffc9c9; background: #fff7f7; }
+.flag-group.tone-sun { border-color: #ffe08a; background: #fffbea; }
+.flag-group.tone-sea { border-color: #b9e4f7; background: #f3fbff; }
+.flag-group.tone-violet { border-color: #e2d2fb; background: #faf6ff; }
+.flag-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.flag-group-head h3 { margin: 0; font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 6px; }
+.flag-count { padding: 2px 10px; border-radius: 99px; background: rgba(0, 0, 0, .06); font-size: 14px; }
+.flag-hint { margin: 0; font-size: 14px; line-height: 1.5; }
+.flag-week { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; padding-top: 6px; border-top: 2px dashed rgba(0, 0, 0, .08); }
+.flag-week-label { padding: 4px 10px; border-radius: 10px; background: rgba(0, 0, 0, .06); font-weight: 900; font-size: 14px; white-space: nowrap; }
+.flag-people { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.flag-person { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 99px; background: #fff; border: 2px solid var(--line); font-weight: 800; }
+.flag-done { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--green, #4cc419); color: #fff; font-weight: 900; cursor: pointer; }
+.flag-done:hover { filter: brightness(1.05); }
+.flag-done:focus-visible { outline: 3px solid var(--sea-line); outline-offset: 2px; }

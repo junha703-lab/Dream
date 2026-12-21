@@ -14,6 +14,7 @@ import { refreshGoal } from "./world.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
 import { ECONOMY, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
+import { FLAG_GROUPS, groupFlags } from "../../odyssey/flags.ts";
 
 export async function getTeacher(db: Db, teacherId: string) {
   const [row] = await db.select({ id: teachers.id, name: teachers.displayName, status: teachers.accountStatus, classId: classrooms.id, classCode: classrooms.classCode, className: classrooms.name, startDate: classrooms.startDate })
@@ -241,6 +242,23 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
 
 export async function openFlags(db: Db, classId: string) {
   return db.select().from(teacherFlags).where(and(eq(teacherFlags.classId, classId), isNull(teacherFlags.resolvedAt))).orderBy(desc(teacherFlags.createdAt));
+}
+
+/** 아직 확인하지 않은 학생 상황을 종류별(주거비·주급·자리·공동체 목표)로 묶어서 */
+export async function openFlagGroups(db: Db, classId: string) {
+  const rows = await db
+    .select({ id: teacherFlags.id, kind: teacherFlags.kind, message: teacherFlags.message, sourceKey: teacherFlags.sourceKey, createdAt: teacherFlags.createdAt, studentName: students.displayName, studentNumber: students.studentNumber })
+    .from(teacherFlags).leftJoin(students, eq(students.id, teacherFlags.studentId))
+    .where(and(eq(teacherFlags.classId, classId), isNull(teacherFlags.resolvedAt)));
+  return groupFlags(rows);
+}
+
+/** 한 종류를 한꺼번에 확인함으로(다른 반 기록은 건드리지 않는다) */
+export async function resolveFlagsOfKind(db: Db, classId: string, kind: string): Promise<number> {
+  const known = FLAG_GROUPS.map((g) => g.kind as string);
+  const which = kind === "other" ? sql`${teacherFlags.kind} not in (${sql.join(known.map((k) => sql`${k}`), sql`, `)})` : eq(teacherFlags.kind, kind);
+  const rows = await db.update(teacherFlags).set({ resolvedAt: new Date() }).where(and(eq(teacherFlags.classId, classId), isNull(teacherFlags.resolvedAt), which)).returning({ id: teacherFlags.id });
+  return rows.length;
 }
 
 export async function resolveFlag(db: Db, classId: string, flagId: string): Promise<void> {

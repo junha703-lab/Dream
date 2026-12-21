@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { classAttendance } from "@/lib/server/services/attendance.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
-import { classCounts, openFlags, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
+import { classCounts, openFlagGroups, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
 import { koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
-import { cancelAttendanceAction, resolveFlagAction, setStartDateAction, settleAction } from "../actions.ts";
+import { flagSummary } from "@/lib/odyssey/flags.ts";
+import { cancelAttendanceAction, resolveFlagAction, resolveFlagKindAction, setStartDateAction, settleAction } from "../actions.ts";
 import { ActionForm } from "../_components/action-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -21,10 +22,11 @@ const WEEK_GUIDE = [
 
 export default async function TeacherToday() {
   const { db, teacher, voyage, today } = await requireTeacher();
-  const [counts, pending, flags, weeks, apps, seatReqs] = await Promise.all([
-    classCounts(db, teacher.classId), pendingSubmissions(db, teacher.classId), openFlags(db, teacher.classId), settleableWeeks(db, teacher.classId, teacher.startDate, today),
+  const [counts, pending, flagGroups, weeks, apps, seatReqs] = await Promise.all([
+    classCounts(db, teacher.classId), pendingSubmissions(db, teacher.classId), openFlagGroups(db, teacher.classId), settleableWeeks(db, teacher.classId, teacher.startDate, today),
     pendingApplications(db, teacher.classId), pendingSeatRequests(db, teacher.classId),
   ]);
+  const flagCount = flagGroups.reduce((n, g) => n + g.items.length, 0);
   const roll = voyage.phase === "sailing" && !voyage.weekend ? await classAttendance(db, teacher.classId, today) : null;
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
@@ -32,7 +34,7 @@ export default async function TeacherToday() {
     pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 진행도·역량이 쌓이고, 공고 보수는 바로 들어가요", tone: "coral" } : null,
     seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 주급날 정산 때 자리를 옮겨요", tone: "sun" } : null,
     weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
-    flags.length ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flags.length}건`, desc: "주거비·주급 문제를 확인해 주세요", tone: "violet" } : null,
+    flagCount ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flagCount}건`, desc: flagSummary(flagGroups), tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
   return (
     <>
@@ -112,14 +114,42 @@ export default async function TeacherToday() {
         </section>
       ) : null}
 
-      <section className="card" id="flags">
-        <div className="card-title"><div><span className="eyebrow"><Icon name="search" size={16} /> 살펴볼 일</span><h2>학생 상황</h2></div></div>
-        {flags.length ? flags.map((flag) => (
-          <div key={flag.id} className="submission" style={{ marginBottom: 8 }}>
-            <span>{flag.message}</span>
-            <form action={resolveFlagAction}><input type="hidden" name="flagId" value={flag.id} /><button className="btn btn--ghost btn--small">확인함</button></form>
-          </div>
-        )) : <p className="muted">지금은 확인할 일이 없어요.</p>}
+      <section className="card stack" id="flags">
+        <div className="card-title"><div><span className="eyebrow"><Icon name="search" size={16} /> 살펴볼 일</span><h2>학생 상황{flagCount ? ` ${flagCount}건` : ""}</h2></div></div>
+        {flagGroups.length ? (
+          <>
+            <nav className="flag-jump" aria-label="학생 상황 종류">
+              {flagGroups.map((g) => <a key={g.kind} href={`#flag-${g.kind}`} className={`flag-chip tone-${g.tone}`}>{g.icon} {g.short} <b>{g.items.length}</b></a>)}
+            </nav>
+            <div className="flag-groups">
+              {flagGroups.map((g) => (
+                <section key={g.kind} id={`flag-${g.kind}`} className={`flag-group tone-${g.tone}`}>
+                  <header className="flag-group-head">
+                    <h3><span aria-hidden="true">{g.icon}</span> {g.title} <span className="flag-count">{g.items.length}건</span></h3>
+                    <form action={resolveFlagKindAction}><input type="hidden" name="kind" value={g.kind} /><button className="btn btn--ghost btn--small">모두 확인함</button></form>
+                  </header>
+                  {g.hint ? <p className="muted flag-hint">{g.hint}</p> : null}
+                  {g.weeks.map((w) => (
+                    <div key={w.week ?? "none"} className="flag-week">
+                      {w.week ? <span className="flag-week-label">{w.week}주차</span> : null}
+                      <ul className="flag-people">
+                        {w.items.map((item) => (
+                          <li key={item.id}>
+                            <form action={resolveFlagAction} className="flag-person">
+                              <input type="hidden" name="flagId" value={item.id} />
+                              <span>{item.studentName ? `${item.studentNumber}. ${item.studentName}` : item.message}</span>
+                              <button className="flag-done" aria-label={`${item.studentName ?? g.title} 확인함`} title="확인함">✓</button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </section>
+              ))}
+            </div>
+          </>
+        ) : <p className="muted">지금은 확인할 일이 없어요.</p>}
       </section>
     </>
   );

@@ -6,6 +6,8 @@ import { dueUnlocks, menuFor, type ProgressSnapshot } from "../lib/odyssey/unloc
 import { ECONOMY, PROGRAM_DAYS } from "../lib/odyssey/config.ts";
 
 const START = "2027-03-08"; // 월요일
+/** 처음부터 열려 있는 기능 */
+const BASE = new Set(["competencies"]);
 
 const fresh = (over: Partial<ProgressSnapshot> = {}): ProgressSnapshot => ({
   basicTasksConfirmed: 0, postingsCompleted: 0, distinctActivities: 0, firstSalaryReceived: false, firstSavingDone: false,
@@ -35,33 +37,34 @@ test("학교 날짜는 한국 시간 기준", () => {
 });
 
 test("처음에는 아무 기능도 열리지 않고, 첫 월급에는 지갑만 열린다", () => {
-  assert.deepEqual(dueUnlocks(fresh(), new Set()), []);
-  const due = dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, distinctActivities: 1 }), new Set());
+  assert.deepEqual(dueUnlocks(fresh(), new Set()).map((d) => d.feature), ["competencies"], "나의 역량만 처음부터");
+  assert.deepEqual(dueUnlocks(fresh(), BASE), []);
+  const due = dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, distinctActivities: 1 }), BASE);
   assert.deepEqual(due.map((d) => d.feature), ["wallet"]);
   assert.ok(due.every((d) => !d.byFloor));
 });
 
 test("할 일을 해내면 날짜와 상관없이 바로 열린다: 저축 목표에 닿으면 첫 주에도 마이룸", () => {
-  const due = (p: Partial<ProgressSnapshot>) => dueUnlocks(fresh({ day: 1, ...p }), new Set()).map((d) => d.feature);
+  const due = (p: Partial<ProgressSnapshot>) => dueUnlocks(fresh({ day: 1, ...p }), BASE).map((d) => d.feature);
   assert.deepEqual(due({ basicTasksConfirmed: 2, firstSalaryReceived: true }), ["wallet", "bank"]);
-  assert.deepEqual(due({ basicTasksConfirmed: 3, firstSalaryReceived: true, distinctActivities: 3 }), ["wallet", "bank", "job_board", "competencies"]);
+  assert.deepEqual(due({ basicTasksConfirmed: 3, firstSalaryReceived: true, distinctActivities: 3 }), ["wallet", "bank", "job_board"]);
   assert.deepEqual(due({ firstSavingDone: true, savings: ECONOMY.myRoomSavingGoal - 100 }), ["housing"]);
   assert.deepEqual(due({ firstSavingDone: true, savings: ECONOMY.myRoomSavingGoal }), ["housing", "my_room"]);
   assert.deepEqual(due({ firstSavingDone: true, postingsCompleted: 1 }), ["housing", "community_fund"]);
 });
 
 test("기본업무 횟수가 모자라면 날이 되어도 바닥일까지 기다린다", () => {
-  const opened = new Set(["wallet"]);
+  const opened = new Set(["competencies", "wallet"]);
   assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, day: 3 }), opened), []);
   assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 3 }), opened).map((d) => d.feature), ["bank"]);
 });
 
 test("핵심 기능은 바닥일에 모두에게 열리고, 마이룸·배지는 열리지 않는다", () => {
-  const at = (day: number) => dueUnlocks(fresh({ day }), new Set()).map((d) => d.feature);
+  const at = (day: number) => dueUnlocks(fresh({ day }), BASE).map((d) => d.feature);
   assert.deepEqual(at(3), ["wallet"]);
   assert.deepEqual(at(4), ["wallet", "bank"]);
-  assert.deepEqual(at(15), ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
-  assert.ok(dueUnlocks(fresh({ day: 15 }), new Set()).every((d) => d.byFloor));
+  assert.deepEqual(at(15), ["wallet", "bank", "housing", "job_board", "community_fund"]);
+  assert.ok(dueUnlocks(fresh({ day: 15 }), BASE).every((d) => d.byFloor));
   assert.ok(!at(42).includes("voyage_log"));
   assert.ok(at(43).includes("voyage_log"), "마지막 주 월요일");
   assert.ok(!at(47).some((f) => f === "my_room" || f === "badges"));

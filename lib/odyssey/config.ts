@@ -109,7 +109,7 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   competencies: {
     label: "나의 역량", path: "/s/growth", icon: "🧩", voyage: "나의 지도가 그려지기 시작했어요",
     unlockMessage: "여러 일을 해 보며 쌓인 나의 역량을 처음으로 볼 수 있어요.",
-    lockedTitle: "아직 나의 역량을 볼 수 없어요", lockedHint: "서로 다른 업무를 3가지 해 보면 열려요.", personal: false,
+    lockedTitle: "아직 나의 역량을 볼 수 없어요", lockedHint: "선생님이 열어 주면 볼 수 있어요.", personal: false,
   },
   badges: {
     label: "배지", path: "/s/badges", icon: "🎖️", voyage: "항해 기념품을 받았어요",

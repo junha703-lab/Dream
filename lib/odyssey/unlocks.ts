@@ -41,7 +41,7 @@ const clampCount = (n: number) => Math.max(0, n);
 /**
  * 해금 사다리. 조건을 채우면 날짜와 상관없이 그 자리에서 열린다. 괄호 안은 늦어도 모두에게 열리는 날.
  *  지갑: 첫 업무 확인(1주차 수) → 은행: 기본업무 2번(1주차 목) → 집·자리: 첫 저축(2주차 화) → 일자리 공고: 기본업무 3번(2주차 월)
- *  배지: 첫 배지 / 나의 역량: 서로 다른 업무 3가지(2주차 목) / 마이룸: 저축 목표 / 공동체기금: 공고 1번+저축 1번(3주차 월)
+ *  나의 역량: 처음부터(캐릭터 카드에 같은 점수가 보이므로 잠그지 않는다) / 배지: 첫 배지 / 마이룸: 저축 목표 / 공동체기금: 공고 1번+저축 1번(3주차 월)
  *  항해 일지: 마지막 주 월요일
  */
 export const UNLOCK_RULES: readonly Rule[] = [
@@ -55,8 +55,8 @@ export const UNLOCK_RULES: readonly Rule[] = [
     requirement: (p) => ({ label: "기본업무 확인받기", current: Math.min(3, clampCount(p.basicTasksConfirmed)), target: 3 }) },
   { feature: "badges", met: (p) => p.badgesEarned >= 1, floorDay: null, activityReason: "첫 배지",
     requirement: (p) => ({ label: "새로운 경험으로 배지 받기", current: Math.min(1, clampCount(p.badgesEarned)), target: 1 }) },
-  { feature: "competencies", met: (p) => p.distinctActivities >= 3, floorDay: 11, activityReason: "서로 다른 업무 3가지",
-    requirement: (p) => ({ label: "서로 다른 업무 경험하기", current: Math.min(3, clampCount(p.distinctActivities)), target: 3 }) },
+  { feature: "competencies", met: () => true, floorDay: null, activityReason: "처음부터",
+    requirement: () => ({ label: "처음부터 열려 있어요", current: 1, target: 1 }) },
   { feature: "my_room", met: (p) => p.savingGoalReached || p.savings >= ECONOMY.myRoomSavingGoal, floorDay: null, activityReason: "저축 목표 달성",
     requirement: (p) => ({ label: "저축 목표(꿈)", current: Math.min(ECONOMY.myRoomSavingGoal, clampCount(p.savings)), target: ECONOMY.myRoomSavingGoal }) },
   { feature: "community_fund", met: (p) => p.postingsCompleted >= 1 && p.firstSavingDone, floorDay: 15, activityReason: "공고 업무와 저축 경험",

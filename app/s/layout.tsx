@@ -47,8 +47,9 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   items.push({ href: "/s/character", label: "내 캐릭터", icon: "🧑" });
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });
   const unseen: Celebration[] = [
+    // 나의 역량은 처음부터 열려 있어 축하하지 않는다.
     // 배지 메뉴는 첫 배지와 함께 열리므로, 새 배지가 있으면 배지 축하 하나로 합친다
-    ...newUnlocks.filter((f) => f !== "badges" || !newBadges.length).map((f) => ({
+    ...newUnlocks.filter((f) => f !== "competencies" && (f !== "badges" || !newBadges.length)).map((f) => ({
       key: f, icon: "🧭", eyebrow: `🔓 ${FEATURE_INFO[f].voyage}`, title: `${josa(FEATURE_INFO[f].label, "이", "가")} 열렸어요`, message: FEATURE_INFO[f].unlockMessage, path: FEATURE_INFO[f].path,
     })),
     ...newBadges.map((b) => ({ key: `badge:${b}`, icon: BADGE_INFO[b].icon, eyebrow: "🎖️ 새 배지를 받았어요", title: BADGE_INFO[b].name, message: BADGE_INFO[b].description, path: FEATURE_INFO.badges.path })),

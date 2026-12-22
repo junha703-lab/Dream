@@ -96,8 +96,8 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   const [pending] = await pendingSubmissions(db, classId);
   const reviewed = await reviewSubmission(db, teacher, pending.id, "confirm", "", day(1));
   assert.ok(reviewed.ok && reviewed.firstSalary);
-  assert.deepEqual(await open(db, a), ["wallet"], "첫 업무 확인 → 지갑만 (한 번에 하나씩)");
-  assert.deepEqual(await unseenUnlocks(db, a), ["wallet"], "해금 축하를 보여 줄 기능");
+  assert.deepEqual(await open(db, a), ["competencies", "wallet"], "첫 업무 확인 → 지갑만 (한 번에 하나씩)");
+  assert.ok((await unseenUnlocks(db, a)).includes("wallet"), "해금 축하를 보여 줄 기능");
   assert.equal((await getStudent(db, a))?.cash, 0, "첫 확인에는 돈을 주지 않음(주급날에 주급)");
   assert.equal((await saveMoney(db, a, 100, day(1))).ok, false, "은행은 아직");
 
@@ -107,7 +107,7 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
     await reviewSubmission(db, teacher, p.id, "confirm", "", day(d));
   };
   await confirmNext(tasks[1].key, "친구 인터뷰를 했어요", 2);
-  assert.deepEqual(await open(db, a), ["bank", "wallet"], "기본업무 2번 → 바로 은행");
+  assert.deepEqual(await open(db, a), ["bank", "competencies", "wallet"], "기본업무 2번 → 바로 은행");
 
   assert.equal((await saveMoney(db, b, 100, day(3))).ok, false, "은행이 잠긴 학생은 저축 불가");
   assert.equal((await saveMoney(db, a, 100, day(3))).ok, false, "인턴 주간이라 저축할 꿈이 없음");
@@ -119,7 +119,6 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
   assert.ok(!(await open(db, a)).includes("job_board"), "기본업무 2번으로는 아직");
   await confirmNext(tasks[0].key, "학급 소식을 또 썼어요", 5);
   assert.ok((await open(db, a)).includes("job_board"), "기본업무 3번 → 바로 일자리 공고");
-  assert.ok(!(await open(db, a)).includes("competencies"));
 
   assert.deepEqual(await open(db, b), [], "다른 학생은 그대로");
 

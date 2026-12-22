@@ -102,20 +102,20 @@ test("직업별 주급: 우리 반만, 다음 정산부터", async () => {
 
 test("공고 템플릿: 저장·덮어쓰기·열기·지우기, 다른 반 것은 못 씀", async () => {
   const { db, classId, teacher } = await setup(["reporter"]);
-  const input = { title: "응원 도구 만들기", description: "응원 도구를 함께 만들어요", reward: 300, capacity: 2, worldKey: "make", competencies: { creative_thinking: 1 }, icon: "📣" };
+  const input = { title: "응원 도구 만들기", description: "응원 도구를 함께 만들어요", reward: 150, capacity: 2, worldKey: "make", competencies: { creative_thinking: 1 }, icon: "📣" };
   assert.ok((await createPosting(db, teacher, input)).ok);
   const [posting] = await classPostings(db, classId);
   assert.ok((await savePostingAsTemplate(db, classId, posting.id)).ok);
-  assert.ok((await saveTemplate(db, classId, { ...input, reward: 500 })).ok);
+  assert.ok((await saveTemplate(db, classId, { ...input, reward: 250 })).ok);
   assert.equal((await saveTemplate(db, classId, { ...input, worldKey: "" })).ok, false);
   const list = await postingTemplateList(db, classId);
-  assert.deepEqual(list.map((t) => [t.title, t.reward, t.icon]), [["응원 도구 만들기", 500, "📣"]]);
+  assert.deepEqual(list.map((t) => [t.title, t.reward, t.icon]), [["응원 도구 만들기", 250, "📣"]]);
   const other = await createClassWithTeacher(db, { classCode: "604", className: "6학년 4반", teacherName: "담임", pin: "1357" });
   assert.equal((await openFromTemplate(db, { id: other.teacherId, classId: other.classId }, list[0].id)).ok, false);
   assert.equal((await deleteTemplate(db, other.classId, list[0].id)).ok, false);
   assert.equal((await savePostingAsTemplate(db, other.classId, posting.id)).ok, false);
   assert.ok((await openFromTemplate(db, teacher, list[0].id)).ok);
-  assert.deepEqual((await classPostings(db, classId)).map((p) => p.reward).sort(), [300, 500]);
+  assert.deepEqual((await classPostings(db, classId)).map((p) => p.reward).sort(), [150, 250]);
   assert.ok((await deleteTemplate(db, classId, list[0].id)).ok);
   assert.equal((await classPostings(db, classId)).length, 2, "템플릿을 지워도 연 공고는 그대로");
 });

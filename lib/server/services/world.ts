@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { communityGoals, donations, studentProgress, studentRoom, students, teacherFlags, transactions } from "../db/schema.ts";
-import { checkDonation, checkEquip, checkGoal, goalReached, isBackground, normalizeLook, roomItem, roomLook, type GoalInput } from "../../odyssey/world.ts";
+import { checkDonation, checkEquip, checkGoal, goalReached, isBackground, checkLookStage, normalizeLook, roomItem, roomLook, type GoalInput } from "../../odyssey/world.ts";
 import type { FeatureKey } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
@@ -41,10 +41,14 @@ export async function toggleRoomItem(db: Db, studentId: string, itemKey: string)
   return { ok: true };
 }
 
-/** 캐릭터 꾸미기. 첫날부터 누구나 할 수 있다(내 캐릭터는 항해의 시작이므로) */
-export async function updateAvatar(db: Db, studentId: string, input: { hair: string; background: string }): Promise<Result> {
+/** 캐릭터 꾸미기. 첫날부터 누구나 할 수 있고, 소품·배경은 성장단계(stage)만큼만 고를 수 있다 */
+export async function updateAvatar(db: Db, studentId: string, input: { hair: string; background: string }, stage: number): Promise<Result> {
   const look = normalizeLook(input.hair);
   if (!look || !isBackground(input.background)) return { ok: false, message: "모습을 다시 골라 주세요." };
+  const [saved] = await db.select({ hair: students.avatarHair, background: students.avatarBackground }).from(students).where(eq(students.id, studentId));
+  if (!saved) return { ok: false, message: "다시 로그인해 주세요." };
+  const check = checkLookStage({ hair: look, background: input.background }, saved, stage);
+  if (!check.ok) return check;
   await db.update(students).set({ avatarHair: look, avatarBackground: input.background, updatedAt: new Date() }).where(eq(students.id, studentId));
   return { ok: true };
 }

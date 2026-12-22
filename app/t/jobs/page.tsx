@@ -61,7 +61,7 @@ export default async function TeacherJobsPage() {
           </div>
           <label className="field"><span>할 일 설명</span><textarea className="textarea" name="description" maxLength={300} required placeholder="무엇을, 어떻게 하면 완료인지 적어 주세요." /></label>
           <div className="row">
-            <label className="field" style={{ width: 150 }}><span>보수(꿈)</span><input className="input" type="number" name="reward" min={POSTING.minReward} max={POSTING.maxReward} step={POSTING.rewardUnit} defaultValue={300} required /></label>
+            <label className="field" style={{ width: 230 }}><span>보수(꿈)</span><select className="select" name="reward" defaultValue={200}>{POSTING.rewards.map((n) => <option key={n} value={n}>{n}꿈 · {n === 150 ? "가벼운 일" : n === 200 ? "보통 일" : "준비가 필요한 일"}</option>)}</select></label>
             <label className="field" style={{ width: 120 }}><span>모집 인원</span><input className="input" type="number" name="capacity" min={1} max={POSTING.maxCapacity} defaultValue={2} required /></label>
             <label className="field" style={{ flex: 1, minWidth: 220 }}><span>직업 세계</span><select className="select" name="worldKey" required defaultValue=""><option value="" disabled>어떤 종류의 일인가요?</option>{JOB_WORLDS.map((w) => <option key={w.key} value={w.key}>{w.name}</option>)}</select></label>
           </div>

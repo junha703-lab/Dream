@@ -60,7 +60,7 @@ const pay = (db: Awaited<ReturnType<typeof openPglite>>, studentId: string, cash
 test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품은 그대로", async () => {
   const { db, ids: [a, b], classId } = await setup(2);
   assert.equal((await toggleRoomItem(db, a, "desk_basic")).ok, false, "열리기 전에는 서버가 막음");
-  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" })).ok, "캐릭터 꾸미기는 첫날부터");
+  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "sky" }, 1)).ok, "캐릭터 꾸미기는 첫날부터");
   await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
   assert.ok((await saveMoney(db, a, 4000, day(17))).ok);
@@ -83,8 +83,11 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok, "이미 열린 소품은 계속 쓸 수 있음");
   assert.deepEqual((await myRoom(db, b)).look, roomLook([]), "다른 학생 방은 그대로");
 
-  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" })).ok);
-  assert.equal((await updateAvatar(db, a, { hair: "<script>", background: "forest" })).ok, false);
+  assert.equal((await updateAvatar(db, a, { hair: "bob", background: "forest" }, 1)).ok, false, "초록 숲은 2단계부터");
+  assert.equal((await updateAvatar(db, a, { hair: "bob;ac=scarf", background: "sky" }, 2)).ok, false, "목도리는 3단계부터");
+  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" }, 2)).ok);
+  assert.ok((await updateAvatar(db, a, { hair: "bob", background: "forest" }, 1)).ok, "이미 쓰던 배경은 그대로 둘 수 있음");
+  assert.equal((await updateAvatar(db, a, { hair: "<script>", background: "forest" }, 6)).ok, false);
   const s = await getStudent(db, a);
   assert.deepEqual([s?.avatarHair, s?.avatarBackground], ["bob", "forest"]);
   await setFeature(db, classId, a, "my_room", false);
@@ -157,6 +160,13 @@ test("마지막 참여로 목표가 바로 이뤄진다", async () => {
   assert.ok(last.ok && last.achieved);
 });
 
+test("캐릭터 소품·배경은 성장단계마다 새로 열린다", async () => {
+  const { AVATAR_BACKGROUND, AVATAR_PARTS, accessoryStage, backgroundStage } = await import("../lib/odyssey/world.ts");
+  const bg = Object.keys(AVATAR_BACKGROUND).map(backgroundStage), ac = Object.keys(AVATAR_PARTS.ac.options).map(accessoryStage);
+  for (let stage = 1; stage <= 6; stage += 1) { assert.equal(bg.filter((s) => s === stage).length, 2); assert.ok(ac.includes(stage)); }
+  assert.equal(backgroundStage("sky"), 1); assert.equal(accessoryStage("none"), 1);
+});
+
 test("캐릭터 모습: 예전 값도 읽고, 기본값은 줄여 저장, 모르는 값은 거절", async () => {
   const { parseLook, encodeLook, normalizeLook, DEFAULT_LOOK } = await import("../lib/odyssey/world.ts");
   assert.deepEqual(parseLook("bob"), { ...DEFAULT_LOOK, hair: "bob" });
@@ -165,6 +175,9 @@ test("캐릭터 모습: 예전 값도 읽고, 기본값은 줄여 저장, 모르
   assert.equal(encodeLook({ ...DEFAULT_LOOK, hair: "long", ac: "glasses" }), "long;ac=glasses");
   assert.equal(normalizeLook("ponytail;ou=navy;hc=brown"), "ponytail;hc=brown;ou=navy");
   assert.equal(normalizeLook("bob;hc=short"), null);
+  assert.equal(parseLook("bob").ge, "boy", "예전에 저장한 모습도 그대로 읽힘");
+  assert.equal(normalizeLook("wave;ac=parrot;ge=girl"), "wave;ge=girl;ac=parrot");
+  assert.equal(normalizeLook("wave;ge=robot"), null);
   assert.equal(normalizeLook("bob;ey=smile;ey=round"), null);
   assert.equal(normalizeLook("bob;hc=brown=1"), null);
   assert.equal(normalizeLook("bob;hc=dark"), "bob");

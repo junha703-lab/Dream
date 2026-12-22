@@ -1,7 +1,8 @@
 // 학생 캐릭터(2D SVG). 성장단계가 오를수록 장비가 하나씩 더해진다.
 // 1 기본 옷 → 2 가죽 허리띠 → 3 탐험가 코트·가방끈 → 4 나침반 견장 → 5 개척자 망토 → 6 선장 모자·금장식
-import { AVATAR_BACKGROUND, isBackground, parseLook, partColor, type AvatarHair, type AvatarLook } from "../../lib/odyssey/world.ts";
+import { isBackground, parseLook, partColor, type AvatarHair, type AvatarLook } from "../../lib/odyssey/world.ts";
 import { heroRank, type HeroTier } from "../../lib/odyssey/hero.ts";
+import { AvatarScene } from "./avatar-scene.tsx";
 
 /** 색을 조금 어둡게(그림자·코트용) */
 function shade(hex: string, amount: number): string {
@@ -15,8 +16,13 @@ export const TIER_COLOR: Record<HeroTier, string> = { bronze: "#c98b52", silver:
 function Hair({ kind, color }: { kind: AvatarHair; color: string }) {
   const top = <path d="M44 78 C40 44 60 32 80 32 C102 32 121 45 116 78 C112 64 104 58 94 57 C78 66 58 62 50 62 C47 66 45 71 44 78Z" fill={color} />;
   const sideBang = <path d="M44 78 C40 44 60 32 80 32 C102 32 121 45 116 78 C113 62 100 52 84 54 C70 56 60 64 52 60 C48 66 45 71 44 78Z" fill={color} />;
-  if (kind === "bob") return <>{top}<path d="M44 70 C38 92 41 106 50 110 C53 98 50 84 49 70Z M116 70 C122 92 119 106 110 110 C107 98 110 84 111 70Z" fill={color} /></>;
-  if (kind === "wave") return <>{top}<path d="M46 66 C34 76 46 86 37 96 C33 106 44 116 52 108 C56 98 48 88 51 74Z M114 66 C126 76 114 86 123 96 C127 106 116 116 108 108 C104 98 112 88 109 74Z" fill={color} /></>;
+  // 단발: 가지런한 앞머리와 턱 길이에서 안으로 말리는 옆머리
+  if (kind === "bob") return <><path d="M80 31 C52 31 37 51 37 78 C37 92 37 102 41 109 C46 114 54 112 56 106 C52 95 51 82 53 69 C62 72 71 71 80 70 C89 71 98 72 107 69 C109 82 108 95 104 106 C106 112 114 114 119 109 C123 102 123 92 123 78 C123 51 108 31 80 31Z" fill={color} /><path d="M66 50 C63 57 62 63 63 70 M80 48 V69 M94 50 C97 57 98 63 97 70" stroke={shade(color, .28)} strokeWidth="1.8" fill="none" strokeLinecap="round" /><path d="M54 48 C62 38 74 36 84 37" stroke="#fff" strokeOpacity=".25" strokeWidth="4" fill="none" strokeLinecap="round" /></>;
+  // 웨이브: 가운데에서 갈라지는 앞머리와 어깨 앞으로 물결치는 긴 머리
+  if (kind === "wave") {
+    const lock = <><path d="M45 62 C34 72 46 82 38 92 C31 102 44 108 38 118 C35 126 43 133 50 128 C58 122 50 114 54 106 C59 97 50 91 53 82 C55 76 55 70 54 62Z" fill={color} /><path d="M47 74 C44 82 50 86 46 95 C42 103 49 109 45 119" stroke={shade(color, .28)} strokeWidth="1.8" fill="none" strokeLinecap="round" /></>;
+    return <>{lock}<g transform="translate(160 0) scale(-1 1)">{lock}</g><path d="M41 82 C35 49 54 31 80 31 C106 31 125 49 119 82 C117 69 107 58 90 50 C84 47 77 47 72 50 C57 57 45 67 41 82Z" fill={color} /><path d="M54 46 C62 38 72 36 82 37" stroke="#fff" strokeOpacity=".25" strokeWidth="4" fill="none" strokeLinecap="round" /></>;
+  }
   if (kind === "spiky") return <path d="M44 78 C42 66 44 58 47 53 L40 46 L53 44 L51 32 L65 38 L72 24 L83 35 L97 25 L100 39 L114 36 L110 49 L122 54 L114 61 C116 67 117 72 116 78 C112 66 105 60 95 58 C79 65 60 63 51 62 C47 67 45 72 44 78Z" fill={color} />;
   if (kind === "long") return <>{sideBang}<path d="M45 70 C40 96 42 116 46 128 L56 126 C52 108 50 88 50 72Z M115 70 C120 96 118 116 114 128 L104 126 C108 108 110 88 110 72Z" fill={color} /></>;
   if (kind === "ponytail") return <>{sideBang}<circle cx="116" cy="52" r="5" fill={shade(color, .25)} /></>;
@@ -25,8 +31,10 @@ function Hair({ kind, color }: { kind: AvatarHair; color: string }) {
   return top;
 }
 
-/** 머리 뒤쪽(얼굴보다 먼저 그린다) */
+/** 머리 뒤쪽(몸보다 먼저 그려서 어깨 뒤로 넘어간다) */
 function HairBack({ kind, color }: { kind: AvatarHair; color: string }) {
+  if (kind === "bob") return <path d="M80 32 C50 32 37 54 37 80 C37 98 40 110 48 113 H112 C120 110 123 98 123 80 C123 54 110 32 80 32Z" fill={shade(color, .2)} />;
+  if (kind === "wave") return <path d="M80 32 C48 32 36 54 38 74 C30 83 32 92 38 98 C30 106 32 116 39 120 C38 130 48 138 58 133 C70 138 90 138 102 133 C112 138 122 130 121 120 C128 116 130 106 122 98 C128 92 130 83 122 74 C124 54 112 32 80 32Z" fill={shade(color, .2)} />;
   if (kind === "long") return <path d="M46 62 C40 96 42 122 50 132 L110 132 C118 122 120 96 114 62Z" fill={shade(color, .18)} />;
   if (kind === "ponytail") return <path d="M112 50 C132 56 134 84 126 104 C122 92 120 76 108 64Z" fill={color} />;
   return null;
@@ -51,6 +59,7 @@ function Accessory({ kind, hairKind }: { kind: string; hairKind: AvatarHair }) {
   if (kind === "glasses") return <g fill="none" stroke="#2a2f36" strokeWidth="2"><circle cx="67" cy="83" r="8" /><circle cx="93" cy="83" r="8" /><path d="M75 82 q5 -3 10 0 M59 81 l-12 -3 M101 81 l12 -3" /></g>;
   if (kind === "pin") return <path d={hairKind === "buzz" ? "M100 50 l2.4 5 5.4.6 -4 3.7 1 5.3 -4.8 -2.6 -4.8 2.6 1 -5.3 -4 -3.7 5.4 -.6Z" : "M102 54 l2.4 5 5.4.6 -4 3.7 1 5.3 -4.8 -2.6 -4.8 2.6 1 -5.3 -4 -3.7 5.4 -.6Z"} fill="#ffd166" stroke="#d79a1a" strokeWidth="1" />;
   if (kind === "headphones") return <g><path d="M42 80 C40 40 120 40 118 80" stroke="#30343b" strokeWidth="5" fill="none" /><rect x="36" y="72" width="12" height="20" rx="5" fill="#e8684a" /><rect x="112" y="72" width="12" height="20" rx="5" fill="#e8684a" /></g>;
+  if (kind === "flower") return <g transform="translate(108 56)">{[0, 72, 144, 216, 288].map((a) => <ellipse key={a} cx="0" cy="-6" rx="4.2" ry="6" fill="#ff8fb3" stroke="#e0668f" strokeWidth=".8" transform={`rotate(${a})`} />)}<circle r="3.4" fill="#ffd166" /></g>;
   if (kind === "bandage") return <g transform="rotate(-18 100 94)"><rect x="92" y="90" width="16" height="7" rx="3" fill="#f6d3a8" stroke="#d8ad7c" strokeWidth="1" /><circle cx="98" cy="93.5" r=".8" fill="#c99a68" /><circle cx="102" cy="93.5" r=".8" fill="#c99a68" /></g>;
   return null;
 }
@@ -70,17 +79,22 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
   const tunic = outfit;
   const coatColor = stage >= 6 ? "#1c2f4f" : shade(outfit, .25);
   const sleeve = coat ? coatColor : tunic;
+  const girl = look.ge === "girl";
+  const headAt = "translate(80 74) scale(.86) translate(-80 -78)";
   return (
     <g>
       <ellipse cx="80" cy="191" rx="38" ry="5.5" fill="#000" opacity=".22" />
       {/* 5단계: 망토(몸 뒤) */}
       {stage >= 5 ? <path d="M58 114 C46 140 40 168 34 188 C58 194 102 194 126 188 C120 168 114 140 102 114Z" fill="#8c2f45" /> : null}
       {stage >= 5 ? <path d="M64 120 C56 146 52 170 50 186 C66 190 94 190 110 186 C108 170 104 146 96 120Z" fill="#6e2236" /> : null}
+      <g transform={headAt}><HairBack kind={kind} color={HAIR_COLOR} /></g>
       {/* 다리·신발 */}
       <rect x="63" y="154" width="15" height="30" rx="6" fill="#2a3644" />
       <rect x="82" y="154" width="15" height="30" rx="6" fill="#2a3644" />
       <path d="M60 182 h19 v6 a3 3 0 0 1 -3 3 h-18 a3 3 0 0 1 -3 -3 c0 -3 2 -6 5 -6Z" fill="#4a3226" />
       <path d="M100 182 h-19 v6 a3 3 0 0 0 3 3 h18 a3 3 0 0 0 3 -3 c0 -3 -2 -6 -5 -6Z" fill="#4a3226" />
+      {/* 여자 캐릭터는 주름치마 */}
+      {girl ? <><path d="M57 150 L103 150 L111 173 C96 178 64 178 49 173Z" fill={shade(outfit, coat ? .38 : .12)} /><path d="M66 156 L62 175 M80 156 V177 M94 156 L98 175" stroke={shade(outfit, .5)} strokeWidth="1.6" /></> : null}
       {/* 몸통 */}
       <path d="M57 120 C57 110 67 106 80 106 C93 106 103 110 103 120 L105 160 C95 165 65 165 55 160Z" fill={coat ? shirt : tunic} />
       {!coat ? <path d="M70 107 L80 118 L90 107" fill="none" stroke="#e9eef2" strokeWidth="3" strokeLinejoin="round" /> : null}
@@ -118,12 +132,13 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
       {/* 목·머리 */}
       <rect x="74" y="96" width="12" height="13" rx="4" fill={SKIN_SHADE} />
       {look.ac === "scarf" ? <path d="M62 106 C70 112 90 112 98 106 L99 114 C90 120 70 120 61 114Z M86 114 L92 134 L84 134 L80 116Z" fill="#e8684a" /> : null}
-      <g transform="translate(80 74) scale(.86) translate(-80 -78)">
-        <HairBack kind={kind} color={HAIR_COLOR} />
+      {look.ac === "goggles" ? <g><path d="M60 108 C70 116 90 116 100 108" stroke="#5a3b25" strokeWidth="4" fill="none" /><g fill="#9fe0f2" stroke="#b9873b" strokeWidth="2.6"><circle cx="71" cy="116" r="7" /><circle cx="89" cy="116" r="7" /></g><path d="M68 114 l4 -3 M86 114 l4 -3" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></g> : null}
+      <g transform={headAt}>
         <circle cx="44" cy="82" r="6.5" fill={SKIN_SHADE} /><circle cx="116" cy="82" r="6.5" fill={SKIN_SHADE} />
         <path d="M44 76 C44 52 60 42 80 42 C100 42 116 52 116 76 C116 100 100 114 80 114 C60 114 44 100 44 76Z" fill={SKIN} />
         <Hair kind={kind} color={HAIR_COLOR} />
-        <path d="M60 72 q7 -4 13 -1 M87 71 q6 -3 13 1" stroke={HAIR_COLOR} strokeWidth="2.8" strokeLinecap="round" fill="none" />
+        <path d="M60 72 q7 -4 13 -1 M87 71 q6 -3 13 1" stroke={HAIR_COLOR} strokeWidth={girl ? 2 : 3} strokeLinecap="round" fill="none" />
+        {girl ? <><path d="M62.4 81.6 q-2.6 -.4 -4 -2.8 M97.6 81.6 q2.6 -.4 4 -2.8" stroke="#1f2a33" strokeWidth="2" strokeLinecap="round" fill="none" /><ellipse cx="59" cy="93" rx="5" ry="3" fill="#f2798f" opacity=".4" /><ellipse cx="101" cy="93" rx="5" ry="3" fill="#f2798f" opacity=".4" /></> : null}
         <Eyes kind={look.ey} />
         <path d="M78 90 q2 3 4 0" stroke={shade(SKIN, .18)} strokeWidth="2" strokeLinecap="round" fill="none" />
         <Mouth kind={look.mo} />
@@ -136,6 +151,8 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
           </>
         ) : null}
       </g>
+      {look.ac === "spyglass" ? <g transform="translate(46 156) rotate(-58)"><rect x="-6" y="-5" width="16" height="10" rx="2" fill="#7a4a24" /><rect x="10" y="-6" width="13" height="12" rx="2" fill="#a9692f" /><rect x="23" y="-7.5" width="11" height="15" rx="2" fill="#e3b23c" /><circle cx="0" cy="3" r="5.5" fill={SKIN} /></g> : null}
+      {look.ac === "parrot" ? <g transform="translate(112 100)"><path d="M4 8 L12 26 L3 22Z" fill="#2f6fd0" /><ellipse cx="0" cy="4" rx="8.5" ry="12" fill="#e0443e" /><path d="M2 0 C10 4 9 14 3 16Z" fill="#2fa35c" /><circle cx="-1" cy="-9" r="7.5" fill="#e0443e" /><ellipse cx="-3" cy="-9" rx="3.6" ry="4" fill="#fff" /><circle cx="-3" cy="-9.4" r="1.5" fill="#1f2a33" /><path d="M-7 -10 C-14 -9 -13 -2 -9 -2 C-9 -5 -8 -6 -6 -6Z" fill="#ffd166" /><path d="M-3 16 v3 M2 16 v3" stroke="#8a5429" strokeWidth="2" /></g> : null}
       {/* 직업 아이템 */}
       {icon ? (
         <g transform="translate(130 150)">
@@ -149,17 +166,14 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
 
 /** 카드 모양 캐릭터 초상. 등급 색 테두리·받침대·배경빛 */
 export function Avatar({ hair, background, icon, badgeIcon, stage = 1, size = 120 }: { hair: string; background: string; icon?: string | null; badgeIcon?: string | null; stage?: number; size?: number }) {
-  const glow = AVATAR_BACKGROUND[isBackground(background) ? background : "sky"].color;
   const tier = TIER_COLOR[heroRank(stage).tier];
   return (
-    <svg className="avatar" width={size} height={size * 1.2} viewBox="0 0 160 200" role="img" aria-label={`내 캐릭터 · ${heroRank(stage).title}`}>
-      <rect width="160" height="200" rx="18" fill="#132233" />
-      <circle cx="80" cy="96" r="78" fill={glow} opacity=".28" />
-      <circle cx="80" cy="96" r="52" fill={glow} opacity=".28" />
+    <svg className="avatar" width={size} height={size * 1.25} viewBox="0 0 160 200" style={{ borderRadius: "11.25% / 9%", overflow: "hidden" }} role="img" aria-label={`내 캐릭터 · ${heroRank(stage).title}`}>
+      <AvatarScene kind={isBackground(background) ? background : "sky"} />
       {stage >= 5 ? <circle cx="80" cy="96" r="70" fill="none" stroke={tier} strokeOpacity=".45" strokeWidth="1.5" strokeDasharray="2 6" /> : null}
       <ellipse cx="80" cy="190" rx="54" ry="9" fill="none" stroke={tier} strokeOpacity=".7" strokeWidth="2" />
       <AvatarFigure hair={hair} icon={icon} badgeIcon={badgeIcon} stage={stage} />
-      <rect x="1.5" y="1.5" width="157" height="197" rx="17" fill="none" stroke={tier} strokeWidth="3" />
+      <rect x="1.5" y="1.5" width="157" height="197" rx="16.5" fill="none" stroke={tier} strokeWidth="3" />
     </svg>
   );
 }

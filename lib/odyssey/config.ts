@@ -182,9 +182,8 @@ export function isSeatKind(value: string): value is SeatKind {
 
 /** 일자리 공고 기준 */
 export const POSTING = {
-  minReward: 100,
-  maxReward: 1200,
-  rewardUnit: 100,
+  /** 고를 수 있는 보수: 가벼운 일 · 보통 일 · 준비가 필요한 일. 주급(1,000꿈)보다 공고가 더 큰 벌이가 되지 않게 한다 */
+  rewards: [150, 200, 250],
   maxCapacity: 10,
   /** 한 학생이 동시에 맡을 수 있는 공고 수(수행 중 + 확인 대기) */
   maxActivePerStudent: 2,
@@ -192,12 +191,12 @@ export const POSTING = {
 
 /** 선생님이 바로 열 수 있는 공고 예시 */
 export const POSTING_TEMPLATES = [
-  { icon: "🧺", title: "분실물 상자 정리", worldKey: "info", description: "분실물 상자 물건을 종류별로 정리해 목록을 만들고, 주인을 찾아 돌려줘요.", reward: 400, capacity: 2, competencies: { self_management: 1, community: 1 } },
-  { icon: "📔", title: "추억 앨범 한 쪽 만들기", worldKey: "express", description: "이번 주 우리 반에서 있었던 일을 그림과 글로 졸업 추억 앨범 한 쪽에 담아요.", reward: 500, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
-  { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 400, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
-  { icon: "👟", title: "신발장 정리 도우미", worldKey: "space", description: "신발장을 정리하고, 이름표가 떨어진 칸은 다시 붙이거나 선생님께 알려요.", reward: 300, capacity: 2, competencies: { community: 1, self_management: 1 } },
-  { icon: "💡", title: "건의 해결 실천", worldKey: "make", description: "건의함에 나온 의견 하나를 골라 직접 해결해 보고, 결과를 친구들에게 알려요.", reward: 500, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
-  { icon: "✉️", title: "친구 응원 편지", worldKey: "help", description: "졸업을 앞둔 반 친구 한 명에게 응원과 고마움을 담은 편지를 써서 전해요.", reward: 300, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
-  { icon: "🎂", title: "이달의 생일 축하 준비", worldKey: "organize", description: "이번 달 생일인 친구를 확인하고 축하 노래·편지 같은 축하 순서를 계획해 진행해요.", reward: 400, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
-  { icon: "🎲", title: "놀이 시간 운영", worldKey: "organize", description: "점심시간에 반 친구들과 함께할 놀이를 정하고, 규칙을 안내해 다 같이 해요.", reward: 300, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
+  { icon: "🧺", title: "분실물 상자 정리", worldKey: "info", description: "분실물 상자 물건을 종류별로 정리해 목록을 만들고, 주인을 찾아 돌려줘요.", reward: 200, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "📔", title: "추억 앨범 한 쪽 만들기", worldKey: "express", description: "이번 주 우리 반에서 있었던 일을 그림과 글로 졸업 추억 앨범 한 쪽에 담아요.", reward: 250, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
+  { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 200, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
+  { icon: "👟", title: "신발장 정리 도우미", worldKey: "space", description: "신발장을 정리하고, 이름표가 떨어진 칸은 다시 붙이거나 선생님께 알려요.", reward: 150, capacity: 2, competencies: { community: 1, self_management: 1 } },
+  { icon: "💡", title: "건의 해결 실천", worldKey: "make", description: "건의함에 나온 의견 하나를 골라 직접 해결해 보고, 결과를 친구들에게 알려요.", reward: 250, capacity: 2, competencies: { knowledge_information: 1, creative_thinking: 1 } },
+  { icon: "✉️", title: "친구 응원 편지", worldKey: "help", description: "졸업을 앞둔 반 친구 한 명에게 응원과 고마움을 담은 편지를 써서 전해요.", reward: 150, capacity: 2, competencies: { aesthetic_emotion: 1, community: 1 } },
+  { icon: "🎂", title: "이달의 생일 축하 준비", worldKey: "organize", description: "이번 달 생일인 친구를 확인하고 축하 노래·편지 같은 축하 순서를 계획해 진행해요.", reward: 250, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
+  { icon: "🎲", title: "놀이 시간 운영", worldKey: "organize", description: "점심시간에 반 친구들과 함께할 놀이를 정하고, 규칙을 안내해 다 같이 해요.", reward: 200, capacity: 2, competencies: { community: 1, collaborative_communication: 1 } },
 ] as const;

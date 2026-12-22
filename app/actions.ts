@@ -13,7 +13,7 @@ import {
   bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
 } from "@/lib/server/services/teacher.ts";
-import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie } from "@/lib/server/session.ts";
+import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie, studentGate } from "@/lib/server/session.ts";
 import { parseRoster } from "@/lib/roster.ts";
 import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
@@ -25,6 +25,7 @@ import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
+import { growthStage } from "@/lib/odyssey/unlocks.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
@@ -129,8 +130,9 @@ export async function roomAction(_prev: FormState, form: FormData): Promise<Form
 }
 
 export async function avatarAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, student } = await requireStudent("app");
-  const result = await updateAvatar(db, student.id, { hair: text(form, "hair"), background: text(form, "background") });
+  const { db, student, open, progress } = await studentGate();
+  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const result = await updateAvatar(db, student.id, { hair: text(form, "hair"), background: text(form, "background") }, stage);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true, message: "내 모습을 저장했어요." };

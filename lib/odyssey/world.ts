@@ -56,10 +56,14 @@ export const AVATAR_HAIR = {
   short: "단정한 머리", wave: "웨이브", bob: "단발", spiky: "활동적인 머리",
   long: "긴 생머리", ponytail: "포니테일", bun: "똥머리", buzz: "짧은 스포츠",
 } as const;
+/** 배경 장면. stage 성장단계가 되면 고를 수 있다(단계마다 두 개씩) */
 export const AVATAR_BACKGROUND = {
-  sky: { label: "맑은 하늘", color: "#cfeafb" }, violet: { label: "보랏빛 탐험", color: "#ddd3f7" }, forest: { label: "초록 숲", color: "#cdebd5" },
-  sunset: { label: "노을", color: "#ffd9bf" }, maker: { label: "메이커실", color: "#f3e3b8" },
-  ocean: { label: "깊은 바다", color: "#7fb4e6" }, mint: { label: "민트", color: "#bff0e3" }, rose: { label: "벚꽃", color: "#f8cfe0" },
+  sky: { label: "맑은 하늘", stage: 1 }, mint: { label: "민트 언덕", stage: 1 },
+  forest: { label: "초록 숲", stage: 2 }, rose: { label: "벚꽃길", stage: 2 },
+  ocean: { label: "깊은 바다", stage: 3 }, maker: { label: "메이커실", stage: 3 },
+  sunset: { label: "노을 바다", stage: 4 }, violet: { label: "보랏빛 산", stage: 4 },
+  night: { label: "별이 빛나는 밤", stage: 5 }, island: { label: "보물섬", stage: 5 },
+  ship: { label: "선장의 갑판", stage: 6 }, aurora: { label: "오로라", stage: 6 },
 } as const;
 export type AvatarHair = keyof typeof AVATAR_HAIR;
 export type AvatarBackground = keyof typeof AVATAR_BACKGROUND;
@@ -68,6 +72,7 @@ export const isBackground = (v: string): v is AvatarBackground => Object.hasOwn(
 
 /** 머리 모양 말고도 고를 수 있는 것들. 첫 값이 기본값이다. */
 export const AVATAR_PARTS = {
+  ge: { label: "성별", options: { boy: { label: "남자" }, girl: { label: "여자" } } },
   hc: { label: "머리 색", options: {
     dark: { label: "흑갈색", color: "#3a2c28" }, black: { label: "검정", color: "#1e1a1a" }, brown: { label: "갈색", color: "#6b4430" },
     chestnut: { label: "밤색", color: "#8a4b2d" }, ash: { label: "애쉬", color: "#7c7f86" }, navy: { label: "남색", color: "#2c3e66" },
@@ -81,7 +86,14 @@ export const AVATAR_PARTS = {
     sea: { label: "청록", color: "#2f6f86" }, navy: { label: "남색", color: "#2b3f73" }, forest: { label: "숲", color: "#2f6b4a" },
     maroon: { label: "자주", color: "#7a2f45" }, purple: { label: "보라", color: "#5b3f8f" }, mustard: { label: "겨자", color: "#a7791d" }, charcoal: { label: "차콜", color: "#3b424c" },
   } },
-  ac: { label: "소품", options: { none: { label: "없음" }, glasses: { label: "동그란 안경" }, pin: { label: "별 머리핀" }, headphones: { label: "헤드폰" }, bandage: { label: "반창고" }, scarf: { label: "목도리" } } },
+  ac: { label: "소품", options: {
+    // 안경은 실제로 쓰는 친구가 있어서 처음부터 고를 수 있다
+    none: { label: "없음", stage: 1 }, glasses: { label: "동그란 안경", stage: 1 },
+    pin: { label: "별 머리핀", stage: 2 }, bandage: { label: "반창고", stage: 2 },
+    scarf: { label: "목도리", stage: 3 }, flower: { label: "꽃 장식", stage: 3 },
+    headphones: { label: "헤드폰", stage: 4 }, goggles: { label: "탐험 고글", stage: 4 },
+    spyglass: { label: "망원경", stage: 5 }, parrot: { label: "앵무새 친구", stage: 6 },
+  } },
 } as const;
 export type AvatarPart = keyof typeof AVATAR_PARTS;
 export const AVATAR_PART_KEYS = Object.keys(AVATAR_PARTS) as AvatarPart[];
@@ -120,6 +132,18 @@ export function normalizeLook(raw: string): string | null {
     seen.add(k);
   }
   return encodeLook(parseLook(raw));
+}
+
+/** 이 소품·배경을 고를 수 있는 성장단계 */
+export const accessoryStage = (key: string): number => (AVATAR_PARTS.ac.options as Record<string, { stage: number }>)[key]?.stage ?? 1;
+export const backgroundStage = (key: string): number => (isBackground(key) ? AVATAR_BACKGROUND[key].stage : 1);
+
+/** 아직 열리지 않은 소품·배경을 새로 고르면 막는다. 이미 저장해 쓰던 것은 그대로 둘 수 있다 */
+export function checkLookStage(next: { hair: string; background: string }, saved: { hair: string; background: string }, stage: number): { ok: true } | { ok: false; message: string } {
+  const ac = parseLook(next.hair).ac;
+  if (ac !== parseLook(saved.hair).ac && accessoryStage(ac) > stage) return { ok: false, message: `이 소품은 성장 ${accessoryStage(ac)}단계가 되면 쓸 수 있어요.` };
+  if (next.background !== saved.background && backgroundStage(next.background) > stage) return { ok: false, message: `이 배경은 성장 ${backgroundStage(next.background)}단계가 되면 쓸 수 있어요.` };
+  return { ok: true };
 }
 
 export function partColor(part: "hc" | "sk" | "ou", key: string): string {

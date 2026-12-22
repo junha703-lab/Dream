@@ -49,8 +49,8 @@ export function checkPosting(input: PostingInput): Check {
   const title = input.title.trim();
   if (title.length < 2 || title.length > 40) return { ok: false, message: "공고 이름은 2~40글자로 적어 주세요." };
   if (input.description.trim().length < 5 || input.description.trim().length > 300) return { ok: false, message: "할 일 설명은 5~300글자로 적어 주세요." };
-  if (!Number.isInteger(input.reward) || input.reward < POSTING.minReward || input.reward > POSTING.maxReward || input.reward % POSTING.rewardUnit) {
-    return { ok: false, message: `보수는 ${POSTING.minReward}~${POSTING.maxReward}꿈, ${POSTING.rewardUnit}꿈 단위로 정해 주세요.` };
+  if (!(POSTING.rewards as readonly number[]).includes(input.reward)) {
+    return { ok: false, message: `공고 보수는 ${POSTING.rewards.join("·")}꿈 중에서 골라 주세요.` };
   }
   if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > POSTING.maxCapacity) return { ok: false, message: `모집 인원은 1~${POSTING.maxCapacity}명이에요.` };
   if (!isWorldKey(input.worldKey)) return { ok: false, message: "어느 직업 세계의 일인지 골라 주세요." };

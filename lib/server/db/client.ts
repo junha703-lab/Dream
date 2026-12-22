@@ -23,7 +23,7 @@ async function connectPostgres(url: string): Promise<Db> {
   const { default: postgres } = await import("postgres");
   const { drizzle } = await import("drizzle-orm/postgres-js");
   // Supabase 트랜잭션 풀러(6543)는 prepared statement를 지원하지 않는다.
-  const client = postgres(url, { prepare: false, max: 5, idle_timeout: 20 });
+  const client = postgres(url, { prepare: false, max: 10, idle_timeout: 20 });
   return drizzle(client, { schema }) as unknown as Db;
 }
 

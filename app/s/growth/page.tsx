@@ -9,8 +9,7 @@ export default async function GrowthPage() {
   const gate = await requireFeature("competencies");
   if (gate.locked) return <LockedView feature="competencies" requirement={gate.requirement} />;
   const { db, student, open } = gate;
-  const story = await competencyStory(db, student.id);
-  const worlds = await worldCounts(db, student.id);
+  const [story, worlds] = await Promise.all([competencyStory(db, student.id), worldCounts(db, student.id)]);
   const rows = COMPETENCIES.map((c) => ({ ...c, total: story[c.key]?.total ?? 0, sources: story[c.key]?.sources ?? [] }));
   const max = Math.max(...rows.map((r) => r.total));
   const strongest = max > 0 ? rows.filter((r) => r.total === max) : [];

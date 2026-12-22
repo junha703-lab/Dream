@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "./icon.tsx";
+import { LinkPending } from "./link-pending.tsx";
 
 const GROUPS = [
   { title: "오늘", items: [{ href: "/t", label: "오늘 할 일", icon: "clipboard" }, { href: "/t/review", label: "업무 확인", icon: "check" }] },
@@ -21,6 +22,7 @@ export function TeacherNav({ pending, seatRequests, variant }: { pending: number
         <span className="nav-icon"><Icon name={item.icon} size={19} /></span>
         <span className="nav-text">{item.label}</span>
         {n ? <span className="count-badge" aria-label={`${n}건 기다림`}>{n}</span> : null}
+        <LinkPending />
       </Link>
     );
   };

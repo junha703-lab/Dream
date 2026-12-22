@@ -1,5 +1,6 @@
 import { studentGate } from "@/lib/server/session.ts";
-import { attendanceToday, attendedDates } from "@/lib/server/services/attendance.ts";
+import { pageAttendedDates, pageHasGames, pageHeroSheet } from "@/lib/server/page-data.ts";
+import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { weekPath } from "@/lib/odyssey/streak.ts";
 import { WeekPath } from "../_components/week-path.tsx";
 import { DAILY_SUBMISSION_LIMIT } from "@/lib/server/services/student.ts";
@@ -11,12 +12,10 @@ import { addDays, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, FEATURE_INFO, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { HeroSheet } from "../_components/hero-sheet.tsx";
-import { heroSheet } from "@/lib/server/services/hero.ts";
 import { ActionForm } from "../_components/action-form.tsx";
 import { checkInAction, friendReviewAction, reflectionAction } from "../actions.ts";
 import { myReflections, peerQueue } from "@/lib/server/services/journey.ts";
 import { REFLECTION, weeklyQuestion } from "@/lib/odyssey/journey.ts";
-import { classHasGames } from "@/lib/server/services/game.ts";
 import { TaskForm } from "../_components/task-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -26,22 +25,24 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 
 export default async function TodayPage() {
   const { db, student, voyage, open, progress } = await studentGate();
-  const tasks = await tasksForJob(db, student.jobCode);
-  const subs = await mySubmissions(db, student.id, 30);
-  const friends = tasks.some((t) => t.proofMode === "peer") ? await classmates(db, student.id, student.classId) : [];
-  const requests = await peerQueue(db, student.id);
-  const thought = (await myReflections(db, student.id)).find((r) => r.week === voyage.week)?.body ?? "";
+  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
+  const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames] = await Promise.all([
+    tasksForJob(db, student.jobCode), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
+    pageHeroSheet(db, student.id, stage, progress), open.has("housing") ? seatMap(db, student.id, student.classId) : null,
+    attendanceToday(db, student.id, student.classId), pageAttendedDates(db, student.id), pageHasGames(db, student.classId),
+  ]);
+  const friends = tasks.some((t) => t.proofMode === "peer") ? mates : [];
+  const thought = reflections.find((r) => r.week === voyage.week)?.body ?? "";
   const pendingKeys = new Set(subs.filter((s) => s.status === "pending").map((s) => s.taskKey));
   // 같은 업무는 하루에 한 번: 오늘 기록한(돌려받지 않은) 업무만 막는다. 어제 것이 확인 전이어도 오늘은 기록할 수 있다
   const doneTodayKeys = new Set(subs.filter((s) => s.day === voyage.day && s.status !== "returned").map((s) => s.taskKey));
-  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
-  const hero = await heroSheet(db, student.id, stage, progress);
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
     voyage.phase === "finished" ? "항해가 끝났어요. 수고했어요!" :
     voyage.weekend ? "오늘은 주말 정박일이에요. 업무는 학교에 오는 날 기록해요." : undefined;
-  const seat = open.has("housing") ? (await seatMap(db, student.id, student.classId)).mine : null;
+  const seat = seatInfo?.mine ?? null;
   const nextGoals = menuFor(open, progress).filter((m) => m.state === "next");
   const roomGoal = ECONOMY.myRoomSavingGoal;
   const glance = [
@@ -50,12 +51,9 @@ export default async function TodayPage() {
     open.has("housing") ? { href: "/s/home", icon: "chair", tone: "coral", label: "내 자리", value: seat?.label ?? "아직 없음", hint: seat ? `한 주 ${won(seat.rent)}` : "자리를 신청해 보세요" } : null,
   ].filter((g): g is NonNullable<typeof g> => Boolean(g));
   const todayCount = subs.filter((s) => s.day === voyage.day).length;
-  const attend = await attendanceToday(db, student.id, student.classId);
-  const attended = await attendedDates(db, student.id);
   const confirmedThisWeek = subs.filter((x) => x.status === "confirmed" && weekOfDay(x.day) === voyage.week).length;
   const attendShown = attend.state === "open" || attend.state === "done";
   const confirmedToday = subs.some((s) => s.day === voyage.day && s.status === "confirmed");
-  const hasGames = await classHasGames(db, student.classId);
   const quests = [
     { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
     { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: "EXP" },

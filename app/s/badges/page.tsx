@@ -9,8 +9,7 @@ export default async function BadgesPage() {
   const gate = await requireFeature("badges");
   if (gate.locked) return <LockedView feature="badges" requirement={gate.requirement} />;
   const { db, student } = gate;
-  const mine = await myBadges(db, student.id);
-  const stats = await badgeStats(db, student.id);
+  const [mine, stats] = await Promise.all([myBadges(db, student.id), badgeStats(db, student.id)]);
   const have = new Set<string>(mine.map((b) => b.key));
   const rest = BADGES.filter((key) => !have.has(key));
   return (

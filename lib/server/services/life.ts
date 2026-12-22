@@ -64,12 +64,12 @@ export async function randomSeating(db: Db, classId: string, random: () => numbe
 
 /** 학생용: 누가 앉았는지는 숨기고 "사용 중"만 */
 export async function seatMap(db: Db, studentId: string, classId: string) {
-  const rows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
-    .from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
-  const open = await db.select({ studentId: seatRequests.studentId, seatId: seatRequests.seatId, status: seatRequests.status }).from(seatRequests)
-    .where(and(eq(seatRequests.classId, classId), inArray(seatRequests.status, ["pending", "reserved"])));
+  const [rows, open, held] = await Promise.all([db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
+    .from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label)),
+  db.select({ studentId: seatRequests.studentId, seatId: seatRequests.seatId, status: seatRequests.status }).from(seatRequests)
+    .where(and(eq(seatRequests.classId, classId), inArray(seatRequests.status, ["pending", "reserved"]))),
+  heldSeats(db, classId)]);
   const pending = open.find((r) => r.studentId === studentId);
-  const held = await heldSeats(db, classId);
   const reservedByOthers = new Set([...open.filter((r) => r.status === "reserved" && r.studentId !== studentId).map((r) => r.seatId), ...[...held].filter(([, who]) => who !== studentId).map(([seatId]) => seatId)]);
   return {
     seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId) || reservedByOthers.has(s.id), mine: s.occupantId === studentId })),

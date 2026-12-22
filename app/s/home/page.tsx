@@ -15,11 +15,10 @@ export default async function HomePage() {
   const gate = await requireFeature("housing");
   if (gate.locked) return <LockedView feature="housing" requirement={gate.requirement} />;
   const { db, student, voyage } = gate;
-  const map = await seatMap(db, student.id, student.classId);
-  const rentPaid = (await recentTransactions(db, student.id, 60)).filter((r) => r.kind === "rent" || r.kind === "seat_fee");
+  const [map, recent, timeout] = await Promise.all([seatMap(db, student.id, student.classId), recentTransactions(db, student.id, 60), myTimeout(db, student.id)]);
+  const rentPaid = recent.filter((r) => r.kind === "rent" || r.kind === "seat_fee");
   const rentStarted = voyage.week >= ECONOMY.rentStartsWeek;
   const pending = map.seats.find((s) => s.id === map.pendingSeatId);
-  const timeout = await myTimeout(db, student.id);
   return (
     <>
       <WordHelp words={["rent", "seat_fee"]} />

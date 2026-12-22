@@ -13,14 +13,19 @@ export async function classVoyage(db: Db, classId: string, today: string): Promi
 }
 
 export async function progressSnapshot(db: Db, studentId: string, day: number): Promise<ProgressSnapshot> {
-  const [p] = await db.select().from(studentProgress).where(eq(studentProgress.studentId, studentId));
-  const [s] = await db.select({ savings: students.savings }).from(students).where(eq(students.id, studentId));
-  const [distinct] = await db
-    .select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int` })
-    .from(taskSubmissions)
-    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.status, "confirmed")));
-  const [badges] = await db.select({ n: sql<number>`count(*)::int` }).from(studentBadges).where(eq(studentBadges.studentId, studentId));
-  return {
+  return (await loadProgress(db, studentId, day)).snapshot;
+}
+
+/** 진행도와 저장된 성장단계. 서로 기다릴 필요가 없는 조회라 한꺼번에 보낸다 */
+async function loadProgress(db: Db, studentId: string, day: number): Promise<{ snapshot: ProgressSnapshot; savedStage: number | null }> {
+  const [[p], [s], [distinct], [badges]] = await Promise.all([
+    db.select().from(studentProgress).where(eq(studentProgress.studentId, studentId)),
+    db.select({ savings: students.savings }).from(students).where(eq(students.id, studentId)),
+    db.select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int` }).from(taskSubmissions)
+      .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.status, "confirmed"))),
+    db.select({ n: sql<number>`count(*)::int` }).from(studentBadges).where(eq(studentBadges.studentId, studentId)),
+  ]);
+  const snapshot: ProgressSnapshot = {
     basicTasksConfirmed: p?.basicTasksConfirmed ?? 0,
     postingsCompleted: p?.postingsCompleted ?? 0,
     // 서로 다른 업무 = 기본업무 종류 수 + 공고 업무 수 (공고는 매번 다른 일)
@@ -33,6 +38,7 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
     donations: p?.donationCount ?? 0,
     day,
   };
+  return { snapshot, savedStage: p?.growthStage ?? null };
 }
 
 /** 열린 기능(교사가 다시 잠근 것은 제외)과 모든 기록 */
@@ -46,10 +52,16 @@ export function openFeatures(rows: { featureKey: string; teacherLocked: boolean 
 
 /** 배지를 지급한 뒤 해금 규칙을 적용하고 성장단계를 다시 계산한다. 새로 열린 기능을 돌려준다. */
 export async function syncUnlocks(db: Db, studentId: string, day: number): Promise<FeatureKey[]> {
-  await awardBadges(db, studentId, day);
-  const rows = await unlockRows(db, studentId);
+  return (await syncProgress(db, studentId, day)).unlocked;
+}
+
+/** syncUnlocks와 같은 일을 하고, 화면에 필요한 열린 기능과 진행도까지 돌려준다(같은 것을 다시 조회하지 않게) */
+export async function syncProgress(db: Db, studentId: string, day: number): Promise<{ unlocked: FeatureKey[]; open: Set<FeatureKey>; progress: ProgressSnapshot }> {
+  const load = () => Promise.all([unlockRows(db, studentId), loadProgress(db, studentId, day)]);
+  const [awarded, first] = await Promise.all([awardBadges(db, studentId, day), load()]);
+  // 새 배지를 받았으면 배지 수가 달라졌으니 다시 읽는다(드문 일)
+  const [rows, { snapshot, savedStage }] = awarded.length ? await load() : first;
   const known = new Set(rows.map((r) => r.featureKey)); // 교사가 잠근 것도 자동으로 다시 열지 않는다
-  const snapshot = await progressSnapshot(db, studentId, day);
   const due = dueUnlocks(snapshot, known);
   if (due.length) {
     await db.insert(featureUnlocks)
@@ -58,8 +70,8 @@ export async function syncUnlocks(db: Db, studentId: string, day: number): Promi
   }
   const open = openFeatures([...rows, ...due.map((d) => ({ featureKey: d.feature, teacherLocked: false }))]);
   const stage = growthStage(open, snapshot.donations, snapshot.badgesEarned);
-  await db.update(studentProgress).set({ growthStage: stage, updatedAt: new Date() }).where(eq(studentProgress.studentId, studentId));
-  return due.map((d) => d.feature);
+  if (savedStage !== stage) await db.update(studentProgress).set({ growthStage: stage, updatedAt: new Date() }).where(eq(studentProgress.studentId, studentId));
+  return { unlocked: due.map((d) => d.feature), open, progress: snapshot };
 }
 
 export async function unseenUnlocks(db: Db, studentId: string): Promise<FeatureKey[]> {

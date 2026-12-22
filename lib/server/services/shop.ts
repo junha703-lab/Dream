@@ -17,9 +17,9 @@ const counted = sql<number>`count(*)::int`;
 
 /** 학생: 상품 목록과 내 구매 */
 export async function shopView(db: Db, studentId: string, classId: string, today: string) {
-  const { week } = await classVoyage(db, classId, today);
-  const items = await db.select().from(shopItems).where(and(eq(shopItems.classId, classId), eq(shopItems.active, true))).orderBy(asc(shopItems.price), asc(shopItems.createdAt));
-  const mine = await db.select().from(shopOrders).where(eq(shopOrders.studentId, studentId)).orderBy(desc(shopOrders.createdAt)).limit(30);
+  const [{ week }, items, mine] = await Promise.all([classVoyage(db, classId, today),
+  db.select().from(shopItems).where(and(eq(shopItems.classId, classId), eq(shopItems.active, true))).orderBy(asc(shopItems.price), asc(shopItems.createdAt)),
+  db.select().from(shopOrders).where(eq(shopOrders.studentId, studentId)).orderBy(desc(shopOrders.createdAt)).limit(30)]);
   const thisWeek = new Map<string, number>();
   for (const o of mine) if (o.week === week && o.status !== "refunded") thisWeek.set(o.itemId, (thisWeek.get(o.itemId) ?? 0) + 1);
   return {

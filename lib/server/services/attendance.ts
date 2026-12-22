@@ -76,10 +76,10 @@ export async function cancelAttendance(db: Db, classId: string, studentId: strin
 
 /** 이 학생이 출석한 날(취소한 날 빼고) */
 export async function attendedDates(db: Db, studentId: string): Promise<Set<string>> {
-  const rows = await db.select({ key: transactions.idempotencyKey }).from(transactions)
-    .where(and(eq(transactions.studentId, studentId), inArray(transactions.kind, ["attendance"])));
-  const cancels = await db.select({ key: transactions.idempotencyKey }).from(transactions)
-    .where(and(eq(transactions.studentId, studentId), like(transactions.idempotencyKey, "attend-cancel:%")));
+  const [rows, cancels] = await Promise.all([db.select({ key: transactions.idempotencyKey }).from(transactions)
+    .where(and(eq(transactions.studentId, studentId), inArray(transactions.kind, ["attendance"]))),
+  db.select({ key: transactions.idempotencyKey }).from(transactions)
+    .where(and(eq(transactions.studentId, studentId), like(transactions.idempotencyKey, "attend-cancel:%")))]);
   const cancelled = new Set(cancels.map((r) => (r.key ?? "").split(":")[1]));
   return new Set(rows.map((r) => (r.key ?? "").split(":")[1]).filter((d) => d && d.startsWith("20") && !cancelled.has(d)));
 }

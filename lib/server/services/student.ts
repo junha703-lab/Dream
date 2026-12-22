@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
 import { ECONOMY } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
@@ -19,9 +19,10 @@ export async function getStudent(db: Db, studentId: string) {
       avatarHair: students.avatarHair, avatarBackground: students.avatarBackground,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
       salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int`,
-      stageOverride: studentProgress.stageOverride,
+      stageOverride: studentProgress.stageOverride, startDate: classrooms.startDate,
     })
     .from(students)
+    .innerJoin(classrooms, eq(classrooms.id, students.classId))
     .leftJoin(jobs, eq(jobs.code, students.jobCode))
     .leftJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey))
     .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode)))

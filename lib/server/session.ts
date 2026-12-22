@@ -6,8 +6,8 @@ import { getDb, type Db } from "./db/client.ts";
 import { sessionUser, SESSION_HOURS } from "./services/auth.ts";
 import { getStudent, type StudentRow } from "./services/student.ts";
 import { getTeacher, type TeacherRow } from "./services/teacher.ts";
-import { classVoyage, openFeatures, progressSnapshot, syncUnlocks, unlockRows } from "./services/progress.ts";
-import { schoolDate, type VoyageDay } from "../odyssey/calendar.ts";
+import { syncProgress } from "./services/progress.ts";
+import { schoolDate, voyageDay, type VoyageDay } from "../odyssey/calendar.ts";
 import { requirementFor, type ProgressSnapshot } from "../odyssey/unlocks.ts";
 import type { FeatureKey } from "../odyssey/config.ts";
 
@@ -34,8 +34,8 @@ export async function sessionToken(): Promise<string | undefined> {
 }
 
 export async function currentUser(): Promise<{ db: Db; role: "student" | "teacher"; userId: string } | null> {
-  const db = await getDb();
-  const user = await sessionUser(db, await sessionToken());
+  const [db, token] = await Promise.all([getDb(), sessionToken()]);
+  const user = await sessionUser(db, token);
   return user ? { db, ...user } : null;
 }
 
@@ -52,8 +52,7 @@ export async function requireStudent(stage: "pin" | "welcome" | "app" = "app"): 
   if (stage === "app" && !student.onboarded) redirect("/welcome");
   if (stage === "welcome" && student.onboarded) redirect("/s");
   const day = today();
-  const voyage = await classVoyage(user.db, student.classId, day);
-  return { db: user.db, student, voyage, today: day };
+  return { db: user.db, student, voyage: voyageDay(student.startDate, day), today: day };
 }
 
 export type FeatureGate = StudentContext & { open: Set<FeatureKey>; progress: ProgressSnapshot };
@@ -61,9 +60,7 @@ export type FeatureGate = StudentContext & { open: Set<FeatureKey>; progress: Pr
 /** 학생 화면(/s/…) 공통: 해금 규칙을 적용한 뒤 열린 기능을 돌려준다. */
 export const studentGate = cache(async (): Promise<FeatureGate> => {
   const ctx = await requireStudent("app");
-  await syncUnlocks(ctx.db, ctx.student.id, ctx.voyage.day);
-  const open = openFeatures(await unlockRows(ctx.db, ctx.student.id));
-  const progress = await progressSnapshot(ctx.db, ctx.student.id, ctx.voyage.day);
+  const { open, progress } = await syncProgress(ctx.db, ctx.student.id, ctx.voyage.day);
   return { ...ctx, open, progress };
 });
 
@@ -74,11 +71,12 @@ export async function requireFeature(feature: FeatureKey) {
   return { ...gate, locked: true as const, requirement: requirementFor(feature, gate.progress) };
 }
 
-export async function requireTeacher(): Promise<{ db: Db; teacher: TeacherRow; voyage: VoyageDay; today: string }> {
+/** 틀(layout)과 화면(page)이 함께 불러도 한 요청에서 한 번만 조회한다 */
+export const requireTeacher = cache(async (): Promise<{ db: Db; teacher: TeacherRow; voyage: VoyageDay; today: string }> => {
   const user = await currentUser();
   if (!user || user.role !== "teacher") redirect("/");
   const teacher = await getTeacher(user.db, user.userId);
   if (!teacher || teacher.status !== "active") redirect("/logout");
   const day = today();
-  return { db: user.db, teacher, voyage: await classVoyage(user.db, teacher.classId, day), today: day };
-}
+  return { db: user.db, teacher, voyage: voyageDay(teacher.startDate, day), today: day };
+});

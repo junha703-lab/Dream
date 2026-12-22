@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Icon, ROUTE_ICON } from "./icon.tsx";
+import { LinkPending } from "./link-pending.tsx";
 
 export type NavItem = { href: string; label: string; icon: string; next?: string };
 
@@ -36,6 +37,7 @@ export function StudentSideNav({ items }: { items: NavItem[] }) {
               <Link key={item.href} href={item.href} prefetch={false} className={`nav-link${item.next ? " nav-link--next" : ""}`} aria-current={path === item.href ? "page" : undefined}>
                 <span className="nav-icon"><Icon name={iconOf(item)} size={19} /></span>
                 <span className="nav-text">{item.label}{item.next ? <small>{item.next}</small> : null}</span>
+                <LinkPending />
               </Link>
             ))}
           </div>
@@ -59,6 +61,7 @@ export function StudentBottomNav({ items }: { items: NavItem[] }) {
           <Link key={g.key} href={href} prefetch={false} className={`bottom-tab tone-${g.tone}${openOne ? "" : " bottom-tab--locked"}`} aria-current={current.key === g.key ? "page" : undefined}>
             <span className="bottom-tab-icon"><Icon name={openOne ? GROUP_ICON[g.key] : "lock"} size={23} /></span>
             <span>{g.short}</span>
+            <LinkPending />
           </Link>
         );
       })}
@@ -89,6 +92,7 @@ export function StudentGroupTabs({ items }: { items: NavItem[] }) {
           {list.map((item) => (
             <Link key={item.href} href={item.href} prefetch={false} className={`seg-tab${item.next ? " seg-tab--next" : ""}`} aria-current={path === item.href ? "page" : undefined} title={item.next}>
               <Icon name={iconOf(item)} size={18} />{item.label}
+              <LinkPending />
             </Link>
           ))}
         </nav>

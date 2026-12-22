@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite } from "../lib/server/db/client.ts";
 import { shopItems, transactions } from "../lib/server/db/schema.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
-import { afterBuyHint, checkBuy, checkItem, iconText, SHOP_PRESETS, SHOP_TICKETS } from "../lib/odyssey/shop.ts";
+import { afterBuyHint, checkBuy, checkItem, iconText, isSnack, SHOP_PRESETS, SHOP_TICKETS } from "../lib/odyssey/shop.ts";
 import { bulkCreateStudents, createClassWithTeacher, setFeature } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, getStudent } from "../lib/server/services/student.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
@@ -39,10 +39,13 @@ test("상품 확인과 살 수 있는지 판단", () => {
     const r = checkItem(p);
     assert.ok(r.ok && r.item.icon === p.icon, `빠른 선택 ${p.name}은 그림까지 그대로 진열할 수 있음`);
   }
-  assert.match((checkBuy({ ...item, active: true }, 100, 0) as { message: string }).message, /200 모자라요/);
-  assert.equal(checkBuy({ ...item, active: true, stock: 0 }, 1000, 0).ok, false);
-  assert.equal(checkBuy({ ...item, active: true }, 1000, 1).ok, false, "한 주 1개");
-  assert.equal(checkBuy({ ...item, active: true, weeklyLimit: 0 }, 1000, 5).ok, true, "0이면 제한 없음");
+  assert.match((checkBuy({ ...item, active: true }, 100, 0, 0) as { message: string }).message, /200 모자라요/);
+  assert.equal(checkBuy({ ...item, active: true, stock: 0 }, 1000, 0, 0).ok, false);
+  assert.equal(checkBuy({ ...item, active: true }, 1000, 1, 0).ok, false, "한 주 1개");
+  assert.equal(checkBuy({ ...item, active: true, weeklyLimit: 0 }, 1000, 5, 0).ok, true, "0이면 제한 없음");
+  assert.equal(checkBuy({ ...item, active: true }, 1000, 0, 1).ok, false, "다른 간식을 이미 샀으면 안 됨");
+  assert.equal(checkBuy({ ...item, icon: "🍱", active: true }, 1000, 0, 1).ok, true, "이용권은 간식으로 세지 않음");
+  assert.ok(SHOP_PRESETS.every((p) => isSnack(p.icon)) && SHOP_TICKETS.every((p) => !isSnack(p.icon)));
   assert.match(afterBuyHint(1000, 300, [{ label: "자리값", amount: 1500 }]), /700꿈이 남아요. 자리값까지 800꿈/);
 });
 
@@ -69,11 +72,28 @@ test("사기: 꿈이 빠지고 수량이 줄며, 한 주 개수와 품절을 지
   assert.ok((await buyItem(db, a, row.id, day(10))).ok);
 });
 
+test("간식은 종류와 상관없이 한 주에 한 번, 이용권은 따로, 환불하면 다시", async () => {
+  const { db, classId, ids: [a] } = await setup(1);
+  for (const [name, icon, price] of [["초콜릿", "art:choco", 100], ["젤리", "art:jelly", 200], ["노래", "🎵", 300]] as const) assert.ok((await saveItem(db, classId, null, { ...item, name, icon, price, stock: 9, weeklyLimit: 0 })).ok);
+  await setFeature(db, classId, a, "wallet", true);
+  await give(db, a, 3000);
+  const [choco, jelly, song] = (await shopBoard(db, classId)).items;
+  const both = await Promise.all([buyItem(db, a, choco.id, day(3)), buyItem(db, a, jelly.id, day(3))]);
+  assert.equal(both.filter((x) => x.ok).length, 1, "동시에 눌러도 하나만");
+  assert.ok((await buyItem(db, a, song.id, day(3))).ok, "이용권은 살 수 있음");
+  assert.equal((await shopView(db, a, classId, day(3))).snacksThisWeek, 1);
+  assert.equal((await buyItem(db, a, jelly.id, day(5))).ok, false);
+  const snack = (await shopBoard(db, classId)).waiting.find((o) => o.itemIcon !== "🎵")!;
+  assert.ok((await refundOrder(db, classId, snack.id)).ok);
+  assert.ok((await buyItem(db, a, jelly.id, day(5))).ok, "환불받으면 다시 고를 수 있음");
+  assert.ok((await buyItem(db, a, choco.id, day(10))).ok, "다음 주에는 다시");
+});
+
 test("선생님: 건네기, 환불(꿈과 수량 되돌림), 판매 중지, 다른 반 막기", async () => {
   const { db, classId, ids: [a] } = await setup(1);
   assert.equal(await shopHasItems(db, classId), false, "간식을 올리기 전에는 상점이 없음");
   assert.ok((await saveItem(db, classId, null, { ...item, name: "별사탕", icon: "🍬", price: 200 })).ok);
-  assert.ok((await saveItem(db, classId, null, { ...item, name: "젤리", icon: "🍭", price: 250 })).ok);
+  assert.ok((await saveItem(db, classId, null, { ...item, name: "급식 1등", icon: "🍱", price: 250 })).ok);
   assert.equal(await shopHasItems(db, classId), true);
   await setFeature(db, classId, a, "wallet", true);
   await give(db, a, 1000);

@@ -85,6 +85,8 @@ export const studentProgress = odyssey.table("student_progress", {
   growthStage: smallint("growth_stage").notNull().default(1),
   /** 교사가 조정한 성장단계(예외). 있으면 이 값을 보여 준다 */
   stageOverride: smallint("stage_override"),
+  /** 학생이 레벨업 축하를 본 레벨. 지금 레벨이 이보다 높으면 한 번 축하한다 */
+  levelSeen: smallint("level_seen").notNull().default(1),
   basicTasksConfirmed: integer("basic_job_tasks_completed").notNull().default(0),
   postingsCompleted: integer("jobs_completed").notNull().default(0),
   uniqueJobCategoriesExperienced: integer("unique_job_categories_experienced").notNull().default(0),

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { studentGate } from "@/lib/server/session.ts";
 import { unseenUnlocks } from "@/lib/server/services/progress.ts";
-import { growthStage } from "@/lib/odyssey/hero.ts";
+import { growthStage, heroRank, stageForLevel } from "@/lib/odyssey/hero.ts";
 import { menuFor } from "@/lib/odyssey/unlocks.ts";
 import { pageAttendedDates, pageHasGames, pageHeroSheet } from "@/lib/server/page-data.ts";
 import { Avatar } from "../_components/avatar.tsx";
@@ -15,6 +15,9 @@ import { shopHasItems } from "@/lib/server/services/shop.ts";
 import { logoutAction } from "../actions.ts";
 import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
+import { LevelUp } from "../_components/level-up.tsx";
+import { RoomItemThumb } from "../_components/room-scene.tsx";
+import { roomItemsBetween } from "@/lib/odyssey/world.ts";
 import { Icon } from "../_components/icon.tsx";
 import { PracticeBar } from "../_components/practice-bar.tsx";
 
@@ -54,6 +57,13 @@ export default async function StudentLayout({ children }: { children: ReactNode 
     })),
     ...newBadges.map((b) => ({ key: `badge:${b}`, icon: BADGE_INFO[b].icon, eyebrow: "🎖️ 새 배지를 받았어요", title: BADGE_INFO[b].name, message: BADGE_INFO[b].description, path: FEATURE_INFO.badges.path })),
   ];
+  const done = progress.basicTasksConfirmed + progress.postingsCompleted;
+  const levelUp = hero.level > student.levelSeen ? {
+    from: student.levelSeen, to: hero.level,
+    message: done ? `업무를 ${done}번 해내고 Lv.${hero.level}에 올랐어요. 정말 멋져요!` : `꿈을 모아 Lv.${hero.level}에 올랐어요. 정말 멋져요!`,
+    rank: stageForLevel(hero.level) > stageForLevel(student.levelSeen) ? heroRank(stage).title : null,
+    opened: roomItemsBetween(student.levelSeen, hero.level).slice(-4).map((i) => ({ key: i.key, name: i.name, art: <RoomItemThumb item={i.key} slot={i.slot} /> })),
+  } : null;
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const streak = attended ? attendanceStreak(attended, voyage.date, addDays(voyage.date, 1 - voyage.rawDay)) : 0;
   return (
@@ -90,6 +100,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
         </StudentMain>
       </div>
       <StudentBottomNav items={items} />
+      {/* 레벨업을 먼저 축하하고, 닫으면 그 뒤의 해금·배지 축하가 보인다 */}
+      {levelUp ? <LevelUp key={levelUp.to} info={levelUp} hair={student.avatarHair} badgeIcon={badge?.icon ?? null} stage={stage} /> : null}
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}
       <UnlockCelebration key={unseen.map((u) => u.key).join()} unlocks={unseen} badges={newBadges} />
     </div>

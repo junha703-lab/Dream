@@ -1,9 +1,9 @@
 // 꿈 상점. 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다.
 // 학생 화면에는 자기 구매만 싣는다. 누가 무엇을 샀는지는 선생님만 본다.
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { shopItems, shopOrders, students } from "../db/schema.ts";
-import { checkBuy, checkItem, iconText, type ShopItemInput } from "../../odyssey/shop.ts";
+import { checkBuy, checkItem, iconText, isSnack, NOT_SNACK_ICONS, type ShopItemInput } from "../../odyssey/shop.ts";
 import { classVoyage, openFeatures, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -22,8 +22,9 @@ export async function shopView(db: Db, studentId: string, classId: string, today
   db.select().from(shopOrders).where(eq(shopOrders.studentId, studentId)).orderBy(desc(shopOrders.createdAt)).limit(30)]);
   const thisWeek = new Map<string, number>();
   for (const o of mine) if (o.week === week && o.status !== "refunded") thisWeek.set(o.itemId, (thisWeek.get(o.itemId) ?? 0) + 1);
+  const snacksThisWeek = mine.filter((o) => o.week === week && o.status !== "refunded" && isSnack(o.itemIcon)).length;
   return {
-    week,
+    week, snacksThisWeek,
     items: items.map((i) => ({ id: i.id, name: i.name, icon: i.icon, description: i.description, price: i.price, stock: i.stock, weeklyLimit: i.weeklyLimit, boughtThisWeek: thisWeek.get(i.id) ?? 0 })),
     waiting: mine.filter((o) => o.status === "waiting"),
     history: mine.filter((o) => o.status !== "waiting").slice(0, 10),
@@ -41,10 +42,12 @@ export async function buyItem(db: Db, studentId: string, itemId: string, today: 
       const tx = raw as unknown as Db;
       const [item] = await tx.select().from(shopItems).where(and(eq(shopItems.id, itemId), eq(shopItems.classId, student.classId))).for("update");
       if (!item) return { ok: false, message: "상품을 찾을 수 없어요." } as const;
-      const [bought] = await tx.select({ n: counted }).from(shopOrders)
-        .where(and(eq(shopOrders.studentId, studentId), eq(shopOrders.itemId, itemId), eq(shopOrders.week, week), ne(shopOrders.status, "refunded")));
-      const [me] = await tx.select({ cash: students.cash }).from(students).where(eq(students.id, studentId));
-      const check = checkBuy(item, me?.cash ?? 0, bought?.n ?? 0);
+      // 학생 줄을 먼저 잠가야 서로 다른 간식 두 개를 동시에 눌러도 한 개만 산다
+      const [me] = await tx.select({ cash: students.cash }).from(students).where(eq(students.id, studentId)).for("update");
+      const mineThisWeek = and(eq(shopOrders.studentId, studentId), eq(shopOrders.week, week), ne(shopOrders.status, "refunded"));
+      const [bought] = await tx.select({ n: counted }).from(shopOrders).where(and(mineThisWeek, eq(shopOrders.itemId, itemId)));
+      const [snacks] = await tx.select({ n: counted }).from(shopOrders).where(and(mineThisWeek, notInArray(shopOrders.itemIcon, [...NOT_SNACK_ICONS])));
+      const check = checkBuy(item, me?.cash ?? 0, bought?.n ?? 0, snacks?.n ?? 0);
       if (!check.ok) return check;
       const [order] = await tx.insert(shopOrders).values({ classId: student.classId, itemId, studentId, itemName: item.name, itemIcon: item.icon, price: item.price, week }).returning({ id: shopOrders.id });
       await applyMoney(tx, { studentId, kind: "shop", cashDelta: -item.price, memo: `꿈 상점 · ${iconText(item.icon)} ${item.name}`, idempotencyKey: `shop:${week}:${order.id}` });

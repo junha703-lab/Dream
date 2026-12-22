@@ -1,5 +1,5 @@
 // 학생 진행도를 모아 해금 규칙을 적용한다. 페이지를 열 때마다 불러도 안전하다(이미 열린 기능은 건너뜀).
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { classrooms, competencyEvents, featureUnlocks, studentBadges, studentProgress, students, taskSubmissions, transactions } from "../db/schema.ts";
 import { voyageDay, type VoyageDay } from "../../odyssey/calendar.ts";
@@ -91,6 +91,11 @@ export async function unseenUnlocks(db: Db, studentId: string): Promise<FeatureK
 
 export async function markUnlocksSeen(db: Db, studentId: string): Promise<void> {
   await db.update(featureUnlocks).set({ seenAt: new Date() }).where(and(eq(featureUnlocks.studentId, studentId), isNull(featureUnlocks.seenAt)));
+}
+
+/** 레벨업 축하를 본 레벨을 남긴다. 낮아지지는 않는다 */
+export async function markLevelSeen(db: Db, studentId: string, level: number): Promise<void> {
+  await db.update(studentProgress).set({ levelSeen: level }).where(and(eq(studentProgress.studentId, studentId), lt(studentProgress.levelSeen, level)));
 }
 
 export async function recentTransactions(db: Db, studentId: string, limit = 30) {

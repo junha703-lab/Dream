@@ -6,6 +6,8 @@ export const SHOP = {
   maxPrice: 3000,
   maxStock: 300,
   maxWeeklyLimit: 10,
+  /** 간식은 종류와 상관없이 한 사람이 한 주에 살 수 있는 개수 */
+  snacksPerWeek: 1,
   nameMax: 20,
   descriptionMax: 60,
   /** 선생님이 상품 그림으로 고를 수 있는 것. 앞의 네 개(art:…)는 직접 그린 그림 */
@@ -37,6 +39,10 @@ export const SHOP_TICKETS = [
   { key: "song", name: "노래 고르기 이용권", icon: "🎵", description: "쉬는 시간에 함께 들을 노래 한 곡을 골라요", price: 200, stock: 5, weeklyLimit: 1 },
 ] as const;
 
+/** 간식이 아닌 상품(이용권·학용품)의 그림. 나머지 그림은 모두 간식으로 세어 한 주에 한 번만 살 수 있다 */
+export const NOT_SNACK_ICONS: readonly string[] = ["🎁", "✏️", "📒", "🎟️", "⭐", "🌙", "🍱", "🎵"];
+export const isSnack = (icon: string): boolean => !NOT_SNACK_ICONS.includes(icon);
+
 export const isArtIcon = (icon: string) => icon.startsWith("art:");
 /** 글자 자리에 넣을 상품 그림(직접 그린 그림은 비슷한 이모지로) */
 export const iconText = (icon: string) => SHOP_ART[icon]?.emoji ?? icon;
@@ -60,12 +66,13 @@ export function checkItem(input: ShopItemInput): Check<{ item: ShopItemInput }> 
   return { ok: true, item: { name, icon, description, price: input.price, stock: input.stock, weeklyLimit: input.weeklyLimit } };
 }
 
-export type BuyState = { price: number; stock: number; weeklyLimit: number; active: boolean };
+export type BuyState = { icon: string; price: number; stock: number; weeklyLimit: number; active: boolean };
 
 /** 지금 이 학생이 이 상품을 살 수 있는지 */
-export function checkBuy(item: BuyState, cash: number, boughtThisWeek: number): Check {
+export function checkBuy(item: BuyState, cash: number, boughtThisWeek: number, snacksThisWeek: number): Check {
   if (!item.active) return { ok: false, message: "지금은 팔지 않는 상품이에요." };
   if (item.stock <= 0) return { ok: false, message: "다 팔렸어요. 선생님이 다시 채우면 살 수 있어요." };
+  if (isSnack(item.icon) && snacksThisWeek >= SHOP.snacksPerWeek) return { ok: false, message: "간식은 한 주에 한 번만 살 수 있어요. 다음 주에 다시 와요." };
   if (item.weeklyLimit > 0 && boughtThisWeek >= item.weeklyLimit) return { ok: false, message: `이 상품은 한 주에 ${item.weeklyLimit}개까지 살 수 있어요. 다음 주에 다시 와요.` };
   if (cash < item.price) return { ok: false, message: `꿈이 ${(item.price - cash).toLocaleString("ko-KR")} 모자라요. 공고 업무로 더 모아 봐요.` };
   return { ok: true };

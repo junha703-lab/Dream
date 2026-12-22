@@ -10,51 +10,54 @@ export const ROOM_SLOTS = {
 } as const;
 export type RoomSlot = keyof typeof ROOM_SLOTS;
 
-/** 소품은 사지 않는다. 저축이 이 금액에 닿으면 열리고, 나중에 돈을 찾아도 그대로 남는다. */
+/**
+ * 소품은 세 가지다. 기본 소품(level·price 모두 0)은 처음부터, level이 있는 소품은 그 레벨이 되면 저절로 열리고,
+ * price가 있는 멋진 소품은 번 꿈(현금)으로 한 번 사면 계속 내 것이다. 저축 금액과는 상관없다.
+ */
 export const ROOM_ITEMS = [
-  { key: "desk_basic", name: "나의 책상", slot: "desk", required: 0, icon: "✏️" },
-  { key: "laptop", name: "노트북", slot: "desk", required: 1000, icon: "💻" },
-  { key: "digital_desk", name: "게이밍 컴퓨터", slot: "desk", required: 1500, icon: "🖥️" },
-  { key: "headset", name: "헤드셋", slot: "gear", required: 1000, icon: "🎧" },
-  { key: "gamepad", name: "게임기", slot: "gear", required: 1300, icon: "🎮" },
-  { key: "lamp", name: "스탠드 조명", slot: "gear", required: 1700, icon: "💡" },
-  { key: "mic", name: "방송 마이크", slot: "gear", required: 2200, icon: "🎙️" },
-  { key: "stool_basic", name: "동그란 의자", slot: "chair", required: 0, icon: "🪑" },
-  { key: "chair_reading", name: "독서 의자", slot: "chair", required: 1200, icon: "📖" },
-  { key: "chair_gaming", name: "게이밍 의자", slot: "chair", required: 1800, icon: "💺" },
-  { key: "mirror", name: "전신 거울", slot: "corner", required: 1000, icon: "🪞" },
-  { key: "guitar", name: "통기타", slot: "corner", required: 1400, icon: "🎸" },
-  { key: "hoop", name: "농구 골대", slot: "corner", required: 1900, icon: "🏀" },
-  { key: "hanger", name: "옷걸이 행거", slot: "corner", required: 2300, icon: "👕" },
-  { key: "bookshelf", name: "원목 책장", slot: "large", required: 1100, icon: "📚" },
-  { key: "bed", name: "별무늬 침대", slot: "large", required: 1600, icon: "🛏️" },
-  { key: "display", name: "피규어 장식장", slot: "large", required: 2000, icon: "🏆" },
-  { key: "maker_shelf", name: "메이커 공구함", slot: "large", required: 2400, icon: "🧰" },
-  { key: "cat", name: "고양이", slot: "pet", required: 1200, icon: "🐱" },
-  { key: "dog", name: "강아지", slot: "pet", required: 1800, icon: "🐶" },
-  { key: "robot", name: "꼬마 로봇", slot: "pet", required: 2500, icon: "🤖" },
-  { key: "plant", name: "초록 화분", slot: "decor", required: 1000, icon: "🪴" },
-  { key: "ball", name: "축구공", slot: "decor", required: 1100, icon: "⚽" },
-  { key: "beanbag", name: "빈백 소파", slot: "decor", required: 1600, icon: "🛋️" },
-  { key: "skateboard", name: "스케이트보드", slot: "decor", required: 2100, icon: "🛹" },
-  { key: "floor_basic", name: "나무 바닥", slot: "floor", required: 0, icon: "🟫" },
-  { key: "rug", name: "포근한 러그", slot: "floor", required: 1000, icon: "🟣" },
-  { key: "rug_soccer", name: "축구장 러그", slot: "floor", required: 1500, icon: "⚽" },
-  { key: "rug_rainbow", name: "무지개 러그", slot: "floor", required: 2200, icon: "🌈" },
-  { key: "art_map", name: "세계 지도", slot: "art", required: 1000, icon: "🗺️" },
-  { key: "art_photos", name: "사진 줄", slot: "art", required: 1300, icon: "📷" },
-  { key: "art_band", name: "공연 포스터", slot: "art", required: 1700, icon: "🎤" },
-  { key: "art_neon", name: "네온사인", slot: "art", required: 2100, icon: "✨" },
-  { key: "light_bulbs", name: "알전구", slot: "light", required: 1100, icon: "💡" },
-  { key: "light_moon", name: "달과 별 모빌", slot: "light", required: 1900, icon: "🌙" },
-  { key: "light_led", name: "무지개 LED", slot: "light", required: 2400, icon: "🌈" },
-  { key: "wall_basic", name: "밝은 벽지", slot: "wall", required: 0, icon: "🌤️" },
-  { key: "wall_sky", name: "구름 벽지", slot: "wall", required: 1000, icon: "☁️" },
-  { key: "wall_dots", name: "물방울 벽지", slot: "wall", required: 1400, icon: "🫧" },
-  { key: "wall_nature", name: "숲빛 벽지", slot: "wall", required: 2000, icon: "🌿" },
-  { key: "wall_space", name: "우주 벽지", slot: "wall", required: 2300, icon: "🚀" },
-  { key: "wall_brick", name: "벽돌 벽지", slot: "wall", required: 2500, icon: "🧱" },
-] as const satisfies readonly { key: string; name: string; slot: RoomSlot; required: number; icon: string }[];
+  { key: "desk_basic", name: "나의 책상", slot: "desk", level: 0, price: 0, icon: "✏️" },
+  { key: "laptop", name: "노트북", slot: "desk", level: 3, price: 0, icon: "💻" },
+  { key: "digital_desk", name: "게이밍 컴퓨터", slot: "desk", level: 0, price: 200, icon: "🖥️" },
+  { key: "headset", name: "헤드셋", slot: "gear", level: 0, price: 60, icon: "🎧" },
+  { key: "gamepad", name: "게임기", slot: "gear", level: 0, price: 80, icon: "🎮" },
+  { key: "lamp", name: "스탠드 조명", slot: "gear", level: 2, price: 0, icon: "💡" },
+  { key: "mic", name: "방송 마이크", slot: "gear", level: 0, price: 80, icon: "🎙️" },
+  { key: "stool_basic", name: "동그란 의자", slot: "chair", level: 0, price: 0, icon: "🪑" },
+  { key: "chair_reading", name: "독서 의자", slot: "chair", level: 5, price: 0, icon: "📖" },
+  { key: "chair_gaming", name: "게이밍 의자", slot: "chair", level: 0, price: 120, icon: "💺" },
+  { key: "mirror", name: "전신 거울", slot: "corner", level: 2, price: 0, icon: "🪞" },
+  { key: "guitar", name: "통기타", slot: "corner", level: 0, price: 100, icon: "🎸" },
+  { key: "hoop", name: "농구 골대", slot: "corner", level: 0, price: 120, icon: "🏀" },
+  { key: "hanger", name: "옷걸이 행거", slot: "corner", level: 10, price: 0, icon: "👕" },
+  { key: "bookshelf", name: "원목 책장", slot: "large", level: 4, price: 0, icon: "📚" },
+  { key: "bed", name: "별무늬 침대", slot: "large", level: 0, price: 150, icon: "🛏️" },
+  { key: "display", name: "피규어 장식장", slot: "large", level: 0, price: 150, icon: "🏆" },
+  { key: "maker_shelf", name: "메이커 공구함", slot: "large", level: 12, price: 0, icon: "🧰" },
+  { key: "cat", name: "고양이", slot: "pet", level: 0, price: 150, icon: "🐱" },
+  { key: "dog", name: "강아지", slot: "pet", level: 0, price: 150, icon: "🐶" },
+  { key: "robot", name: "꼬마 로봇", slot: "pet", level: 0, price: 200, icon: "🤖" },
+  { key: "plant", name: "초록 화분", slot: "decor", level: 2, price: 0, icon: "🪴" },
+  { key: "ball", name: "축구공", slot: "decor", level: 3, price: 0, icon: "⚽" },
+  { key: "beanbag", name: "빈백 소파", slot: "decor", level: 0, price: 100, icon: "🛋️" },
+  { key: "skateboard", name: "스케이트보드", slot: "decor", level: 0, price: 80, icon: "🛹" },
+  { key: "floor_basic", name: "나무 바닥", slot: "floor", level: 0, price: 0, icon: "🟫" },
+  { key: "rug", name: "포근한 러그", slot: "floor", level: 4, price: 0, icon: "🟣" },
+  { key: "rug_soccer", name: "축구장 러그", slot: "floor", level: 9, price: 0, icon: "⚽" },
+  { key: "rug_rainbow", name: "무지개 러그", slot: "floor", level: 14, price: 0, icon: "🌈" },
+  { key: "art_map", name: "세계 지도", slot: "art", level: 3, price: 0, icon: "🗺️" },
+  { key: "art_photos", name: "사진 줄", slot: "art", level: 6, price: 0, icon: "📷" },
+  { key: "art_band", name: "공연 포스터", slot: "art", level: 11, price: 0, icon: "🎤" },
+  { key: "art_neon", name: "네온사인", slot: "art", level: 0, price: 80, icon: "✨" },
+  { key: "light_bulbs", name: "알전구", slot: "light", level: 7, price: 0, icon: "💡" },
+  { key: "light_moon", name: "달과 별 모빌", slot: "light", level: 13, price: 0, icon: "🌙" },
+  { key: "light_led", name: "무지개 LED", slot: "light", level: 0, price: 100, icon: "🌈" },
+  { key: "wall_basic", name: "밝은 벽지", slot: "wall", level: 0, price: 0, icon: "🌤️" },
+  { key: "wall_sky", name: "구름 벽지", slot: "wall", level: 5, price: 0, icon: "☁️" },
+  { key: "wall_dots", name: "물방울 벽지", slot: "wall", level: 8, price: 0, icon: "🫧" },
+  { key: "wall_nature", name: "숲빛 벽지", slot: "wall", level: 10, price: 0, icon: "🌿" },
+  { key: "wall_space", name: "우주 벽지", slot: "wall", level: 0, price: 100, icon: "🚀" },
+  { key: "wall_brick", name: "벽돌 벽지", slot: "wall", level: 15, price: 0, icon: "🧱" },
+] as const satisfies readonly { key: string; name: string; slot: RoomSlot; level: number; price: number; icon: string }[];
 export type RoomItem = (typeof ROOM_ITEMS)[number];
 export type RoomItemKey = RoomItem["key"];
 
@@ -65,7 +68,7 @@ export function roomItem(key: string): RoomItem | undefined {
 /** 지금 방 모습. 고르지 않은 자리는 기본 소품(기본이 없으면 비움), 알 수 없는 값은 무시 */
 export function roomLook(saved: { slot: string; itemKey: string }[]): Partial<Record<RoomSlot, RoomItemKey>> {
   const look: Partial<Record<RoomSlot, RoomItemKey>> = {};
-  for (const item of ROOM_ITEMS) if (item.required === 0) look[item.slot] = item.key;
+  for (const item of ROOM_ITEMS) if (isBasicRoomItem(item)) look[item.slot] = item.key;
   for (const row of saved) {
     const item = roomItem(row.itemKey);
     if (item && item.slot === row.slot) look[item.slot] = item.key;
@@ -73,18 +76,36 @@ export function roomLook(saved: { slot: string; itemKey: string }[]): Partial<Re
   return look;
 }
 
-export function checkEquip(key: string, bestSavings: number): Check {
+export const isBasicRoomItem = (item: { level: number; price: number }): boolean => item.level === 0 && item.price === 0;
+
+/** 지금 놓을 수 있는 소품인지 */
+export function roomItemOpen(item: RoomItem, level: number, owned: ReadonlySet<string>): boolean {
+  return item.price > 0 ? owned.has(item.key) : level >= item.level;
+}
+
+export function checkEquip(key: string, level: number, owned: ReadonlySet<string>): Check {
   const item = roomItem(key);
   if (!item) return { ok: false, message: "소품을 다시 골라 주세요." };
-  if (bestSavings < item.required) return { ok: false, message: `저축이 ${item.required.toLocaleString("ko-KR")}꿈에 닿으면 열려요.` };
+  if (roomItemOpen(item, level, owned)) return { ok: true };
+  return { ok: false, message: item.price > 0 ? "먼저 꿈으로 사야 놓을 수 있어요." : `레벨 ${item.level}부터 놓을 수 있어요.` };
+}
+
+export function checkRoomBuy(key: string, cash: number, owned: ReadonlySet<string>): Check {
+  const item = roomItem(key);
+  if (!item || item.price <= 0) return { ok: false, message: "소품을 다시 골라 주세요." };
+  if (owned.has(item.key)) return { ok: false, message: "이미 산 소품이에요." };
+  if (cash < item.price) return { ok: false, message: `꿈이 ${(item.price - cash).toLocaleString("ko-KR")} 모자라요.` };
   return { ok: true };
 }
 
-/** 다음에 열릴 소품들. 같은 금액에 함께 열리는 것을 모두 돌려준다 */
-export function nextRoomItems(bestSavings: number): RoomItem[] {
-  const required = Math.min(...ROOM_ITEMS.filter((i) => i.required > bestSavings).map((i) => i.required));
-  return ROOM_ITEMS.filter((i) => i.required === required);
+/** 다음 레벨에 열릴 소품들. 같은 레벨에 함께 열리는 것을 모두 돌려준다 */
+export function nextRoomItems(level: number): RoomItem[] {
+  const next = Math.min(...ROOM_ITEMS.filter((i) => i.level > level).map((i) => i.level));
+  return ROOM_ITEMS.filter((i) => i.level === next);
 }
+
+/** 이 레벨 사이(from 초과, to 이하)에 새로 열린 소품 */
+export const roomItemsBetween = (from: number, to: number): RoomItem[] => ROOM_ITEMS.filter((i) => i.level > from && i.level <= to);
 
 // ── 캐릭터 ────────────────────────────────────────────
 

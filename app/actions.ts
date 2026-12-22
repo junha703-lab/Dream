@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/lib/server/db/client.ts";
 import { changeStudentPin, endSession, loginStudent, loginTeacher } from "@/lib/server/services/auth.ts";
 import { changeMyJob, chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
-import { markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
+import { markLevelSeen, markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
 import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate, saveReflection, saveTemplate, setSalaries } from "@/lib/server/services/journey.ts";
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
-import { donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
+import { buyRoomItem, donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
   bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
@@ -25,7 +25,7 @@ import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
-import { growthStage } from "@/lib/odyssey/hero.ts";
+import { growthStage, heroLevel, heroXp } from "@/lib/odyssey/hero.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
@@ -119,6 +119,14 @@ export async function markUnlocksSeenAction(badges: string[] = []): Promise<void
   revalidatePath("/s", "layout");
 }
 
+/** 화면이 보여 준 레벨까지만 본 것으로 남긴다. 실제 레벨보다 높은 값은 믿지 않는다 */
+export async function markLevelSeenAction(level: number): Promise<void> {
+  const { db, student, progress } = await studentGate();
+  const now = heroLevel(heroXp(progress)).level;
+  await markLevelSeen(db, student.id, Math.min(now, Math.max(1, Math.floor(Number(level)) || 1)));
+  revalidatePath("/s", "layout");
+}
+
 export async function displayBadgeAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, student } = await requireStudent("app");
   if (!openFeatures(await unlockRows(db, student.id)).has("badges")) return { ok: false, message: "지금은 배지가 잠겨 있어요." };
@@ -131,8 +139,16 @@ export async function displayBadgeAction(_prev: FormState, form: FormData): Prom
 // ── 4단계: 마이룸·캐릭터·공동체기금 (학생) ─────────────
 
 export async function roomAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, progress } = await studentGate();
+  const result = await toggleRoomItem(db, student.id, text(form, "item"), heroLevel(heroXp(progress)).level);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true };
+}
+
+export async function buyRoomItemAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, student } = await requireStudent("app");
-  const result = await toggleRoomItem(db, student.id, text(form, "item"));
+  const result = await buyRoomItem(db, student.id, text(form, "item"));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true };

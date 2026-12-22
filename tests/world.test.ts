@@ -2,29 +2,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { eq } from "drizzle-orm";
-import { ROOM_ITEMS, ROOM_SLOTS, checkDonation, checkEquip, checkGoal, goalReached, nextRoomItems, roomLook } from "../lib/odyssey/world.ts";
-import { ECONOMY } from "../lib/odyssey/config.ts";
+import { ROOM_ITEMS, ROOM_SLOTS, checkDonation, checkEquip, checkGoal, checkRoomBuy, isBasicRoomItem, goalReached, nextRoomItems, roomItemsBetween, roomLook } from "../lib/odyssey/world.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
 import { openPglite } from "../lib/server/db/client.ts";
 import { studentProgress, transactions } from "../lib/server/db/schema.ts";
 import { bulkCreateStudents, createClassWithTeacher, openFlags, setFeature, setStudentStatus } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, withdrawMoney } from "../lib/server/services/student.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
-import { openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
+import { markLevelSeen, openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
 import { myBadges } from "../lib/server/services/growth.ts";
-import { communityView, currentGoal, donate, finishGoal, goalParticipation, myRoom, pastGoals, saveGoal, toggleRoomItem, updateAvatar } from "../lib/server/services/world.ts";
+import { buyRoomItem, communityView, currentGoal, donate, finishGoal, goalParticipation, myRoom, pastGoals, saveGoal, toggleRoomItem, updateAvatar } from "../lib/server/services/world.ts";
 
-test("마이룸 소품: 저축 기준, 자리마다 하나, 기본 소품으로 돌아가기", () => {
-  assert.equal(checkEquip("plant", 999).ok, false);
-  assert.ok(checkEquip("plant", 1000).ok);
-  assert.equal(checkEquip("castle", 99999).ok, false);
+test("마이룸 소품: 레벨과 구매, 자리마다 하나, 기본 소품으로 돌아가기", () => {
+  const none = new Set<string>();
+  assert.equal(checkEquip("plant", 1, none).ok, false);
+  assert.ok(checkEquip("plant", 2, none).ok);
+  assert.equal(checkEquip("headset", 30, none).ok, false, "멋진 소품은 레벨이 높아도 사야 함");
+  assert.ok(checkEquip("headset", 1, new Set(["headset"])).ok);
+  assert.equal(checkEquip("castle", 99, none).ok, false);
+  assert.equal(checkRoomBuy("headset", 59, none).ok, false);
+  assert.ok(checkRoomBuy("headset", 60, none).ok);
+  assert.equal(checkRoomBuy("headset", 999, new Set(["headset"])).ok, false, "두 번 사지 않음");
+  assert.equal(checkRoomBuy("plant", 999, none).ok, false, "레벨 소품은 팔지 않음");
+  assert.ok(ROOM_ITEMS.every((i) => !(i.level > 0 && i.price > 0)), "레벨과 가격 중 하나만");
+  assert.ok(ROOM_ITEMS.every((i) => i.price <= 200), "가장 비싼 소품도 200꿈");
+  assert.equal(ROOM_ITEMS.filter(isBasicRoomItem).length, 4);
   const basic = roomLook([]);
   assert.deepEqual(basic, { wall: "wall_basic", floor: "floor_basic", desk: "desk_basic", chair: "stool_basic" });
   assert.equal(roomLook([{ slot: "floor", itemKey: "rug" }]).floor, "rug");
   assert.deepEqual(roomLook([{ slot: "wall", itemKey: "rug" }, { slot: "decor", itemKey: "없는것" }]), basic, "맞지 않는 값은 무시");
-  assert.ok(nextRoomItems(0).length >= 5 && nextRoomItems(0).every((i) => i.required === ECONOMY.myRoomSavingGoal), "마이룸이 열리는 날 여러 소품이 함께 열림");
-  assert.deepEqual(nextRoomItems(ECONOMY.myRoomSavingGoal).map((i) => i.key), ["bookshelf", "ball", "light_bulbs"], "마이룸이 열린 뒤에도 다음 목표가 남아 있음");
-  assert.deepEqual(nextRoomItems(2500), [], "2,500꿈이면 모두 열림");
+  assert.deepEqual(nextRoomItems(1).map((i) => i.key), ["lamp", "mirror", "plant"]);
+  assert.deepEqual(roomItemsBetween(2, 4).map((i) => i.key), ["laptop", "bookshelf", "ball", "rug", "art_map"]);
+  assert.deepEqual(nextRoomItems(15), [], "Lv.15면 레벨 소품은 모두 열림");
   assert.ok(ROOM_ITEMS.every((i) => i.slot in ROOM_SLOTS));
   assert.equal(new Set(ROOM_ITEMS.map((i) => i.key)).size, ROOM_ITEMS.length);
 });
@@ -57,31 +66,37 @@ async function setup(n: number, code = "603") {
 }
 const pay = (db: Awaited<ReturnType<typeof openPglite>>, studentId: string, cashDelta: number) => applyMoney(db, { studentId, kind: "adjustment", cashDelta });
 
-test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품은 그대로", async () => {
+test("마이룸: 저축 목표에 닿으면 열리고, 소품은 레벨로 열거나 꿈으로 산다", async () => {
   const { db, ids: [a, b], classId } = await setup(2);
-  assert.equal((await toggleRoomItem(db, a, "desk_basic")).ok, false, "열리기 전에는 서버가 막음");
+  assert.equal((await toggleRoomItem(db, a, "desk_basic", 12)).ok, false, "열리기 전에는 서버가 막음");
   assert.ok((await updateAvatar(db, a, { hair: "bob", background: "sky" }, 1)).ok, "캐릭터 꾸미기는 첫날부터");
   await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
   assert.ok((await saveMoney(db, a, 2400, day(3))).ok);
   assert.ok(openFeatures(await unlockRows(db, a)).has("my_room"));
 
-  assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok);
-  assert.ok((await toggleRoomItem(db, a, "maker_shelf")).ok);
-  assert.equal((await myRoom(db, a)).look.large, "maker_shelf", "같은 자리는 바뀜");
-  assert.ok((await toggleRoomItem(db, a, "maker_shelf")).ok);
-  assert.equal((await myRoom(db, a)).look.large, undefined, "한 번 더 누르면 치움");
-  assert.ok((await toggleRoomItem(db, a, "digital_desk")).ok);
-  assert.ok((await toggleRoomItem(db, a, "desk_basic")).ok);
-  assert.equal((await myRoom(db, a)).look.desk, "desk_basic");
-  assert.equal((await toggleRoomItem(db, a, "wall_brick")).ok, false, "2,500꿈 전");
+  assert.ok((await toggleRoomItem(db, a, "bookshelf", 12)).ok);
+  assert.ok((await toggleRoomItem(db, a, "maker_shelf", 12)).ok);
+  assert.equal((await myRoom(db, a, 12)).look.large, "maker_shelf", "같은 자리는 바뀜");
+  assert.ok((await toggleRoomItem(db, a, "maker_shelf", 12)).ok);
+  assert.equal((await myRoom(db, a, 12)).look.large, undefined, "한 번 더 누르면 치움");
+  assert.equal((await toggleRoomItem(db, a, "wall_brick", 12)).ok, false, "Lv.15 전");
+  assert.ok((await toggleRoomItem(db, a, "rug", 12)).ok);
 
-  assert.ok((await toggleRoomItem(db, a, "rug")).ok);
-  assert.ok((await withdrawMoney(db, a, 2000)).ok);
-  const after = await myRoom(db, a);
-  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 2400);
-  assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok, "이미 열린 소품은 계속 쓸 수 있음");
-  assert.deepEqual((await myRoom(db, b)).look, roomLook([]), "다른 학생 방은 그대로");
+  await withdrawMoney(db, a, 2000);
+  const cash = (await getStudent(db, a))!.cash;
+  assert.equal((await toggleRoomItem(db, a, "digital_desk", 30)).ok, false, "사기 전에는 못 놓음");
+  const twice = await Promise.all([buyRoomItem(db, a, "digital_desk"), buyRoomItem(db, a, "digital_desk")]);
+  assert.equal(twice.filter((x) => x.ok).length, 1, "두 번 눌러도 한 번만");
+  assert.equal((await getStudent(db, a))!.cash, cash - 200);
+  const after = await myRoom(db, a, 12);
+  assert.equal(after.look.desk, "digital_desk", "사면 바로 놓임"); assert.equal(after.look.floor, "rug");
+  assert.ok(after.owned.has("digital_desk"));
+  assert.ok((await toggleRoomItem(db, a, "desk_basic", 12)).ok);
+  assert.equal((await myRoom(db, a, 12)).look.desk, "desk_basic");
+  assert.ok((await toggleRoomItem(db, a, "digital_desk", 12)).ok, "산 소품은 다시 놓을 수 있음");
+  assert.equal((await buyRoomItem(db, b, "headset")).ok, false, "마이룸이 열리기 전에는 못 삼");
+  assert.deepEqual((await myRoom(db, b, 12)).look, roomLook([]), "다른 학생 방은 그대로");
 
   assert.equal((await updateAvatar(db, a, { hair: "bob", background: "forest" }, 1)).ok, false, "초록 숲은 2단계부터");
   assert.equal((await updateAvatar(db, a, { hair: "bob;ac=scarf", background: "sky" }, 2)).ok, false, "목도리는 3단계부터");
@@ -91,7 +106,7 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   const s = await getStudent(db, a);
   assert.deepEqual([s?.avatarHair, s?.avatarBackground], ["bob", "forest"]);
   await setFeature(db, classId, a, "my_room", false);
-  assert.equal((await toggleRoomItem(db, a, "plant")).ok, false, "선생님이 다시 잠그면 막힘");
+  assert.equal((await toggleRoomItem(db, a, "plant", 12)).ok, false, "선생님이 다시 잠그면 막힘");
 });
 
 test("공동체기금: 기부 → 원장·배지·성장단계, 모두 참여해야 달성, 다른 반은 못 냄", async () => {
@@ -191,4 +206,13 @@ test("캐릭터 모습: 예전 값도 읽고, 기본값은 줄여 저장, 모르
   assert.equal(normalizeLook("bob;ey=smile;ey=round"), null);
   assert.equal(normalizeLook("bob;hc=brown=1"), null);
   assert.equal(normalizeLook("bob;hc=dark"), "bob");
+});
+
+test("레벨업 축하: 본 레벨은 낮아지지 않는다", async () => {
+  const { db, ids: [a, b] } = await setup(2);
+  assert.equal((await getStudent(db, a))?.levelSeen, 1);
+  await markLevelSeen(db, a, 4);
+  await markLevelSeen(db, a, 2);
+  assert.equal((await getStudent(db, a))?.levelSeen, 4);
+  assert.equal((await getStudent(db, b))?.levelSeen, 1, "다른 학생은 그대로");
 });

@@ -2,7 +2,7 @@
 // 꿈 상점 상품 입력(교사). 새 간식은 위쪽 빠른 선택(초콜릿·사탕·젤리·특식 과자, 급식 1등 같은 이용권)을 누르면 그림·이름·설명·권장 가격이 채워진다.
 // 빠른 선택만으로는 진열되지 않고, 선생님이 "진열하기"를 눌러야 진열대에 생긴다.
 import { useActionState, useState } from "react";
-import { SHOP, SHOP_PRESETS, SHOP_TICKETS } from "@/lib/odyssey/shop.ts";
+import { SHOP, SHOP_PRESETS, isSnack, SHOP_TICKETS } from "@/lib/odyssey/shop.ts";
 import { ShopIcon } from "../../_components/shop-icon.tsx";
 import { saveShopItemAction, type FormState } from "../../actions.ts";
 
@@ -48,6 +48,7 @@ export function ItemForm({ item, submit, presets = false }: { item: ItemDefaults
           </label>
         ))}
       </fieldset>
+      <p className="muted">{isSnack(v.icon) ? "🍬 간식 그림이에요. 한 학생이 간식 전체에서 한 주에 한 개만 살 수 있어요." : "🎟️ 간식이 아닌 그림이에요. ‘간식 한 주에 한 번’에 세지 않아요."}</p>
       <fieldset className="shop-fields" disabled={pending}>
         <label className="field"><span>이름</span><input className="input" name="name" value={v.name} onChange={(e) => set("name", e.target.value)} maxLength={SHOP.nameMax} required placeholder="예: 초콜릿" id={`name-${uid}`} /></label>
         <label className="field"><span>한 줄 설명</span><input className="input" name="description" value={v.description} onChange={(e) => set("description", e.target.value)} maxLength={SHOP.descriptionMax} placeholder="예: 달콤하게 꿈 충전" /></label>

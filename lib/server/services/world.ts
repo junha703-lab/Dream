@@ -1,9 +1,9 @@
 // 4단계 나의 세계: 마이룸·캐릭터와 공동체기금.
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 친구별 기부 여부·금액을 싣지 않는다.
-import { and, asc, count, desc, eq, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { communityGoals, donations, studentProgress, studentRoom, students, teacherFlags, transactions } from "../db/schema.ts";
-import { checkDonation, checkEquip, checkGoal, goalReached, isBackground, checkLookStage, normalizeLook, roomItem, roomLook, type GoalInput } from "../../odyssey/world.ts";
+import { checkDonation, checkEquip, checkGoal, checkRoomBuy, goalReached, isBackground, isBasicRoomItem, checkLookStage, normalizeLook, ROOM_ITEMS, roomItem, roomItemOpen, roomLook, type GoalInput } from "../../odyssey/world.ts";
 import type { FeatureKey } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
@@ -13,31 +13,67 @@ const opened = async (db: Db, studentId: string): Promise<Set<FeatureKey>> => op
 
 // ── 마이룸 ────────────────────────────────────────────
 
-/** 지금까지 저축이 가장 많았을 때의 금액. 돈을 찾아도 열린 소품은 그대로 두기 위해 원장에서 구한다 */
+/** 지금까지 저축이 가장 많았을 때의 금액(항해일지) */
 export async function bestSavings(db: Db, studentId: string): Promise<number> {
   const [row] = await db.select({ best: sql<number>`coalesce(max(${transactions.savingsAfter}), 0)::int` }).from(transactions).where(eq(transactions.studentId, studentId));
   return row?.best ?? 0;
 }
 
-export async function myRoom(db: Db, studentId: string) {
-  const saved = await db.select({ slot: studentRoom.slot, itemKey: studentRoom.itemKey }).from(studentRoom).where(eq(studentRoom.studentId, studentId));
-  return { look: roomLook(saved), best: await bestSavings(db, studentId) };
+/** 소품을 산 기록은 따로 두지 않고 돈 원장의 키로 남긴다. 키가 하나뿐이라 같은 소품 값이 두 번 빠지지 않는다 */
+const roomBuyKey = (studentId: string, itemKey: string) => `room:${studentId}:${itemKey}`;
+
+/** 꿈으로 산 소품 */
+export async function ownedRoomItems(db: Db, studentId: string): Promise<Set<string>> {
+  const forSale = ROOM_ITEMS.filter((i) => i.price > 0);
+  const rows = await db.select({ key: transactions.idempotencyKey }).from(transactions)
+    .where(and(eq(transactions.studentId, studentId), inArray(transactions.idempotencyKey, forSale.map((i) => roomBuyKey(studentId, i.key)))));
+  const keys = new Set(rows.map((x) => x.key));
+  return new Set(forSale.filter((i) => keys.has(roomBuyKey(studentId, i.key))).map((i) => i.key));
+}
+
+export async function myRoom(db: Db, studentId: string, level: number) {
+  const [saved, owned] = await Promise.all([
+    db.select({ slot: studentRoom.slot, itemKey: studentRoom.itemKey }).from(studentRoom).where(eq(studentRoom.studentId, studentId)),
+    ownedRoomItems(db, studentId),
+  ]);
+  const usable = saved.filter((row) => { const item = roomItem(row.itemKey); return item && roomItemOpen(item, level, owned); });
+  return { look: roomLook(usable), owned };
+}
+
+/** 멋진 소품을 꿈으로 사서 바로 놓는다. 학생 줄을 잠그고 확인하므로 두 번 눌러도 한 번만 산다 */
+export async function buyRoomItem(db: Db, studentId: string, itemKey: string): Promise<Result<{ name: string; price: number }>> {
+  if (!(await opened(db, studentId)).has("my_room")) return { ok: false, message: "아직 마이룸이 열리지 않았어요." };
+  return db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    const [me] = await tx.select({ cash: students.cash }).from(students).where(eq(students.id, studentId)).for("update");
+    if (!me) return { ok: false, message: "다시 로그인해 주세요." } as const;
+    const check = checkRoomBuy(itemKey, me.cash, await ownedRoomItems(tx, studentId));
+    if (!check.ok) return check;
+    const item = roomItem(itemKey)!;
+    await applyMoney(tx, { studentId, kind: "room_item", cashDelta: -item.price, memo: `마이룸 · ${item.icon} ${item.name}`, idempotencyKey: roomBuyKey(studentId, item.key) });
+    await place(tx, studentId, item);
+    return { ok: true, name: item.name, price: item.price } as const;
+  });
+}
+
+async function place(db: Db, studentId: string, item: { slot: string; key: string }) {
+  await db.insert(studentRoom).values({ studentId, slot: item.slot, itemKey: item.key })
+    .onConflictDoUpdate({ target: [studentRoom.studentId, studentRoom.slot], set: { itemKey: item.key, equippedAt: new Date() } });
 }
 
 /** 소품 놓기. 이미 놓은 소품이면 치운다(기본 소품으로 돌아감) */
-export async function toggleRoomItem(db: Db, studentId: string, itemKey: string): Promise<Result> {
+export async function toggleRoomItem(db: Db, studentId: string, itemKey: string, level: number): Promise<Result> {
   if (!(await opened(db, studentId)).has("my_room")) return { ok: false, message: "아직 마이룸이 열리지 않았어요." };
-  const check = checkEquip(itemKey, await bestSavings(db, studentId));
+  const check = checkEquip(itemKey, level, await ownedRoomItems(db, studentId));
   if (!check.ok) return check;
   const item = roomItem(itemKey)!;
   const removed = await db.delete(studentRoom).where(and(eq(studentRoom.studentId, studentId), eq(studentRoom.slot, item.slot), eq(studentRoom.itemKey, item.key))).returning({ slot: studentRoom.slot });
   if (removed.length) return { ok: true };
-  if (item.required === 0) {
+  if (isBasicRoomItem(item)) {
     await db.delete(studentRoom).where(and(eq(studentRoom.studentId, studentId), eq(studentRoom.slot, item.slot)));
     return { ok: true };
   }
-  await db.insert(studentRoom).values({ studentId, slot: item.slot, itemKey: item.key })
-    .onConflictDoUpdate({ target: [studentRoom.studentId, studentRoom.slot], set: { itemKey: item.key, equippedAt: new Date() } });
+  await place(db, studentId, item);
   return { ok: true };
 }
 

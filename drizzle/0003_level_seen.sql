@@ -1,0 +1,1 @@
+ALTER TABLE "odyssey"."student_progress" ADD COLUMN "level_seen" smallint DEFAULT 1 NOT NULL;

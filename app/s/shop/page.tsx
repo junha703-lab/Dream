@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { requireFeature } from "@/lib/server/session.ts";
 import { shopView } from "@/lib/server/services/shop.ts";
-import { afterBuyHint, checkBuy } from "@/lib/odyssey/shop.ts";
+import { SHOP, afterBuyHint, checkBuy, isSnack } from "@/lib/odyssey/shop.ts";
 import { ECONOMY } from "@/lib/odyssey/config.ts";
 import { DreamBundle, Moon, StarField } from "../../_components/dream-art.tsx";
 import { ShopIcon } from "../../_components/shop-icon.tsx";
@@ -67,9 +67,11 @@ export default async function ShopPage() {
         {view.items.length ? (
           <div className="shop-grid">
             {view.items.map((item, i) => {
-              const check = checkBuy({ ...item, active: true }, student.cash, item.boughtThisWeek);
+              const check = checkBuy({ ...item, active: true }, student.cash, item.boughtThisWeek, view.snacksThisWeek);
+              const snackDone = isSnack(item.icon) && view.snacksThisWeek >= SHOP.snacksPerWeek;
               const reason = check.ok ? null
                 : item.stock <= 0 ? "다 팔렸어요"
+                : snackDone ? "이번 주 간식은 끝!"
                 : item.weeklyLimit > 0 && item.boughtThisWeek >= item.weeklyLimit ? "다음 주에 또 만나요"
                 : `${n(item.price - student.cash)}꿈 더 모아요`;
               return (
@@ -80,7 +82,7 @@ export default async function ShopPage() {
                   <p className="shop-price"><span aria-hidden="true">⭐</span> {n(item.price)}<small>꿈</small></p>
                   <p className="shop-meta">
                     {item.stock > 0 ? `남은 수량 ${item.stock}개` : "품절"}
-                    {item.weeklyLimit > 0 ? ` · 한 주 ${item.weeklyLimit}개까지` : ""}
+                    {isSnack(item.icon) ? " · 간식은 한 주에 한 번" : item.weeklyLimit > 0 ? ` · 한 주 ${item.weeklyLimit}개까지` : ""}
                   </p>
                   <BuyButton itemId={item.id} icon={item.icon} name={item.name} price={item.price} disabledReason={reason} hint={afterBuyHint(student.cash, item.price, goals)} />
                   {item.stock <= 0 ? <span className="soldout-stamp" aria-hidden="true">SOLD OUT</span> : null}
@@ -100,6 +102,7 @@ export default async function ShopPage() {
         <h2 className="dream-title">🌙 꿈 상점 약속</h2>
         <ul>
           <li>간식과 이용권은 출석이나 1인1역처럼 <b>당연히 하는 일</b>로 받는 게 아니라, <b>더 해서 번 꿈</b>으로 사요.</li>
+          <li><b>간식은 종류와 상관없이 일주일에 한 번</b>만 살 수 있어요. 가장 먹고 싶은 것을 골라요.</li>
           <li>사고 나면 꿈이 줄어요. 자리 선점비({n(ECONOMY.seatClaimFee)}꿈)나 마이룸 저축 목표({n(ECONOMY.myRoomSavingGoal)}꿈)가 늦어질 수 있어요.</li>
           <li>교환권은 선생님께 보여 주고 간식으로 바꾸거나, 이용권을 쓸 날을 정해요. 무엇을 샀는지는 나와 선생님만 알아요.</li>
         </ul>

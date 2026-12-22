@@ -19,7 +19,7 @@ export async function getStudent(db: Db, studentId: string) {
       avatarHair: students.avatarHair, avatarBackground: students.avatarBackground,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
       salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int`,
-      stageOverride: studentProgress.stageOverride, startDate: classrooms.startDate,
+      stageOverride: studentProgress.stageOverride, levelSeen: sql<number>`coalesce(${studentProgress.levelSeen}, 1)::int`, startDate: classrooms.startDate,
     })
     .from(students)
     .innerJoin(classrooms, eq(classrooms.id, students.classId))

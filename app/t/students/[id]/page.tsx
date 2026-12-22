@@ -64,6 +64,11 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
             </select>
             <button className="btn btn--small">바꾸기</button>
           </ActionForm>
+          <div><span className="eyebrow">🧪 테스트 계정</span><p className="muted">{student.tester ? "잠금 없이 모두 열려 있고 돈이 떨어지지 않아요. 우리 반 합계와 자리 섞기에서는 빠져요." : "선생님이 화면을 시험하는 계정에만 켜 주세요."}</p></div>
+          <ActionForm action={studentAdminAction} inline confirm={student.tester ? undefined : `${student.name} 계정을 테스트 계정으로 바꿀까요? 모든 잠금이 열리고 현금이 채워져요. 진짜 학생에게는 켜지 마세요.`}>
+            <input type="hidden" name="studentId" value={id} /><input type="hidden" name="op" value="tester" /><input type="hidden" name="value" value={student.tester ? "off" : "on"} />
+            <button className="btn btn--small btn--ghost">{student.tester ? "테스트 계정 그만 쓰기" : "테스트 계정으로 쓰기"}</button>
+          </ActionForm>
           <div><span className="eyebrow">계정</span></div>
           <ActionForm action={studentAdminAction} inline confirm={student.status === "disabled" ? undefined : `${student.name} 학생의 계정 사용을 멈출까요? 로그인 중이던 기기도 로그아웃돼요.`}>
             <input type="hidden" name="studentId" value={id} /><input type="hidden" name="op" value="status" /><input type="hidden" name="value" value={student.status === "disabled" ? "active" : "disabled"} />

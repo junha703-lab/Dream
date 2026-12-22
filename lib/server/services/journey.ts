@@ -100,7 +100,7 @@ export async function completionCards(db: Db, classId: string, studentId?: strin
     jobTitle: jobs.title, jobIcon: jobs.icon, hair: students.avatarHair, background: students.avatarBackground,
     tasks: studentProgress.basicTasksConfirmed, postings: studentProgress.postingsCompleted, donations: studentProgress.donationCount,
   }).from(students).innerJoin(classrooms, eq(classrooms.id, students.classId)).innerJoin(studentProgress, eq(studentProgress.studentId, students.id)).leftJoin(jobs, eq(jobs.code, students.jobCode))
-    .where(and(eq(students.classId, classId), studentId ? eq(students.id, studentId) : eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), studentId ? eq(students.id, studentId) : and(eq(students.accountStatus, "active"), eq(students.tester, false)))).orderBy(asc(students.studentNumber));
   const ids = rows.map((r) => r.id);
   if (!ids.length) return [];
   const badges = await db.select({ id: studentBadges.studentId, key: studentBadges.badgeKey }).from(studentBadges).where(inArray(studentBadges.studentId, ids));
@@ -134,7 +134,7 @@ export async function classReport(db: Db, classId: string, voyage: VoyageDay) {
     stage: sql<number>`coalesce(${studentProgress.stageOverride}, ${studentProgress.growthStage})::int`,
     tasks: studentProgress.basicTasksConfirmed, postings: studentProgress.postingsCompleted, donations: studentProgress.donationCount, saved: studentProgress.firstSavingDone,
   }).from(students).innerJoin(studentProgress, eq(studentProgress.studentId, students.id)).leftJoin(jobs, eq(jobs.code, students.jobCode))
-    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false))).orderBy(asc(students.studentNumber));
   const ids = rows.map((r) => r.id);
   if (!ids.length) return { rows: [], open: {} as Partial<Record<FeatureKey, number>> };
   const week = await db.select({ id: taskSubmissions.studentId, n: count() }).from(taskSubmissions)

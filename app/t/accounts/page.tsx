@@ -26,7 +26,7 @@ export default async function AccountsPage() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td><strong>{r.number}. {r.name}</strong></td>
+                  <td><strong>{r.number}. {r.name}</strong>{r.tester ? <> <span className="pill pill--sun">🧪 테스트</span></> : null}</td>
                   <td>{r.jobTitle ?? <span className="muted">고르기 전</span>}</td>
                   <td>{loginState(r)}</td>
                   <td>{r.firstLogin ? "대기" : "완료"}</td>

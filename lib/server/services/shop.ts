@@ -47,11 +47,12 @@ export async function buyItem(db: Db, studentId: string, itemId: string, today: 
       const mineThisWeek = and(eq(shopOrders.studentId, studentId), eq(shopOrders.week, week), ne(shopOrders.status, "refunded"));
       const [bought] = await tx.select({ n: counted }).from(shopOrders).where(and(mineThisWeek, eq(shopOrders.itemId, itemId)));
       const [snacks] = await tx.select({ n: counted }).from(shopOrders).where(and(mineThisWeek, notInArray(shopOrders.itemIcon, [...NOT_SNACK_ICONS])));
-      const check = checkBuy(item, me?.cash ?? 0, bought?.n ?? 0, snacks?.n ?? 0);
+      const check = student.tester ? checkBuy(item, me?.cash ?? 0, 0, 0) : checkBuy(item, me?.cash ?? 0, bought?.n ?? 0, snacks?.n ?? 0);
       if (!check.ok) return check;
       const [order] = await tx.insert(shopOrders).values({ classId: student.classId, itemId, studentId, itemName: item.name, itemIcon: item.icon, price: item.price, week }).returning({ id: shopOrders.id });
       await applyMoney(tx, { studentId, kind: "shop", cashDelta: -item.price, memo: `꿈 상점 · ${iconText(item.icon)} ${item.name}`, idempotencyKey: `shop:${week}:${order.id}` });
-      await tx.update(shopItems).set({ stock: item.stock - 1, updatedAt: new Date() }).where(eq(shopItems.id, itemId));
+      // 테스트 계정은 아이들 몫의 수량을 줄이지 않는다
+      if (!student.tester) await tx.update(shopItems).set({ stock: item.stock - 1, updatedAt: new Date() }).where(eq(shopItems.id, itemId));
       return { ok: true, name: item.name, icon: item.icon, price: item.price } as const;
     });
   } catch (error) {
@@ -116,7 +117,8 @@ export async function refundOrder(db: Db, classId: string, orderId: string): Pro
     if (order.status !== "waiting") return { ok: false, message: "이미 건넸거나 돌려준 구매예요." } as const;
     await tx.update(shopOrders).set({ status: "refunded", handledAt: new Date() }).where(eq(shopOrders.id, orderId));
     await applyMoney(tx, { studentId: order.studentId, kind: "shop_refund", cashDelta: order.price, memo: `꿈 상점 환불 · ${iconText(order.itemIcon)} ${order.itemName}`, idempotencyKey: `shop-refund:${order.id}` });
-    await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + 1`, updatedAt: new Date() }).where(eq(shopItems.id, order.itemId));
+    const [buyer] = await tx.select({ tester: students.tester }).from(students).where(eq(students.id, order.studentId));
+    if (!buyer?.tester) await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + 1`, updatedAt: new Date() }).where(eq(shopItems.id, order.itemId));
     return { ok: true, name: order.itemName } as const;
   });
 }

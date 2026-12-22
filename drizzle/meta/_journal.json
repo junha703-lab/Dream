@@ -43,6 +43,13 @@
       "when": 1797958014301,
       "tag": "0005_posting_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797959493137,
+      "tag": "0006_tester_account",
+      "breakpoints": true
     }
   ]
 }

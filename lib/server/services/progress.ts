@@ -5,7 +5,7 @@ import { classrooms, competencyEvents, featureUnlocks, studentBadges, studentPro
 import { voyageDay, type VoyageDay } from "../../odyssey/calendar.ts";
 import { growthStage } from "../../odyssey/hero.ts";
 import { dueUnlocks, type ProgressSnapshot } from "../../odyssey/unlocks.ts";
-import { isFeatureKey, type FeatureKey } from "../../odyssey/config.ts";
+import { FEATURES, TESTER, isFeatureKey, type FeatureKey } from "../../odyssey/config.ts";
 import { awardBadges } from "./growth.ts";
 
 export async function classVoyage(db: Db, classId: string, today: string): Promise<VoyageDay> {
@@ -21,10 +21,10 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
 const EARNED_KINDS = ["attendance", "salary", "first_salary", "job_reward", "extra_task", "interest", "safety_bonus"];
 
 /** 진행도와 저장된 성장단계. 서로 기다릴 필요가 없는 조회라 한꺼번에 보낸다 */
-async function loadProgress(db: Db, studentId: string, day: number): Promise<{ snapshot: ProgressSnapshot; savedStage: number | null }> {
+async function loadProgress(db: Db, studentId: string, day: number): Promise<{ snapshot: ProgressSnapshot; savedStage: number | null; tester: boolean }> {
   const [[p], [s], [distinct], [badges], [earned]] = await Promise.all([
     db.select().from(studentProgress).where(eq(studentProgress.studentId, studentId)),
-    db.select({ savings: students.savings }).from(students).where(eq(students.id, studentId)),
+    db.select({ savings: students.savings, tester: students.tester }).from(students).where(eq(students.id, studentId)),
     db.select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int`, days: sql<number>`count(distinct ${taskSubmissions.day})::int` }).from(taskSubmissions)
       .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.status, "confirmed"))),
     db.select({ n: sql<number>`count(*)::int` }).from(studentBadges).where(eq(studentBadges.studentId, studentId)),
@@ -46,7 +46,10 @@ async function loadProgress(db: Db, studentId: string, day: number): Promise<{ s
     donations: p?.donationCount ?? 0,
     day,
   };
-  return { snapshot, savedStage: p?.growthStage ?? null };
+  const tester = s?.tester ?? false;
+  // 테스트 계정은 레벨로 잠긴 소품·배경도 모두 볼 수 있게 최고 레벨로 본다
+  if (tester) { snapshot.earned = TESTER.earned; snapshot.workDays = Math.max(2, snapshot.workDays); }
+  return { snapshot, savedStage: p?.growthStage ?? null, tester };
 }
 
 /** 열린 기능(교사가 다시 잠근 것은 제외)과 모든 기록 */
@@ -68,12 +71,12 @@ export async function syncProgress(db: Db, studentId: string, day: number): Prom
   const load = () => Promise.all([unlockRows(db, studentId), loadProgress(db, studentId, day)]);
   const [awarded, first] = await Promise.all([awardBadges(db, studentId, day), load()]);
   // 새 배지를 받았으면 배지 수가 달라졌으니 다시 읽는다(드문 일)
-  const [rows, { snapshot, savedStage }] = awarded.length ? await load() : first;
+  const [rows, { snapshot, savedStage, tester }] = awarded.length ? await load() : first;
   const known = new Set(rows.map((r) => r.featureKey)); // 교사가 잠근 것도 자동으로 다시 열지 않는다
-  const due = dueUnlocks(snapshot, known);
+  const due = tester ? FEATURES.filter((f) => !known.has(f)).map((feature) => ({ feature, reason: TESTER.reason })) : dueUnlocks(snapshot, known);
   if (due.length) {
     await db.insert(featureUnlocks)
-      .values(due.map((d) => ({ studentId, featureKey: d.feature, unlockReason: d.reason })))
+      .values(due.map((d) => ({ studentId, featureKey: d.feature, unlockReason: d.reason, ...(tester ? { seenAt: new Date() } : {}) })))
       .onConflictDoNothing();
   }
   const open = openFeatures([...rows, ...due.map((d) => ({ featureKey: d.feature, teacherLocked: false }))]);

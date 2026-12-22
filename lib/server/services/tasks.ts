@@ -31,7 +31,7 @@ export async function passedToMe(db: Db, student: { id: string; classId: string 
   const [friends, mine] = await Promise.all([
     db.select({ taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, jobTitle: jobs.title, at: taskSubmissions.submittedAt }).from(taskSubmissions)
       .innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey)).innerJoin(jobs, eq(jobs.code, basicJobTasks.jobCode))
-      .where(and(eq(students.classId, student.classId), eq(students.accountStatus, "active"), ne(students.id, student.id), inArray(taskSubmissions.taskKey, sources), recent)),
+      .where(and(eq(students.classId, student.classId), eq(students.accountStatus, "active"), eq(students.tester, false), ne(students.id, student.id), inArray(taskSubmissions.taskKey, sources), recent)),
     db.select({ taskKey: taskSubmissions.taskKey, at: taskSubmissions.submittedAt }).from(taskSubmissions).where(and(eq(taskSubmissions.studentId, student.id), recent)),
   ]);
   const titles = new Map(friends.map((f) => [f.taskKey, f.title]));
@@ -45,8 +45,8 @@ export async function taskStats(db: Db, classId: string, week: number, now: Date
     classTasks(db, classId),
     db.select({ code: jobs.code, title: jobs.title, icon: jobs.icon, active: jobs.active }).from(jobs).orderBy(asc(jobs.worldKey), asc(jobs.title)),
     db.select({ taskKey: taskSubmissions.taskKey, week: taskSubmissions.week, n: sql<number>`count(*)::int` }).from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId))
-      .where(and(eq(students.classId, classId), ne(taskSubmissions.status, "returned"), inArray(taskSubmissions.week, [week, week - 1, week - 2]))).groupBy(taskSubmissions.taskKey, taskSubmissions.week),
-    db.select({ code: students.jobCode, n: sql<number>`count(*)::int` }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).groupBy(students.jobCode),
+      .where(and(eq(students.classId, classId), eq(students.tester, false), ne(taskSubmissions.status, "returned"), inArray(taskSubmissions.week, [week, week - 1, week - 2]))).groupBy(taskSubmissions.taskKey, taskSubmissions.week),
+    db.select({ code: students.jobCode, n: sql<number>`count(*)::int` }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false))).groupBy(students.jobCode),
   ]);
   const times = (key: string, w: number) => counts.find((c) => c.taskKey === key && c.week === w)?.n ?? 0;
   const fresh = now.getTime() - 14 * 24 * 60 * 60 * 1000;

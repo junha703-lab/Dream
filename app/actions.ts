@@ -10,7 +10,7 @@ import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
 import { buyRoomItem, donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
-  bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
+  bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature, setTester,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
 } from "@/lib/server/services/teacher.ts";
 import { clearSessionCookie, requireStudent, requireTeacher, schoolNow, sessionToken, setSessionCookie, studentGate } from "@/lib/server/session.ts";
@@ -278,6 +278,7 @@ export async function studentAdminAction(_prev: FormState, form: FormData): Prom
   let result: { ok: boolean; message?: string };
   if (op === "status") result = await setStudentStatus(db, teacher.classId, studentId, text(form, "value") === "disabled" ? "disabled" : "active");
   else if (op === "feature") result = await setFeature(db, teacher.classId, studentId, text(form, "feature"), text(form, "value") === "open");
+  else if (op === "tester") result = await setTester(db, teacher.classId, studentId, text(form, "value") === "on", voyage.day);
   else if (op === "stage") result = await setStageOverride(db, teacher.classId, studentId, text(form, "value") ? Number(text(form, "value")) : null);
   else if (op === "job") result = await changeStudentJob(db, teacher.classId, studentId, text(form, "value") || null, voyage.day);
   else result = { ok: false, message: "지원하지 않는 요청이에요." };

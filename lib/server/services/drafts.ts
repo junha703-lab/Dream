@@ -29,7 +29,7 @@ export async function postingDrafts(db: Db, classId: string, today: string, draw
     openPool(db, today),
     db.select({ taskKey: postings.taskKey, last: max(postings.postedOn) }).from(postings).where(and(eq(postings.classId, classId), isNotNull(postings.taskKey))).groupBy(postings.taskKey),
     db.select({ n: count() }).from(featureUnlocks).innerJoin(students, eq(students.id, featureUnlocks.studentId))
-      .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(featureUnlocks.featureKey, "job_board"), eq(featureUnlocks.teacherLocked, false))),
+      .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false), eq(featureUnlocks.featureKey, "job_board"), eq(featureUnlocks.teacherLocked, false))),
   ]);
   const last = new Map(history.map((h) => [h.taskKey!, h.last]));
   const picked = new Set(drawPostings(pool.map((p) => p.task), last, seeded(`${classId}:${today}:${draw}`)).map((t) => t.key));

@@ -1,0 +1,1 @@
+ALTER TABLE "odyssey"."students" ADD COLUMN "tester" boolean DEFAULT false NOT NULL;

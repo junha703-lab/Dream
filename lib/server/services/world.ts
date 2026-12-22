@@ -97,12 +97,13 @@ export async function goalParticipation(db: Db, classId: string, goalId: string)
     id: students.id, name: students.displayName, number: students.studentNumber,
     times: sql<number>`count(${donations.id})::int`, amount: sql<number>`coalesce(sum(${donations.amount}), 0)::int`,
   }).from(students).leftJoin(donations, and(eq(donations.studentId, students.id), eq(donations.goalId, goalId)))
-    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active")))
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false)))
     .groupBy(students.id, students.displayName, students.studentNumber).orderBy(asc(students.studentNumber));
 }
 
 async function goalTotal(db: Db, goalId: string): Promise<number> {
-  const [row] = await db.select({ total: sql<number>`coalesce(sum(${donations.amount}), 0)::int` }).from(donations).where(eq(donations.goalId, goalId));
+  const [row] = await db.select({ total: sql<number>`coalesce(sum(${donations.amount}), 0)::int` }).from(donations)
+    .innerJoin(students, eq(students.id, donations.studentId)).where(and(eq(donations.goalId, goalId), eq(students.tester, false)));
   // 생활 규칙 과태료도 목표 금액에 더한다(참여 횟수에는 넣지 않는다)
   const [fines] = await db.select({ total: sql<number>`coalesce(sum(-${transactions.cashDelta}), 0)::int` }).from(transactions)
     .where(and(eq(transactions.kind, "fine"), like(transactions.idempotencyKey, `fine:${goalId}:%`)));

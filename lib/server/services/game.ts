@@ -49,11 +49,17 @@ export async function todayGameSteps(db: Db, studentId: string, day: number): Pr
 }
 
 /** now는 진짜 시각이다(연습 날짜를 쓰는 중에도 시계는 실제로 간다) */
-export async function studentGame(db: Db, studentId: string, classId: string, today: string, now: Date = new Date()): Promise<{ state: GameState; steps: GameSteps; refreshIn: number | null; game: { title: string; description: string; url: string } | null }> {
+export async function studentGame(db: Db, studentId: string, classId: string, today: string, now: Date = new Date(), tester = false): Promise<{ state: GameState; steps: GameSteps; refreshIn: number | null; game: { title: string; description: string; url: string } | null }> {
   const voyage = await classVoyage(db, classId, today);
   const schoolDay = voyage.phase === "sailing" && isSchoolDay(today);
   const clock = gameClock(now);
   const steps = await todayGameSteps(db, studentId, voyage.day);
+  if (tester) {
+    // 테스트 계정은 시간과 조건 없이 연다. 쉬는 날에는 반 전체의 게임 차례를 건드리지 않게 뽑지 않는다
+    const game = schoolDay ? await todayGame(db, classId, today)
+      : (await db.select().from(gameLinks).where(and(eq(gameLinks.classId, classId), eq(gameLinks.active, true))).orderBy(asc(gameLinks.createdAt)))[0] ?? null;
+    return { state: "open", steps, refreshIn: null, game: game && { title: game.title, description: game.description, url: game.url } };
+  }
   const state = gameState(schoolDay && clock.inHours, steps);
   const base = { state, steps, refreshIn: schoolDay ? clock.nextMs : null };
   if (state !== "open") return { ...base, game: null };

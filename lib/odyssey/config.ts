@@ -184,6 +184,9 @@ export const SEAT_KINDS = {
   wide: { label: "넓은 자리", rent: 300, icon: "🛋️" },
 } as const;
 export type SeatKind = keyof typeof SEAT_KINDS;
+/** 테스트 계정: 현금이 low보다 적어지면 바로 full까지 다시 채운다. earned는 최고 레벨이 되는 경험치 */
+export const TESTER = { full: 1_000_000, low: 100_000, earned: 10_000_000, reason: "테스트 계정" } as const;
+
 /** 칠판 왼쪽 선생님 옆자리. 생활 규칙에서만 쓰고, 신청·무작위 배치·직접 배정에서는 뺀다. 학급에 하나 */
 export const TEACHER_SEAT = { kind: "teacher", label: "선생님 옆자리" } as const;
 export function isSeatKind(value: string): value is SeatKind {

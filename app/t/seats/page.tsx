@@ -20,6 +20,7 @@ export default async function SeatsPage() {
   const claimedCount = seatList.filter((seat) => seat.claimed).length;
   const seated = new Set(allSeats.map((s) => s.occupantId).filter(Boolean));
   const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
+  const waitingSeat = unseated.filter((s) => !s.tester).length;
   const mapped = hasLayout(seatList);
   const current = mapped ? seatList.flatMap((s) => { const p = seatPosition(s.sortOrder); return p && isSeatKind(s.kind) ? [{ ...p, kind: s.kind }] : []; }) : null;
   return (
@@ -35,7 +36,7 @@ export default async function SeatsPage() {
           <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 학생이 신청해서 옮길 때 한 번</span>
           <span className="pill">모인 세금 {won(tax.rent)} · 선점비 {won(tax.seatFee)}</span>
           <span className="pill">자리 {seatList.length}개 · 배정 {seated.size}명</span>
-          {unseated.length && seatList.length ? <span className="pill pill--sun">자리 없는 학생 {unseated.length}명</span> : null}
+          {waitingSeat && seatList.length ? <span className="pill pill--sun">자리 없는 학생 {waitingSeat}명</span> : null}
         </div>
       </section>
 

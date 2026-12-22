@@ -50,7 +50,7 @@ export async function randomSeating(db: Db, classId: string, random: () => numbe
   const keep = (s: { id: string; occupantId: string | null }) => claimed.has(s.id) || held.has(s.id) || Boolean(s.occupantId && timeoutStudents.has(s.occupantId));
   const keptStudents = new Set([...list.filter((s) => keep(s) && s.occupantId).map((s) => s.occupantId!), ...timeoutStudents]);
   const people = await db.select({ id: students.id }).from(students)
-    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false))).orderBy(asc(students.studentNumber));
   const movers = people.map((p) => p.id).filter((id) => !keptStudents.has(id));
   const open = list.filter((s) => !keep(s)).map((s) => s.id);
   if (!movers.length) return { ok: false, message: "섞을 학생이 없어요." };
@@ -273,8 +273,8 @@ const TAKEN = ["working", "submitted", "confirmed"] as const;
 
 async function takenCounts(db: Db, postingIds: string[]) {
   if (!postingIds.length) return new Map<string, number>();
-  const rows = await db.select({ postingId: postingApplications.postingId, n: count() }).from(postingApplications)
-    .where(and(inArray(postingApplications.postingId, postingIds), inArray(postingApplications.status, [...TAKEN]))).groupBy(postingApplications.postingId);
+  const rows = await db.select({ postingId: postingApplications.postingId, n: count() }).from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
+    .where(and(eq(students.tester, false), inArray(postingApplications.postingId, postingIds), inArray(postingApplications.status, [...TAKEN]))).groupBy(postingApplications.postingId);
   return new Map(rows.map((r) => [r.postingId, r.n]));
 }
 
@@ -296,12 +296,12 @@ export async function setPostingStatus(db: Db, classId: string, postingId: strin
 /** 교사용 공고 목록(지원 현황 포함) */
 export async function classPostings(db: Db, classId: string) {
   const list = await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt));
-  const apps = list.length ? await db.select({ postingId: postingApplications.postingId, status: postingApplications.status, name: students.displayName, number: students.studentNumber })
+  const apps = list.length ? await db.select({ postingId: postingApplications.postingId, status: postingApplications.status, name: students.displayName, number: students.studentNumber, tester: students.tester })
     .from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(inArray(postingApplications.postingId, list.map((p) => p.id))).orderBy(asc(students.studentNumber)) : [];
   return list.map((p) => {
     const mine = apps.filter((a) => a.postingId === p.id && a.status !== "cancelled");
-    return { ...p, applicants: mine, left: slotsLeft(p.capacity, mine.length) };
+    return { ...p, applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
   });
 }
 
@@ -333,9 +333,9 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
     // 같은 공고에 동시에 지원해도 인원을 넘지 않도록 공고 줄을 잠근다
     await tx.select({ id: postings.id }).from(postings).where(eq(postings.id, postingId)).for("update");
     const [existing] = await tx.select().from(postingApplications).where(and(eq(postingApplications.postingId, postingId), eq(postingApplications.studentId, studentId)));
-    const [{ n: taken }] = await tx.select({ n: count() }).from(postingApplications).where(and(eq(postingApplications.postingId, postingId), inArray(postingApplications.status, [...TAKEN])));
+    const [{ n: taken }] = await tx.select({ n: count() }).from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId)).where(and(eq(students.tester, false), eq(postingApplications.postingId, postingId), inArray(postingApplications.status, [...TAKEN])));
     const [{ n: active }] = await tx.select({ n: count() }).from(postingApplications).where(and(eq(postingApplications.studentId, studentId), inArray(postingApplications.status, [...ACTIVE])));
-    const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, phase: voyage.phase, weekend: voyage.weekend });
+    const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: student.tester ? 1 : slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, phase: voyage.phase, weekend: voyage.weekend });
     if (!check.ok) return check;
     if (existing) {
       await tx.update(postingApplications).set({ status: "working", summary: null, evidenceUrl: null, feedback: null, day: voyage.day, week: voyage.week, appliedAt: new Date(), submittedAt: null, reviewedAt: null }).where(eq(postingApplications.id, existing.id));
@@ -401,15 +401,15 @@ export async function reviewApplication(db: Db, teacher: { id: string; classId: 
  * 은행원 학생이 보는 우리 반 은행 장부. 개인 정보 보호를 위해 학생별 이름·금액 없이 합계만 보여 준다.
  */
 export async function bankDesk(db: Db, classId: string, today: string) {
-  const list = await db.select({ savings: students.savings }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active")));
+  const list = await db.select({ savings: students.savings }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false)));
   const since = new Date(`${today}T00:00:00+09:00`);
   const todayRows = await db.select({ kind: transactions.kind, n: count(), total: sql<number>`coalesce(sum(abs(${transactions.savingsDelta})), 0)::int` })
     .from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
-    .where(and(eq(students.classId, classId), inArray(transactions.kind, ["saving", "withdrawal"]), gte(transactions.createdAt, since)))
+    .where(and(eq(students.classId, classId), eq(students.tester, false), inArray(transactions.kind, ["saving", "withdrawal"]), gte(transactions.createdAt, since)))
     .groupBy(transactions.kind);
   // 어제까지의 합계 = 지금 합계 - 오늘 늘고 준 만큼
   const [moved] = await db.select({ net: sql<number>`coalesce(sum(${transactions.savingsDelta}), 0)::int` }).from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
-    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), gte(transactions.createdAt, since)));
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false), gte(transactions.createdAt, since)));
   const pick = (kind: string) => todayRows.find((r) => r.kind === kind) ?? { n: 0, total: 0 };
   return {
     students: list.length,

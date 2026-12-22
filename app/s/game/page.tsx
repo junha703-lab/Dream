@@ -22,7 +22,7 @@ function Steps({ steps, boardOpen }: { steps: GameSteps; boardOpen: boolean }) {
 export default async function GamePage() {
   const { db, student, today, open } = await studentGate();
   if (!(await classHasGames(db, student.classId))) notFound();
-  const { state, steps, game, refreshIn } = await studentGame(db, student.id, student.classId, today);
+  const { state, steps, game, refreshIn } = await studentGame(db, student.id, student.classId, today, undefined, student.tester);
   const boardOpen = open.has("job_board");
   const refresh = refreshIn === null ? null : <RefreshAt ms={refreshIn} />;
   if (state === "closed") {

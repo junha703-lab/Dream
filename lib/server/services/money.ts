@@ -2,6 +2,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { students, transactions } from "../db/schema.ts";
+import { TESTER } from "../../odyssey/config.ts";
 
 export type MoneyKind = "first_salary" | "salary" | "attendance" | "job_reward" | "extra_task" | "rent" | "seat_fee" | "saving" | "withdrawal" | "interest" | "donation" | "adjustment" | "conduct" | "fine" | "safety_bonus" | "shop" | "shop_refund" | "room_item";
 
@@ -21,7 +22,7 @@ export async function applyMoney(tx: Db, input: { studentId: string; kind: Money
     const [dup] = await tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.idempotencyKey, input.idempotencyKey)).limit(1);
     if (dup) return false;
   }
-  const [s] = await tx.select({ cash: students.cash, savings: students.savings }).from(students).where(eq(students.id, input.studentId)).for("update");
+  const [s] = await tx.select({ cash: students.cash, savings: students.savings, tester: students.tester }).from(students).where(eq(students.id, input.studentId)).for("update");
   if (!s) throw new MoneyError("학생을 찾을 수 없어요.");
   const cashAfter = s.cash + (input.cashDelta ?? 0);
   const savingsAfter = s.savings + (input.savingsDelta ?? 0);
@@ -32,5 +33,14 @@ export async function applyMoney(tx: Db, input: { studentId: string; kind: Money
     studentId: input.studentId, kind: input.kind, cashDelta: input.cashDelta ?? 0, savingsDelta: input.savingsDelta ?? 0,
     cashAfter, savingsAfter, memo: input.memo ?? "", idempotencyKey: input.idempotencyKey ?? null,
   });
+  if (s.tester) await refillTester(tx, input.studentId);
   return true;
+}
+
+/** 테스트 계정의 현금이 떨어지지 않게 다시 채운다. 채운 것도 원장에 남는다 */
+export async function refillTester(tx: Db, studentId: string): Promise<void> {
+  const [s] = await tx.select({ cash: students.cash, savings: students.savings }).from(students).where(eq(students.id, studentId)).for("update");
+  if (!s || s.cash >= TESTER.low) return;
+  await tx.update(students).set({ cash: TESTER.full, updatedAt: new Date() }).where(eq(students.id, studentId));
+  await tx.insert(transactions).values({ studentId, kind: "adjustment", cashDelta: TESTER.full - s.cash, savingsDelta: 0, cashAfter: TESTER.full, savingsAfter: s.savings, memo: "테스트 계정 채우기", idempotencyKey: null });
 }

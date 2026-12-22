@@ -5,7 +5,7 @@ import type { Db } from "../db/client.ts";
 import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentBadges, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
 import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
-import { applyMoney } from "./money.ts";
+import { applyMoney, refillTester } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
 import { jobChoices, weekTasksConfirmed, type Result } from "./student.ts";
 import { rentByStudent } from "./life.ts";
@@ -13,7 +13,7 @@ import { endTimeouts } from "./conduct.ts";
 import { refreshGoal } from "./world.ts";
 import { DAILY } from "../../odyssey/tasks.ts";
 import { dayLabel, isMonday, weekDates } from "../../odyssey/calendar.ts";
-import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
+import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_WEEKS, TESTER, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
 import { FLAG_GROUPS, groupFlags } from "../../odyssey/flags.ts";
 
@@ -111,12 +111,12 @@ export async function setStudentStatus(db: Db, classId: string, studentId: strin
 export async function deleteStudent(db: Db, classId: string, studentId: string, typedName: string): Promise<Result<{ name: string }>> {
   const result = await db.transaction(async (raw) => {
     const tx = raw as unknown as Db;
-    const [student] = await tx.select({ name: students.displayName }).from(students).where(and(eq(students.id, studentId), eq(students.classId, classId))).for("update");
+    const [student] = await tx.select({ name: students.displayName, tester: students.tester }).from(students).where(and(eq(students.id, studentId), eq(students.classId, classId))).for("update");
     if (!student) return { ok: false, message: "우리 반 학생이 아니에요." } as const;
     if (typedName.trim() !== student.name) return { ok: false, message: "이름이 달라서 지우지 않았어요. 학생 이름을 똑같이 적어 주세요." } as const;
     const waiting = await tx.select({ itemId: shopOrders.itemId, n: count() }).from(shopOrders)
       .where(and(eq(shopOrders.studentId, studentId), eq(shopOrders.status, "waiting"))).groupBy(shopOrders.itemId);
-    for (const w of waiting) await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + ${w.n}`, updatedAt: new Date() }).where(eq(shopItems.id, w.itemId));
+    if (!student.tester) for (const w of waiting) await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + ${w.n}`, updatedAt: new Date() }).where(eq(shopItems.id, w.itemId));
     // 로그인 정보는 학생 표와 연결돼 있지 않아 직접 지운다
     await tx.delete(sessions).where(eq(sessions.userId, studentId));
     await tx.delete(credentials).where(eq(credentials.userId, studentId));
@@ -136,6 +136,20 @@ export async function setFeature(db: Db, classId: string, studentId: string, fea
   return { ok: true };
 }
 
+/** 테스트 계정으로 쓰기 / 그만 쓰기. 켜면 잠금이 모두 열리고 현금이 채워진다 */
+export async function setTester(db: Db, classId: string, studentId: string, on: boolean, day: number): Promise<Result> {
+  if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
+  await db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    await tx.update(students).set({ tester: on, updatedAt: new Date() }).where(eq(students.id, studentId));
+    if (on) await refillTester(tx, studentId);
+    else await tx.delete(featureUnlocks).where(and(eq(featureUnlocks.studentId, studentId), eq(featureUnlocks.unlockReason, TESTER.reason)));
+  });
+  await syncUnlocks(db, studentId, day);
+  await refreshGoal(db, classId);
+  return { ok: true };
+}
+
 export async function setStageOverride(db: Db, classId: string, studentId: string, stage: number | null): Promise<Result> {
   if (stage !== null && (!Number.isInteger(stage) || stage < 1 || stage > 6)) return { ok: false, message: "성장단계는 1~6이에요." };
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
@@ -147,7 +161,7 @@ export async function setStageOverride(db: Db, classId: string, studentId: strin
 export async function notChangedJob(db: Db, classId: string): Promise<string[]> {
   const rows = await db.select({ name: students.displayName, key: studentBadges.badgeKey }).from(students)
     .leftJoin(studentBadges, and(eq(studentBadges.studentId, students.id), eq(studentBadges.badgeKey, "new_job")))
-    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false))).orderBy(asc(students.studentNumber));
   return rows.filter((r) => !r.key).map((r) => r.name);
 }
 
@@ -168,7 +182,7 @@ export async function changeStudentJob(db: Db, classId: string, studentId: strin
 
 export async function roster(db: Db, classId: string) {
   const rows = await db.select({
-    id: students.id, name: students.displayName, number: students.studentNumber, status: students.accountStatus, firstLogin: students.firstLogin,
+    id: students.id, name: students.displayName, number: students.studentNumber, status: students.accountStatus, tester: students.tester, firstLogin: students.firstLogin,
     cash: students.cash, savings: students.savings, jobCode: students.jobCode, jobTitle: jobs.title,
     stage: studentProgress.growthStage, stageOverride: studentProgress.stageOverride, tasks: studentProgress.basicTasksConfirmed, postings: studentProgress.postingsCompleted,
     lockedUntil: credentials.lockedUntil,
@@ -258,7 +272,7 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
-    const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int` })
+    const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, tester: students.tester, salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int` })
       .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode))
       .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode))).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
     const { rents, usesSeats } = await rentByStudent(t, teacher.classId);
@@ -269,7 +283,7 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
       if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: `rent:${week}:${s.id}` });
       if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });
       if (r.interest) await t.update(studentProgress).set({ savingGoalReached: sql`${studentProgress.savingGoalReached} or ${r.savingsAfter >= ECONOMY.myRoomSavingGoal}` }).where(eq(studentProgress.studentId, s.id));
-      for (const flag of r.flags) {
+      for (const flag of s.tester ? [] : r.flags) {
         flagged += 1;
         await t.insert(teacherFlags).values({ classId: teacher.classId, studentId: s.id, kind: flag, sourceKey: `${flag}:${week}:${s.id}`,
           message: FLAG_MESSAGE[flag](s.name, week) }).onConflictDoNothing();

@@ -42,6 +42,8 @@ export const students = odyssey.table("students", {
   firstLogin: boolean("first_login").notNull().default(true),
   /** active | disabled */
   accountStatus: text("account_status").notNull().default("active"),
+  /** 선생님이 화면을 시험하는 계정: 잠금이 없고 돈이 떨어지지 않으며, 우리 반 합계·정원·자리 섞기에서 빠진다 */
+  tester: boolean("tester").notNull().default(false),
   /** 기본직업(jobs.code). 비어 있으면 아직 고르지 않음 */
   jobCode: text("job_code").references(() => jobs.code),
   onboarded: boolean("onboarded").notNull().default(false),

@@ -17,7 +17,7 @@ export async function getStudent(db: Db, studentId: string) {
   const [row] = await db
     .select({
       id: students.id, classId: students.classId, name: students.displayName, number: students.studentNumber,
-      firstLogin: students.firstLogin, status: students.accountStatus, onboarded: students.onboarded,
+      firstLogin: students.firstLogin, status: students.accountStatus, tester: students.tester, onboarded: students.onboarded,
       cash: students.cash, savings: students.savings, jobCode: students.jobCode, displayedBadgeKey: students.displayedBadgeKey,
       avatarHair: students.avatarHair, avatarBackground: students.avatarBackground,
       jobTitle: jobs.title, jobIcon: jobs.icon, jobDescription: jobs.description, jobWorld: jobWorlds.name,
@@ -40,8 +40,8 @@ export async function jobChoices(db: Db, classId: string) {
   const all = await db.select({ code: jobs.code, title: jobs.title, icon: jobs.icon, description: jobs.description, world: jobWorlds.name, worldKey: jobs.worldKey })
     .from(jobs).innerJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey)).where(eq(jobs.active, true)).orderBy(jobWorlds.sortOrder, jobs.title);
   const taken = await db.select({ code: students.jobCode, n: count() }).from(students)
-    .where(and(eq(students.classId, classId), isNotNull(students.jobCode))).groupBy(students.jobCode);
-  const [{ n: classSize }] = await db.select({ n: count() }).from(students).where(eq(students.classId, classId));
+    .where(and(eq(students.classId, classId), isNotNull(students.jobCode), eq(students.tester, false))).groupBy(students.jobCode);
+  const [{ n: classSize }] = await db.select({ n: count() }).from(students).where(and(eq(students.classId, classId), eq(students.tester, false)));
   const capacity = Math.max(JOB_CAPACITY, Math.ceil(classSize / Math.max(1, all.length)));
   const tasks = (await classTasks(db, classId)).filter((t) => t.active);
   return all.map((job) => {
@@ -60,7 +60,7 @@ export async function chooseJob(db: Db, studentId: string, jobCode: string): Pro
     await tx.select({ id: classrooms.id }).from(classrooms).where(eq(classrooms.id, student.classId)).for("update");
     const choice = (await jobChoices(tx, student.classId)).find((job) => job.code === jobCode);
     if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
-    if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
+    if (choice.full && !student.tester) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
     await tx.update(students).set({ jobCode, updatedAt: new Date() }).where(and(eq(students.id, studentId), sql`${students.jobCode} is null`));
     return { ok: true };
   });
@@ -88,7 +88,7 @@ export async function changeMyJob(db: Db, studentId: string, jobCode: string, to
     await tx.select({ id: classrooms.id }).from(classrooms).where(eq(classrooms.id, student.classId)).for("update");
     const choice = (await jobChoices(tx, student.classId)).find((job) => job.code === jobCode);
     if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
-    if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
+    if (choice.full && !student.tester) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
     const first = await tx.insert(studentBadges).values({ studentId, badgeKey: "new_job", day: voyage.day }).onConflictDoNothing().returning({ key: studentBadges.badgeKey });
     if (!first.length) return { ok: false, message: "이미 직업을 바꿨어요." };
     await tx.update(students).set({ jobCode, updatedAt: new Date() }).where(eq(students.id, studentId));
@@ -109,7 +109,7 @@ export async function tasksForJob(db: Db, jobCode: string | null, classId: strin
 /** 친구 확인을 부탁할 수 있는 우리 반 친구(이름만) */
 export async function classmates(db: Db, studentId: string, classId: string) {
   return db.select({ id: students.id, name: students.displayName }).from(students)
-    .where(and(eq(students.classId, classId), ne(students.id, studentId), eq(students.accountStatus, "active"), eq(students.onboarded, true))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), ne(students.id, studentId), eq(students.accountStatus, "active"), eq(students.tester, false), eq(students.onboarded, true))).orderBy(asc(students.studentNumber));
 }
 
 export async function mySubmissions(db: Db, studentId: string, limit = 10) {

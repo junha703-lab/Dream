@@ -4,7 +4,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
 import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentBadges, studentProgress, students, taskSubmissions } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
-import { ECONOMY, JOB_CHANGE_WEEK } from "../../odyssey/config.ts";
+import { JOB_CAPACITY, ECONOMY, JOB_CHANGE_WEEK } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 
@@ -32,14 +32,14 @@ export async function getStudent(db: Db, studentId: string) {
 }
 export type StudentRow = NonNullable<Awaited<ReturnType<typeof getStudent>>>;
 
-/** 한 직업을 고를 수 있는 최대 인원: 학급 인원을 직업 수로 나눈 값 + 1 */
+/** 직업 목록과 남은 자리. 한 직업은 2명까지다(학생이 아주 많아 모두 앉힐 수 없는 반만 필요한 만큼 늘린다) */
 export async function jobChoices(db: Db, classId: string) {
   const all = await db.select({ code: jobs.code, title: jobs.title, icon: jobs.icon, description: jobs.description, world: jobWorlds.name, worldKey: jobs.worldKey })
     .from(jobs).innerJoin(jobWorlds, eq(jobWorlds.key, jobs.worldKey)).where(eq(jobs.active, true)).orderBy(jobWorlds.sortOrder, jobs.title);
   const taken = await db.select({ code: students.jobCode, n: count() }).from(students)
     .where(and(eq(students.classId, classId), isNotNull(students.jobCode))).groupBy(students.jobCode);
   const [{ n: classSize }] = await db.select({ n: count() }).from(students).where(eq(students.classId, classId));
-  const capacity = Math.ceil(classSize / Math.max(1, all.length)) + 1;
+  const capacity = Math.max(JOB_CAPACITY, Math.ceil(classSize / Math.max(1, all.length)));
   const tasks = await db.select().from(basicJobTasks).orderBy(basicJobTasks.sortOrder);
   return all.map((job) => {
     const used = taken.find((t) => t.code === job.code)?.n ?? 0;
@@ -51,11 +51,16 @@ export async function chooseJob(db: Db, studentId: string, jobCode: string): Pro
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   if (student.jobCode) return { ok: false, message: "이미 직업을 골랐어요. 바꾸고 싶으면 선생님께 말해 주세요." };
-  const choice = (await jobChoices(db, student.classId)).find((job) => job.code === jobCode);
-  if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
-  if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
-  await db.update(students).set({ jobCode, updatedAt: new Date() }).where(and(eq(students.id, studentId), sql`${students.jobCode} is null`));
-  return { ok: true };
+  return db.transaction(async (raw): Promise<Result> => {
+    const tx = raw as unknown as Db;
+    // 첫날 모두가 한꺼번에 눌러도 정원을 넘지 않게 우리 반을 한 명씩 처리한다
+    await tx.select({ id: classrooms.id }).from(classrooms).where(eq(classrooms.id, student.classId)).for("update");
+    const choice = (await jobChoices(tx, student.classId)).find((job) => job.code === jobCode);
+    if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
+    if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
+    await tx.update(students).set({ jobCode, updatedAt: new Date() }).where(and(eq(students.id, studentId), sql`${students.jobCode} is null`));
+    return { ok: true };
+  });
 }
 
 /** 새 직업 찾기(5주차)에서 이 학생이 할 수 있는 것. 이미 바꿨는지는 '새로운 출발' 배지로 안다 */

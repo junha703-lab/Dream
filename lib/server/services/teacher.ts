@@ -7,7 +7,7 @@ import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
 import { classVoyage, syncUnlocks } from "./progress.ts";
-import { weekTasksConfirmed, type Result } from "./student.ts";
+import { jobChoices, weekTasksConfirmed, type Result } from "./student.ts";
 import { applySeatMoves, rentByStudent } from "./life.ts";
 import { endTimeouts } from "./conduct.ts";
 import { refreshGoal } from "./world.ts";
@@ -154,6 +154,10 @@ export async function changeStudentJob(db: Db, classId: string, studentId: strin
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
   if (jobCode) { const [job] = await db.select().from(jobs).where(eq(jobs.code, jobCode)); if (!job) return { ok: false, message: "직업을 확인해 주세요." }; }
   const [before] = await db.select({ jobCode: students.jobCode }).from(students).where(eq(students.id, studentId));
+  if (jobCode && before?.jobCode !== jobCode) {
+    const choice = (await jobChoices(db, classId)).find((j) => j.code === jobCode);
+    if (choice?.full) return { ok: false, message: `${choice.title} 자리가 다 찼어요(한 직업 ${choice.capacity}명까지). 먼저 그 직업의 학생을 다른 직업으로 바꿔 주세요.` };
+  }
   // 새 직업 찾기 주부터는 선생님이 바꿔 준 학생도 '새로운 출발' 배지를 받는다
   if (jobCode && before?.jobCode && before.jobCode !== jobCode && day > (JOB_CHANGE_WEEK - 1) * 7) await db.insert(studentBadges).values({ studentId, badgeKey: "new_job", day }).onConflictDoNothing();
   // 직업을 비우면 다음 접속 때 직업 고르기(/welcome)부터 다시 한다

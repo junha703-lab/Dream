@@ -51,6 +51,8 @@ export const ECONOMY = {
 
 /** 새 직업 찾기: 이 주차 월요일부터 그 주 동안, 한 사람이 한 번 직접 직업을 바꿀 수 있다 */
 export const JOB_CHANGE_WEEK = 5;
+/** 한 직업을 함께 할 수 있는 최대 인원 */
+export const JOB_CAPACITY = 2;
 
 export const FEATURES = [
   "wallet",

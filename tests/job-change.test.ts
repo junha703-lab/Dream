@@ -73,3 +73,20 @@ test("기록에서 세는 배지 값: 출석·저축한 주·이자·세금·생
   const other = await badgeStats(db, b);
   assert.deepEqual([other.attendedDays, other.savingWeeks, other.friendReviews, other.retriedTasks, other.secondJobTasks, other.grownCompetencies], [0, 0, 0, 0, 0, 0], "다른 학생 기록은 섞이지 않음");
 });
+
+test("한 직업은 2명까지: 첫날 동시에 골라도, 선생님이 바꿔 줘도 넘지 않는다", async () => {
+  const db = await openPglite();
+  const { classId } = await createClassWithTeacher(db, { classCode: "603", className: "6학년 3반", teacherName: "담임", pin: "1357", startDate: START });
+  const created = await bulkCreateStudents(db, classId, Array.from({ length: 13 }, (_, i) => ({ name: `학생${i + 1}`, number: i + 1 })));
+  assert.ok(created.ok);
+  const ids = created.issued.map((x) => x.studentId);
+  const choices = await jobChoices(db, classId);
+  assert.ok(choices.every((c) => c.capacity === 2) && choices.length * 2 >= ids.length);
+  const results = await Promise.all(ids.map((id) => chooseJob(db, id, "police")));
+  assert.equal(results.filter((x) => x.ok).length, 2);
+  const inside = ids.filter((_, i) => results[i].ok), outside = ids.filter((_, i) => !results[i].ok);
+  assert.equal((await changeStudentJob(db, classId, outside[0], "police")).ok, false, "선생님도 2명을 넘길 수 없음");
+  assert.ok((await changeStudentJob(db, classId, inside[0], "police")).ok, "이미 그 직업이면 그대로");
+  assert.ok((await changeStudentJob(db, classId, inside[0], "banker")).ok);
+  assert.ok((await changeStudentJob(db, classId, outside[0], "police")).ok, "자리가 나면 가능");
+});

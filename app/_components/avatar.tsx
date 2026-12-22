@@ -81,20 +81,30 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
   const sleeve = coat ? coatColor : tunic;
   const girl = look.ge === "girl";
   const headAt = "translate(80 74) scale(.86) translate(-80 -78)";
+  // 머리·윗몸을 조금 줄여 위로 올리고, 남는 자리에 다리를 길게 그린다
+  const upperAt = "translate(11.2 4.4) scale(.86)";
+  // 여자 캐릭터는 윗몸을 날씬하게
+  const bodyAt = girl ? "translate(80 0) scale(.84 1) translate(-80 0)" : undefined;
+  const leg = girl ? { l: 68, r: 82, w: 10 } : { l: 64, r: 82, w: 14 };
   return (
     <g>
       <ellipse cx="80" cy="191" rx="38" ry="5.5" fill="#000" opacity=".22" />
+      <g transform={upperAt}>
       {/* 5단계: 망토(몸 뒤) */}
+      <g transform={bodyAt}>
       {stage >= 5 ? <path d="M58 114 C46 140 40 168 34 188 C58 194 102 194 126 188 C120 168 114 140 102 114Z" fill="#8c2f45" /> : null}
       {stage >= 5 ? <path d="M64 120 C56 146 52 170 50 186 C66 190 94 190 110 186 C108 170 104 146 96 120Z" fill="#6e2236" /> : null}
+      </g>
       <g transform={headAt}><HairBack kind={kind} color={HAIR_COLOR} /></g>
+      </g>
       {/* 다리·신발 */}
-      <rect x="63" y="154" width="15" height="30" rx="6" fill="#2a3644" />
-      <rect x="82" y="154" width="15" height="30" rx="6" fill="#2a3644" />
-      <path d="M60 182 h19 v6 a3 3 0 0 1 -3 3 h-18 a3 3 0 0 1 -3 -3 c0 -3 2 -6 5 -6Z" fill="#4a3226" />
-      <path d="M100 182 h-19 v6 a3 3 0 0 0 3 3 h18 a3 3 0 0 0 3 -3 c0 -3 -2 -6 -5 -6Z" fill="#4a3226" />
-      {/* 여자 캐릭터는 주름치마 */}
-      {girl ? <><path d="M57 150 L103 150 L111 173 C96 178 64 178 49 173Z" fill={shade(outfit, coat ? .38 : .12)} /><path d="M66 156 L62 175 M80 156 V177 M94 156 L98 175" stroke={shade(outfit, .5)} strokeWidth="1.6" /></> : null}
+      {[leg.l, leg.r].map((x) => <rect key={x} x={x} y="134" width={leg.w} height="51" rx="5" fill={girl ? "#39465a" : "#2a3644"} />)}
+      <path d={`M${leg.l - 2} 182 h${leg.w + 3} v6 a3 3 0 0 1 -3 3 h${-leg.w - 1} a3 3 0 0 1 -3 -3 c0 -3 1 -6 4 -6Z`} fill="#4a3226" />
+      <path d={`M${leg.r + leg.w + 2} 182 h${-leg.w - 3} v6 a3 3 0 0 0 3 3 h${leg.w + 1} a3 3 0 0 0 3 -3 c0 -3 -1 -6 -4 -6Z`} fill="#4a3226" />
+      {/* 여자 캐릭터는 무릎 아래까지 오는 주름치마 */}
+      {girl ? <><path d="M63 134 L97 134 L107 171 C94 176 66 176 53 171Z" fill={shade(outfit, coat ? .38 : .12)} /><path d="M69 142 L62 173 M76.5 142 L74 174.5 M83.5 142 L86 174.5 M91 142 L98 173" stroke={shade(outfit, .5)} strokeWidth="1.5" strokeLinecap="round" /></> : null}
+      <g transform={upperAt}>
+      <g transform={bodyAt}>
       {/* 몸통 */}
       <path d="M57 120 C57 110 67 106 80 106 C93 106 103 110 103 120 L105 160 C95 165 65 165 55 160Z" fill={coat ? shirt : tunic} />
       {!coat ? <path d="M70 107 L80 118 L90 107" fill="none" stroke="#e9eef2" strokeWidth="3" strokeLinejoin="round" /> : null}
@@ -133,6 +143,7 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
       <rect x="74" y="96" width="12" height="13" rx="4" fill={SKIN_SHADE} />
       {look.ac === "scarf" ? <path d="M62 106 C70 112 90 112 98 106 L99 114 C90 120 70 120 61 114Z M86 114 L92 134 L84 134 L80 116Z" fill="#e8684a" /> : null}
       {look.ac === "goggles" ? <g><path d="M60 108 C70 116 90 116 100 108" stroke="#5a3b25" strokeWidth="4" fill="none" /><g fill="#9fe0f2" stroke="#b9873b" strokeWidth="2.6"><circle cx="71" cy="116" r="7" /><circle cx="89" cy="116" r="7" /></g><path d="M68 114 l4 -3 M86 114 l4 -3" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" /></g> : null}
+      </g>
       <g transform={headAt}>
         <circle cx="44" cy="82" r="6.5" fill={SKIN_SHADE} /><circle cx="116" cy="82" r="6.5" fill={SKIN_SHADE} />
         <path d="M44 76 C44 52 60 42 80 42 C100 42 116 52 116 76 C116 100 100 114 80 114 C60 114 44 100 44 76Z" fill={SKIN} />
@@ -152,7 +163,8 @@ export function AvatarFigure({ hair, icon, badgeIcon, stage = 1 }: { hair: strin
         ) : null}
       </g>
       {look.ac === "spyglass" ? <g transform="translate(46 156) rotate(-58)"><rect x="-6" y="-5" width="16" height="10" rx="2" fill="#7a4a24" /><rect x="10" y="-6" width="13" height="12" rx="2" fill="#a9692f" /><rect x="23" y="-7.5" width="11" height="15" rx="2" fill="#e3b23c" /><circle cx="0" cy="3" r="5.5" fill={SKIN} /></g> : null}
-      {look.ac === "parrot" ? <g transform="translate(112 100)"><path d="M4 8 L12 26 L3 22Z" fill="#2f6fd0" /><ellipse cx="0" cy="4" rx="8.5" ry="12" fill="#e0443e" /><path d="M2 0 C10 4 9 14 3 16Z" fill="#2fa35c" /><circle cx="-1" cy="-9" r="7.5" fill="#e0443e" /><ellipse cx="-3" cy="-9" rx="3.6" ry="4" fill="#fff" /><circle cx="-3" cy="-9.4" r="1.5" fill="#1f2a33" /><path d="M-7 -10 C-14 -9 -13 -2 -9 -2 C-9 -5 -8 -6 -6 -6Z" fill="#ffd166" /><path d="M-3 16 v3 M2 16 v3" stroke="#8a5429" strokeWidth="2" /></g> : null}
+      {look.ac === "parrot" ? <g transform={`translate(${girl ? 106 : 112} 100)`}><path d="M4 8 L12 26 L3 22Z" fill="#2f6fd0" /><ellipse cx="0" cy="4" rx="8.5" ry="12" fill="#e0443e" /><path d="M2 0 C10 4 9 14 3 16Z" fill="#2fa35c" /><circle cx="-1" cy="-9" r="7.5" fill="#e0443e" /><ellipse cx="-3" cy="-9" rx="3.6" ry="4" fill="#fff" /><circle cx="-3" cy="-9.4" r="1.5" fill="#1f2a33" /><path d="M-7 -10 C-14 -9 -13 -2 -9 -2 C-9 -5 -8 -6 -6 -6Z" fill="#ffd166" /><path d="M-3 16 v3 M2 16 v3" stroke="#8a5429" strokeWidth="2" /></g> : null}
+      </g>
       {/* 직업 아이템 */}
       {icon ? (
         <g transform="translate(130 150)">

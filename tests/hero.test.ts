@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HERO_GEAR, MAX_LEVEL, heroLevel, heroRank, heroXp, xpForLevel } from "../lib/odyssey/hero.ts";
+import { HERO_GEAR, MAX_LEVEL, STAT_MAX, radarScale, heroLevel, heroRank, heroXp, xpForLevel } from "../lib/odyssey/hero.ts";
 
 test("경험치는 확인받은 역량 점수·배지·서로 다른 일로 쌓인다", () => {
   assert.equal(heroXp({ competencyPoints: 0, badges: 0, distinctActivities: 0 }), 0);
@@ -20,6 +20,11 @@ test("최고 레벨에서 멈춘다", () => {
   const top = heroLevel(10_000_000);
   assert.equal(top.level, MAX_LEVEL);
   assert.equal(top.pct, 100);
+});
+
+test("육각형 바깥 선은 10 → 20 → 50 → 100점으로 넓어진다", () => {
+  assert.equal(STAT_MAX, 100);
+  assert.deepEqual([0, 10, 11, 21, 50, 51, 100, 140].map(radarScale), [10, 10, 20, 50, 50, 100, 100, 100]);
 });
 
 test("성장단계마다 칭호와 테두리 등급이 오른다", () => {

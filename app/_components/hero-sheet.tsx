@@ -1,10 +1,11 @@
 // 오늘의 항해 맨 위 '캐릭터 시트'. 레벨·경험치·능력치(6역량)·성장 단계 길을 한 장에 보여 준다.
 // 친구와 비교하는 순위가 아니라, 내가 해 본 만큼 자라는 모습이다.
 import { GROWTH_STAGES } from "../../lib/odyssey/config.ts";
-import { HERO_GEAR } from "../../lib/odyssey/hero.ts";
+import { HERO_GEAR, STAT_MAX } from "../../lib/odyssey/hero.ts";
 import { josa } from "../../lib/odyssey/config.ts";
 import type { HeroSheet as Sheet } from "../../lib/server/services/hero.ts";
 import { Avatar, TIER_COLOR } from "./avatar.tsx";
+import { HeroHex } from "./hero-hex.tsx";
 
 type Props = {
   sheet: Sheet; name: string; date: string; jobTitle: string | null; jobIcon: string | null;
@@ -13,7 +14,6 @@ type Props = {
 
 export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, background, badge }: Props) {
   const tier = TIER_COLOR[sheet.rank.tier];
-  const statMax = Math.max(5, ...sheet.stats.map((s) => s.value));
   const nextGear = HERO_GEAR.find((g) => g.stage === sheet.stage + 1);
   return (
     <section className="hero-sheet" style={{ ["--tier" as string]: tier }}>
@@ -34,12 +34,14 @@ export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, backgrou
         </div>
       </div>
 
+      <HeroHex stats={sheet.stats} />
+
       <div className="hero-stats" aria-label="능력치">
         {sheet.stats.map((s) => (
           <div key={s.key} className="hero-stat" title={`${s.name}: ${s.description}`} data-tip={`${s.name} · ${s.description}`}>
             <span className="hero-stat-name"><em style={{ color: s.color }}>{s.code}</em>{s.stat}</span>
-            <span className="hero-stat-bar"><i style={{ width: `${Math.round((s.value / statMax) * 100)}%`, background: s.color }} /></span>
-            <b>{s.value}</b>
+            <span className="hero-stat-bar"><i style={{ width: `${Math.min(100, Math.round((s.value / STAT_MAX) * 100))}%`, background: s.color }} /></span>
+            <b>{s.value}<small>/{STAT_MAX}</small></b>
           </div>
         ))}
         <p className="hero-stat-key">{sheet.stats.map((s) => `${s.stat}=${s.name}`).join(" · ")}</p>

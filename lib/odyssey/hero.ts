@@ -51,6 +51,17 @@ export const HERO_GEAR = [
   { stage: 6, name: "선장 모자" },
 ] as const;
 
+/**
+ * 능력치 최대치. 학교 오는 날이 32일이고 업무 한 번에 대표 능력치가 2점 오르므로,
+ * 하루 한 번이면 60점 남짓, 거의 날마다 두 번씩 해야 100점에 닿는다.
+ */
+export const STAT_MAX = 100;
+
+/** 육각형 바깥 선의 점수. 처음부터 100점 기준이면 모양이 점처럼 작아서 10 → 20 → 50 → 100으로 넓혀 간다 */
+export function radarScale(top: number): number {
+  return [10, 20, 50].find((s) => top <= s) ?? STAT_MAX;
+}
+
 /** 6역량을 게임 능력치 이름으로 바꿔 보여 준다(원래 역량 이름은 툴팁·아래 설명으로) */
 export const HERO_STATS: Record<string, { stat: string; code: string }> = {
   self_management: { stat: "끈기", code: "END" },

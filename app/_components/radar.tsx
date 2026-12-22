@@ -1,14 +1,17 @@
-// 6각형 역량 레이더(SVG). 값이 가장 큰 역량을 바깥 끝으로 맞춘다.
+// 6각형 역량 레이더(SVG). 바깥 선은 10 → 20 → 50 → 100점으로 넓어진다(radarScale).
 // 꼭짓점마다 역량 색 점과 이름·숫자 꼬리표를 달아, 작은 화면에서도 읽히게 한다.
+import { radarScale } from "../../lib/odyssey/hero.ts";
+
 export function Radar({ values }: { values: { label: string; value: number; color: string }[] }) {
   const size = 320; const c = size / 2; const r = 108; const n = values.length;
-  const max = Math.max(4, ...values.map((v) => v.value));
+  const max = radarScale(Math.max(0, ...values.map((v) => v.value)));
   const point = (i: number, ratio: number) => {
     const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     return [c + Math.cos(a) * r * ratio, c + Math.sin(a) * r * ratio];
   };
   const ring = (ratio: number) => values.map((_, i) => point(i, ratio).join(",")).join(" ");
-  const shape = values.map((v, i) => point(i, Math.max(v.value / max, 0.04)).join(",")).join(" ");
+  const ratioOf = (v: number) => Math.max(Math.min(v, max) / max, 0.04);
+  const shape = values.map((v, i) => point(i, ratioOf(v.value)).join(",")).join(" ");
   return (
     <svg className="radar" viewBox={`-70 -16 ${size + 140} ${size + 32}`} role="img" aria-label={values.map((v) => `${v.label} ${v.value}`).join(", ")}>
       <defs>
@@ -17,7 +20,7 @@ export function Radar({ values }: { values: { label: string; value: number; colo
       {[1, 0.75, 0.5, 0.25].map((ratio, k) => <polygon key={ratio} points={ring(ratio)} fill={k % 2 ? "#f6fafb" : "#eef5f7"} stroke="#d6e4ea" strokeWidth="1.2" />)}
       {values.map((_, i) => { const [x, y] = point(i, 1); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke="#d6e4ea" strokeWidth="1.2" />; })}
       <polygon points={shape} fill="url(#radar-fill)" stroke="#1f9aa8" strokeWidth="3" strokeLinejoin="round" />
-      {values.map((v, i) => { const [x, y] = point(i, Math.max(v.value / max, 0.04)); return <circle key={v.label} cx={x} cy={y} r="6" fill={v.color} stroke="#fff" strokeWidth="2.5" />; })}
+      {values.map((v, i) => { const [x, y] = point(i, ratioOf(v.value)); return <circle key={v.label} cx={x} cy={y} r="6" fill={v.color} stroke="#fff" strokeWidth="2.5" />; })}
       {values.map((v, i) => {
         const [x, y] = point(i, 1.27);
         const w = v.label.length * 13 + 34;

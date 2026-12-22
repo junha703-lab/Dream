@@ -2,7 +2,7 @@
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 다른 학생의 이름·금액을 싣지 않는다.
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions } from "../db/schema.ts";
+import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, workPhotos } from "../db/schema.ts";
 import { ECONOMY, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
@@ -13,6 +13,7 @@ import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.t
 import { applyMoney } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
 import { heldSeats } from "./conduct.ts";
+import { checkPhoto, savePhoto } from "./photos.ts";
 
 const hasFeature = async (db: Db, studentId: string, feature: "housing" | "job_board" | "bank") => openFeatures(await unlockRows(db, studentId)).has(feature);
 
@@ -309,7 +310,8 @@ export async function classPostings(db: Db, classId: string) {
 export async function jobBoard(db: Db, studentId: string, classId: string) {
   const list = await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt));
   const taken = await takenCounts(db, list.map((p) => p.id));
-  const mine = await db.select().from(postingApplications).where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt));
+  const mine = (await db.select({ app: postingApplications, photoId: workPhotos.id }).from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id))
+    .where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt))).map((r) => ({ ...r.app, photoId: r.photoId }));
   const byPosting = new Map(mine.map((a) => [a.postingId, a]));
   const items = list.map((p) => ({
     id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies,
@@ -338,6 +340,7 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
     const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: student.tester ? 1 : slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, phase: voyage.phase, weekend: voyage.weekend });
     if (!check.ok) return check;
     if (existing) {
+      await tx.delete(workPhotos).where(eq(workPhotos.applicationId, existing.id));
       await tx.update(postingApplications).set({ status: "working", summary: null, evidenceUrl: null, feedback: null, day: voyage.day, week: voyage.week, appliedAt: new Date(), submittedAt: null, reviewedAt: null }).where(eq(postingApplications.id, existing.id));
     } else {
       await tx.insert(postingApplications).values({ postingId, studentId, day: voyage.day, week: voyage.week });
@@ -352,7 +355,7 @@ export async function cancelApplication(db: Db, studentId: string, applicationId
   return updated.length ? { ok: true } : { ok: false, message: "수행 중인 공고만 그만둘 수 있어요." };
 }
 
-export async function submitApplication(db: Db, studentId: string, applicationId: string, input: { summary: string; evidenceUrl?: string }, today: string): Promise<Result> {
+export async function submitApplication(db: Db, studentId: string, applicationId: string, input: { summary: string; photo?: Uint8Array | null }, today: string): Promise<Result> {
   if (!(await hasFeature(db, studentId, "job_board"))) return { ok: false, message: "지금은 일자리 공고가 잠겨 있어요." };
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
@@ -361,16 +364,23 @@ export async function submitApplication(db: Db, studentId: string, applicationId
   if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 학교에 오는 날 제출해요." };
   const summary = input.summary.trim();
   if (summary.length < 5 || summary.length > 300) return { ok: false, message: "한 일을 5~300글자로 적어 주세요." };
-  const url = input.evidenceUrl?.trim() || null;
-  if (url && (!/^https:\/\/\S+$/.test(url) || url.length > 500)) return { ok: false, message: "링크는 https://로 시작해야 해요." };
-  const updated = await db.update(postingApplications).set({ status: "submitted", summary, evidenceUrl: url, submittedAt: new Date(), day: voyage.day, week: voyage.week })
-    .where(and(eq(postingApplications.id, applicationId), eq(postingApplications.studentId, studentId), eq(postingApplications.status, "working"))).returning({ id: postingApplications.id });
-  return updated.length ? { ok: true } : { ok: false, message: "수행 중인 공고가 아니에요." };
+  const photo = input.photo ?? null;
+  const photoCheck = photo ? checkPhoto(photo) : null;
+  if (photoCheck && !photoCheck.ok) return photoCheck;
+  return db.transaction(async (raw): Promise<Result> => {
+    const tx = raw as unknown as Db;
+    const updated = await tx.update(postingApplications).set({ status: "submitted", summary, submittedAt: new Date(), day: voyage.day, week: voyage.week })
+      .where(and(eq(postingApplications.id, applicationId), eq(postingApplications.studentId, studentId), eq(postingApplications.status, "working"))).returning({ id: postingApplications.id });
+    if (!updated.length) return { ok: false, message: "수행 중인 공고가 아니에요." };
+    // 돌려받아 다시 낼 때 새 사진을 고르지 않으면 먼저 낸 사진을 그대로 둔다
+    if (photo) await savePhoto(tx, studentId, { applicationId }, photo);
+    return { ok: true };
+  });
 }
 
 export async function pendingApplications(db: Db, classId: string) {
-  return db.select({ id: postingApplications.id, studentName: students.displayName, studentNumber: students.studentNumber, title: postings.title, icon: postings.icon, reward: postings.reward, summary: postingApplications.summary, evidenceUrl: postingApplications.evidenceUrl, day: postingApplications.day })
-    .from(postingApplications).innerJoin(postings, eq(postings.id, postingApplications.postingId)).innerJoin(students, eq(students.id, postingApplications.studentId))
+  return db.select({ id: postingApplications.id, studentName: students.displayName, studentNumber: students.studentNumber, title: postings.title, icon: postings.icon, reward: postings.reward, summary: postingApplications.summary, evidenceUrl: postingApplications.evidenceUrl, photoId: workPhotos.id, day: postingApplications.day })
+    .from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id)).innerJoin(postings, eq(postings.id, postingApplications.postingId)).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(and(eq(postings.classId, classId), eq(postingApplications.status, "submitted"))).orderBy(asc(postingApplications.submittedAt));
 }
 

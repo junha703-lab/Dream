@@ -2,11 +2,12 @@
 import { and, asc, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentBadges, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentBadges, studentProgress, students, taskSubmissions, workPhotos } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
 import { JOB_CAPACITY, ECONOMY, JOB_CHANGE_WEEK } from "../../odyssey/config.ts";
 import { weekday } from "../../odyssey/calendar.ts";
 import { DAILY } from "../../odyssey/tasks.ts";
+import { checkPhoto, savePhoto } from "./photos.ts";
 import { classTasks } from "./tasks.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
@@ -106,36 +107,37 @@ export async function tasksForJob(db: Db, jobCode: string | null, classId: strin
   return (await classTasks(db, classId, jobCode)).filter((t) => t.active);
 }
 
-/** 친구 확인을 부탁할 수 있는 우리 반 친구(이름만) */
+/** 친구 확인을 부탁할 수 있는 우리 반 친구(이름만). 아직 첫 로그인을 안 한 친구도 고를 수 있고, 그때는 선생님이 대신 확인할 수 있다 */
 export async function classmates(db: Db, studentId: string, classId: string) {
   return db.select({ id: students.id, name: students.displayName }).from(students)
-    .where(and(eq(students.classId, classId), ne(students.id, studentId), eq(students.accountStatus, "active"), eq(students.tester, false), eq(students.onboarded, true))).orderBy(asc(students.studentNumber));
+    .where(and(eq(students.classId, classId), ne(students.id, studentId), eq(students.accountStatus, "active"), eq(students.tester, false))).orderBy(asc(students.studentNumber));
 }
 
 export async function mySubmissions(db: Db, studentId: string, limit = 10) {
   const friend = alias(students, "friend");
-  return db.select({ id: taskSubmissions.id, taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, summary: taskSubmissions.summary, status: taskSubmissions.status, day: taskSubmissions.day, feedback: taskSubmissions.feedback, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName })
-    .from(taskSubmissions).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey)).leftJoin(friend, eq(friend.id, taskSubmissions.verifierStudentId))
+  return db.select({ id: taskSubmissions.id, taskKey: taskSubmissions.taskKey, title: basicJobTasks.title, summary: taskSubmissions.summary, status: taskSubmissions.status, day: taskSubmissions.day, feedback: taskSubmissions.feedback, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName, photoId: workPhotos.id })
+    .from(taskSubmissions).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey)).leftJoin(workPhotos, eq(workPhotos.submissionId, taskSubmissions.id)).leftJoin(friend, eq(friend.id, taskSubmissions.verifierStudentId))
     .where(eq(taskSubmissions.studentId, studentId)).orderBy(desc(taskSubmissions.submittedAt)).limit(limit);
 }
 
-export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; evidenceUrl?: string; friendId?: string }, today: string): Promise<Result> {
+export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; photo?: Uint8Array | null; friendId?: string }, today: string): Promise<Result> {
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const voyage = await classVoyage(db, student.classId, today);
   if (voyage.phase === "before") return { ok: false, message: "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." };
   if (voyage.phase === "finished") return { ok: false, message: "항해가 끝났어요." };
-  if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 업무는 학교에 오는 날 기록해요." };
+  // 테스트 계정은 주말·요일·하루 횟수에 걸리지 않고 몇 번이든 시험할 수 있다
+  if (voyage.weekend && !student.tester) return { ok: false, message: "주말은 정박일이에요. 업무는 학교에 오는 날 기록해요." };
   const myTasks = await tasksForJob(db, student.jobCode, student.classId);
   const task = myTasks.find((t) => t.key === input.taskKey);
   if (!task) return { ok: false, message: "내 기본직업의 업무를 골라 주세요." };
-  if (task.weekday && task.weekday !== weekday(today)) return { ok: false, message: `이 업무는 ${"일월화수목금토"[task.weekday]}요일에만 해요.` };
+  if (!student.tester && task.weekday && task.weekday !== weekday(today)) return { ok: false, message: `이 업무는 ${"일월화수목금토"[task.weekday]}요일에만 해요.` };
   const summary = input.summary.trim();
   if (summary.length < 5) return { ok: false, message: "한 일을 5글자 이상 적어 주세요." };
   if (summary.length > 300) return { ok: false, message: "300글자 안으로 적어 주세요." };
-  let evidenceUrl: string | null = input.evidenceUrl?.trim() || null;
-  if (evidenceUrl && !/^https:\/\/\S+$/.test(evidenceUrl)) return { ok: false, message: "링크는 https://로 시작해야 해요." };
-  if (evidenceUrl && evidenceUrl.length > 500) evidenceUrl = null;
+  const photo = input.photo ?? null;
+  const photoCheck = photo ? checkPhoto(photo) : null;
+  if (photoCheck && !photoCheck.ok) return photoCheck;
   // 친구와 함께하는 업무만 친구에게 확인을 부탁할 수 있다. 고르지 않으면 선생님이 확인한다
   const friendId = input.friendId || null;
   if (friendId) {
@@ -144,14 +146,18 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
   }
   if (task.pair && !friendId) return { ok: false, message: "두 명이 함께하는 업무예요. 함께한 친구를 골라 주세요." };
   // 같은 업무는 하루에 한 번. 어제 기록이 아직 확인 전이어도 오늘 한 일은 오늘 기록할 수 있다(매일 하는 업무). 돌려받은 기록은 다시 쓸 수 있다
-  const doneToday = await db.select({ taskKey: taskSubmissions.taskKey }).from(taskSubmissions)
+  const doneToday = student.tester ? [] : await db.select({ taskKey: taskSubmissions.taskKey }).from(taskSubmissions)
     .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day), ne(taskSubmissions.status, "returned")));
   if (doneToday.some((d) => d.taskKey === task.key)) return { ok: false, message: "이 업무는 오늘 이미 기록했어요. 내일 다시 기록하거나 다른 업무를 골라 주세요." };
   // 하루 하나가 기본, 하나 더는 보너스. 돌려받은 기록은 세지 않아 다시 해도 보너스를 받을 수 있다
   if (doneToday.length >= DAILY.limit) return { ok: false, message: `기본업무는 하루에 ${DAILY.limit}번까지 기록해요.` };
   const first = myTasks.find((t) => t.required);
-  if (first && first.key !== task.key && !doneToday.some((d) => d.taskKey === first.key)) return { ok: false, message: `‘${first.title}’를 먼저 기록해 주세요. 매일 하는 기본 업무예요.` };
-  await db.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, evidenceUrl, verifierStudentId: friendId, day: voyage.day, week: voyage.week });
+  if (!student.tester && first && first.key !== task.key && !doneToday.some((d) => d.taskKey === first.key)) return { ok: false, message: `‘${first.title}’를 먼저 기록해 주세요. 매일 하는 기본 업무예요.` };
+  await db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    const [saved] = await tx.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, verifierStudentId: friendId, day: voyage.day, week: voyage.week }).returning({ id: taskSubmissions.id });
+    if (photo) await savePhoto(tx, studentId, { submissionId: saved.id }, photo);
+  });
   return { ok: true };
 }
 

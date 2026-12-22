@@ -2,9 +2,10 @@ import { requireFeature } from "@/lib/server/session.ts";
 import { jobBoard } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
+import { PhotoThumb } from "../../_components/photo-thumb.tsx";
 import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
-import { EvidenceFields } from "../../_components/evidence-fields.tsx";
+import { PostingSubmit } from "../../_components/posting-submit.tsx";
 import { postingAction } from "../../actions.ts";
 
 const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name);
@@ -42,19 +43,14 @@ export default async function JobsPage() {
                 {app.feedback && app.status === "working" ? <p className="notice notice--error">선생님: {app.feedback}</p> : null}
                 {app.status === "working" ? (
                   <>
-                    <ActionForm action={postingAction} className="stack">
-                      <input type="hidden" name="op" value="submit" />
-                      <input type="hidden" name="applicationId" value={app.id} />
-                      <EvidenceFields proofMode="photo" label="무엇을 했고, 결과는 어땠나요?" />
-                      <button className="btn" disabled={Boolean(closedDay)}>📮 결과 제출하기</button>
-                    </ActionForm>
+                    <PostingSubmit applicationId={app.id} icon={p.icon} title={p.title} description={p.description} savedPhotoId={app.photoId} closed={closedDay || undefined} />
                     <ActionForm action={postingAction} confirm="이 공고를 그만둘까요? 자리가 다른 친구에게 돌아가요.">
                       <input type="hidden" name="op" value="cancel" />
                       <input type="hidden" name="applicationId" value={app.id} />
                       <button className="btn btn--ghost btn--small">그만두기</button>
                     </ActionForm>
                   </>
-                ) : app.status === "submitted" ? <p className="muted">제출한 내용: {app.summary}</p> : null}
+                ) : app.status === "submitted" ? <div className="record-row">{app.photoId ? <PhotoThumb id={app.photoId} /> : null}<p className="muted">제출한 내용: {app.summary}</p></div> : null}
               </article>
             );
           })}

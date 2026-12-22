@@ -6,7 +6,7 @@ import { addDays } from "../lib/odyssey/calendar.ts";
 import { FEATURES, TESTER } from "../lib/odyssey/config.ts";
 import { heroLevel, heroXp, MAX_LEVEL } from "../lib/odyssey/hero.ts";
 import { bulkCreateStudents, createClassWithTeacher, setTester } from "../lib/server/services/teacher.ts";
-import { chooseJob, classmates, finishOnboarding, getStudent, jobChoices, saveMoney } from "../lib/server/services/student.ts";
+import { chooseJob, classmates, finishOnboarding, getStudent, jobChoices, saveMoney, submitTask } from "../lib/server/services/student.ts";
 import { applyPosting, bankDesk, classSeats, createPosting, createSeats, jobBoard, randomSeating } from "../lib/server/services/life.ts";
 import { buyItem, saveItem, shopView } from "../lib/server/services/shop.ts";
 import { syncProgress } from "../lib/server/services/progress.ts";
@@ -63,6 +63,10 @@ test("테스트 계정은 모두 열리고, 진짜 학생의 몫은 건드리지
   const gave = await donate(db, t, goal.id, 100, day(1));
   assert.ok(gave.ok && !gave.achieved);
   assert.deepEqual([(await currentGoal(db, classId))!.total, goal.members], [0, 1]);
+
+  // 업무 기록도 하루 횟수와 주말에 걸리지 않음
+  for (let i = 0; i < 4; i += 1) assert.ok((await submitTask(db, t, { taskKey: "reporter_interview", summary: "시험으로 적어요" }, day(i < 3 ? 1 : 6))).ok);
+  assert.equal((await submitTask(db, a, { taskKey: "reporter_interview", summary: "주말에 적어요" }, day(6))).ok, false);
 
   // 게임은 시간과 조건 없이
   assert.ok((await saveGame(db, classId, null, { title: "게임", url: "https://example.com/g", description: "" })).ok);

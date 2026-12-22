@@ -1,7 +1,7 @@
 // Future Odyssey DB 스키마 (Postgres). 운영은 Supabase, 개발·테스트는 PGlite.
 // 모든 테이블은 서버만 접근한다. Supabase에서는 RLS를 켜고 정책을 두지 않아 공개 키로는 읽을 수 없다(drizzle/0000_init.sql 끝부분).
 import { sql } from "drizzle-orm";
-import { bigserial, boolean, date, integer, jsonb, pgSchema, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
+import { bigserial, boolean, customType, date, integer, jsonb, pgSchema, primaryKey, smallint, text, timestamp, uniqueIndex, uuid, index } from "drizzle-orm/pg-core";
 
 /**
  * 새 앱 전용 공간. 예전 앱이 같은 Supabase의 public에 이름이 같은 표(classrooms, jobs, seats …)를 쓰고 있어 섞이지 않게 나눈다.
@@ -387,6 +387,18 @@ export const shopOrders = odyssey.table("shop_orders", {
   createdAt: createdAt(),
   handledAt: timestamp("handled_at", { withTimezone: true }),
 }, (t) => [index("shop_orders_class_status_idx").on(t.classId, t.status), index("shop_orders_student_idx").on(t.studentId, t.week)]);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+/** 업무·공고 기록에 붙인 사진(작게 줄인 JPEG). 기록 하나에 한 장 */
+export const workPhotos = odyssey.table("work_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  studentId: uuid("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+  submissionId: uuid("submission_id").unique().references(() => taskSubmissions.id, { onDelete: "cascade" }),
+  applicationId: uuid("application_id").unique().references(() => postingApplications.id, { onDelete: "cascade" }),
+  data: bytea("data").notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("work_photos_student_idx").on(t.studentId)]);
 
 /** 오늘의 게임: 선생님이 올린 교육용 게임 링크. 업무를 확인받은 학생에게만 주소를 보낸다 */
 export const gameLinks = odyssey.table("game_links", {

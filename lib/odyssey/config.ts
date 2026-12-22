@@ -184,6 +184,9 @@ export const SEAT_KINDS = {
   wide: { label: "넓은 자리", rent: 300, icon: "🛋️" },
 } as const;
 export type SeatKind = keyof typeof SEAT_KINDS;
+/** 업무 사진: 긴 쪽을 maxSide로 줄이고, 서버는 maxBytes보다 큰 파일을 받지 않는다 */
+export const PHOTO = { maxSide: 1280, maxBytes: 600_000 } as const;
+
 /** 테스트 계정: 현금이 low보다 적어지면 바로 full까지 다시 채운다. earned는 최고 레벨이 되는 경험치 */
 export const TESTER = { full: 1_000_000, low: 100_000, earned: 10_000_000, reason: "테스트 계정" } as const;
 

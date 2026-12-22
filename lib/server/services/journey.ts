@@ -7,6 +7,7 @@ import {
   basicJobTasks, classJobSalaries, classrooms, communityGoals, competencyEvents, donations, featureUnlocks, jobs, postingApplications, postingTemplates, postings,
   studentBadges, studentProgress, students, taskSubmissions, transactions, weeklyReflections,
 } from "../db/schema.ts";
+import { workPhotos } from "../db/schema.ts";
 import { careSignals, checkReflection, checkSalary } from "../../odyssey/journey.ts";
 import { checkPosting, type PostingInput } from "../../odyssey/life.ts";
 import { BADGES, type BadgeKey } from "../../odyssey/badges.ts";
@@ -22,8 +23,8 @@ import { decideSubmission } from "./teacher.ts";
 
 /** 나에게 확인을 부탁한 친구의 업무 */
 export async function peerQueue(db: Db, studentId: string) {
-  return db.select({ id: taskSubmissions.id, name: students.displayName, title: basicJobTasks.title, summary: taskSubmissions.summary, day: taskSubmissions.day })
-    .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+  return db.select({ id: taskSubmissions.id, name: students.displayName, title: basicJobTasks.title, summary: taskSubmissions.summary, day: taskSubmissions.day, photoId: workPhotos.id })
+    .from(taskSubmissions).leftJoin(workPhotos, eq(workPhotos.submissionId, taskSubmissions.id)).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
     .where(and(eq(taskSubmissions.verifierStudentId, studentId), eq(taskSubmissions.status, "pending"), eq(students.accountStatus, "active"))).orderBy(asc(taskSubmissions.submittedAt));
 }
 

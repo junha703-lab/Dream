@@ -18,6 +18,7 @@ import { ActionForm } from "../_components/action-form.tsx";
 import { checkInAction, friendReviewAction, reflectionAction } from "../actions.ts";
 import { myReflections, peerQueue } from "@/lib/server/services/journey.ts";
 import { REFLECTION, weeklyQuestion } from "@/lib/odyssey/journey.ts";
+import { PhotoThumb } from "../_components/photo-thumb.tsx";
 import { TaskBoard } from "../_components/task-board.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -45,9 +46,9 @@ export default async function TodayPage() {
     // 오늘 더 할 수 없는 업무에는 이어받기를 권하지 않는다
     const from = offToday || todayCount >= DAILY.limit ? undefined : passed.find((p) => p.taskKey === t.key);
     return {
-      key: t.key, icon: t.icon, title: t.title, description: t.description, proofMode: t.proofMode, required: t.required, pair: t.pair, today: todayStatus.get(t.key) ?? null,
+      key: t.key, icon: t.icon, title: t.title, description: t.description, proofMode: t.proofMode, required: t.required, pair: t.pair, today: student.tester ? null : todayStatus.get(t.key) ?? null,
       from: from ? { job: from.fromJob, title: from.fromTitle } : null,
-      blocked: offToday && t.weekday ? { short: `${"일월화수목금토"[t.weekday]}요일에 해요`, long: `이 업무는 ${"일월화수목금토"[t.weekday]}요일에만 해요.` }
+      blocked: student.tester ? null : offToday && t.weekday ? { short: `${"일월화수목금토"[t.weekday]}요일에 해요`, long: `이 업무는 ${"일월화수목금토"[t.weekday]}요일에만 해요.` }
         : todayCount >= DAILY.limit ? { short: "오늘은 끝!", long: `오늘 ${DAILY.limit}가지를 모두 기록했어요. 내일 또 만나요!` }
         : first && first.key !== t.key && !todayStatus.has(first.key) ? { short: "기본 업무 다음에", long: `‘${first.title}’를 먼저 기록해 주세요. 매일 하는 기본 업무예요.` } : null,
     };
@@ -56,7 +57,7 @@ export default async function TodayPage() {
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
     voyage.phase === "finished" ? "항해가 끝났어요. 수고했어요!" :
-    voyage.weekend ? "오늘은 주말 정박일이에요. 업무는 학교에 오는 날 기록해요." : undefined;
+    voyage.weekend && !student.tester ? "오늘은 주말 정박일이에요. 업무는 학교에 오는 날 기록해요." : undefined;
   const seat = seatInfo?.mine ?? null;
   const nextGoals = menuFor(open, progress).filter((m) => m.state === "next");
   const roomGoal = ECONOMY.myRoomSavingGoal;
@@ -191,7 +192,7 @@ export default async function TodayPage() {
           {requests.map((r) => (
             <ActionForm key={r.id} action={friendReviewAction} className="task-item stack">
               <input type="hidden" name="submissionId" value={r.id} />
-              <div><strong>{r.name} · {r.title}</strong><p>{r.summary}</p></div>
+              <div className="record-row">{r.photoId ? <PhotoThumb id={r.photoId} large /> : null}<div><strong>{r.name} · {r.title}</strong><p>{r.summary}</p></div></div>
               <div className="row">
                 <button className="btn btn--small" name="decision" value="confirm">맞아요, 확인하기</button>
                 <input className="input" name="feedback" maxLength={100} placeholder="다시 할 점 (돌려보낼 때)" aria-label="다시 할 점" style={{ maxWidth: 240 }} />
@@ -213,7 +214,8 @@ export default async function TodayPage() {
             <div className="submission-list">
               {subs.map((s) => (
                 <div key={s.id} className={`submission submission--${s.status}`}>
-                  <div><strong>{s.title}</strong><p className="muted">{dayLabel(s.day)} · {s.summary}</p>{s.feedback ? <p className="feedback">💬 {s.feedback}</p> : null}</div>
+                  {s.photoId ? <PhotoThumb id={s.photoId} /> : null}
+                  <div style={{ flex: 1 }}><strong>{s.title}</strong><p className="muted">{dayLabel(s.day)} · {s.summary}</p>{s.feedback ? <p className="feedback">💬 {s.feedback}</p> : null}</div>
                   <span className={`pill ${STATUS[s.status]?.tone ?? ""}`}>{s.status === "pending" && s.friendName ? `${s.friendName} 확인 기다림` : STATUS[s.status]?.label ?? s.status}</span>
                 </div>
               ))}

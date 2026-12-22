@@ -6,6 +6,7 @@ import { reviewAction, reviewApplicationAction } from "../../actions.ts";
 import { recentFriendReviews } from "@/lib/server/services/journey.ts";
 import { pendingApplications } from "@/lib/server/services/life.ts";
 import { won } from "@/lib/odyssey/config.ts";
+import { PhotoThumb } from "../../_components/photo-thumb.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 
 export default async function ReviewPage() {
@@ -25,7 +26,7 @@ export default async function ReviewPage() {
               <input type="checkbox" name="submissionId" value={item.id} defaultChecked={!item.friendName} aria-label={`${item.studentName} ${item.title} 고르기`} />
               <div>
                 <strong>{item.studentNumber}. {item.studentName} · {item.title}</strong> <span className="pill pill--gray">{dayLabel(item.day)}</span>{item.friendName ? <> <span className="pill pill--sun">{item.friendName} 학생의 확인 기다림</span></> : null}
-                <p>{item.summary}</p>
+                <div className="record-row">{item.photoId ? <PhotoThumb id={item.photoId} large /> : null}<p>{item.summary}</p></div>
                 <p className="muted">{PROOF_MODE_LABEL[item.proofMode]}{item.evidenceUrl ? <> · <a href={item.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></> : null}</p>
               </div>
             </div>
@@ -52,7 +53,7 @@ export default async function ReviewPage() {
               <input type="checkbox" name="applicationId" value={app.id} defaultChecked aria-label={`${app.studentName} ${app.title} 고르기`} />
               <div>
                 <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}</strong> <span className="pill pill--gray">{dayLabel(app.day)}</span> <span className="money">{won(app.reward)}</span>
-                <p>{app.summary}</p>
+                <div className="record-row">{app.photoId ? <PhotoThumb id={app.photoId} large /> : null}<p>{app.summary}</p></div>
                 {app.evidenceUrl ? <p className="muted"><a href={app.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></p> : null}
               </div>
             </div>

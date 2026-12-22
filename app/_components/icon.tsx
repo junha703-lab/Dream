@@ -18,6 +18,8 @@ const P: Record<string, ReactNode> = {
   sofa: <><path d="M6 10V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" /><path d="M4 11a2 2 0 0 1 2 2v1h12v-1a2 2 0 1 1 2 2v3H4v-3a2 2 0 0 1 0-4Z" /><path d="M6 18v2M18 18v2" /></>,
   book: <><path d="M5 4.5h10.5A3.5 3.5 0 0 1 19 8v11.5H8.5A3.5 3.5 0 0 1 5 16z" /><path d="M5 16a3 3 0 0 1 3-3h11" /><path d="M9 8h6" /></>,
   receipt: <><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
+  photo: <><rect x="3.5" y="4.5" width="17" height="15" rx="3" /><circle cx="8.8" cy="9.6" r="1.6" /><path d="m4.5 17 4.8-4.6 3.4 3 3-2.6 4.3 3.9" /></>,
+  camera: <><path d="M4 8.5A2 2 0 0 1 6 6.5h2l1.4-2h5.2l1.4 2h2a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" /><circle cx="12" cy="12.6" r="3.6" /></>,
   check: <><path d="m5 12.5 4.5 4.5L19 7.5" /></>,
   pencil: <><path d="M15.5 4.5 19.5 8.5 9 19H5v-4z" /><path d="m13 7 4 4" /></>,
   bulb: <><path d="M9 17.5h6" /><path d="M10 20.5h4" /><path d="M8.5 14.5C6.9 13.4 6 11.7 6 9.8a6 6 0 0 1 12 0c0 1.9-.9 3.6-2.5 4.7V15H8.5z" /></>,

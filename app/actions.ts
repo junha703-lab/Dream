@@ -25,6 +25,7 @@ import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
 import { sendPostings } from "@/lib/server/services/drafts.ts";
+import { deletePhoto } from "@/lib/server/services/photos.ts";
 import { swapTask } from "@/lib/server/services/tasks.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { growthStage, heroLevel, heroXp } from "@/lib/odyssey/hero.ts";
@@ -96,10 +97,24 @@ export async function finishOnboardingAction(): Promise<void> {
   redirect("/s");
 }
 
+/** 기록에 붙인 사진 파일. 없으면 null */
+async function photoOf(form: FormData): Promise<Uint8Array | null> {
+  const file = form.get("photo");
+  return file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
+}
+
+export async function deletePhotoAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await deletePhoto(db, teacher.classId, text(form, "photoId"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: "사진을 지웠어요." };
+}
+
 export async function submitTaskAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, student, today } = await requireStudent("app");
   const friend = text(form, "friendId") === "teacher" ? "" : text(form, "friendId");
-  const result = await submitTask(db, student.id, { taskKey: text(form, "taskKey"), summary: text(form, "summary"), evidenceUrl: text(form, "evidenceUrl"), friendId: friend }, today);
+  const result = await submitTask(db, student.id, { taskKey: text(form, "taskKey"), summary: text(form, "summary"), photo: await photoOf(form), friendId: friend }, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true, message: friend ? "기록했어요! 친구가 확인하면 완료돼요." : "기록했어요! 선생님이 확인하면 완료돼요." };
@@ -372,7 +387,7 @@ export async function postingAction(_prev: FormState, form: FormData): Promise<F
   const op = text(form, "op");
   const result = op === "apply" ? await applyPosting(db, student.id, text(form, "postingId"), today)
     : op === "cancel" ? await cancelApplication(db, student.id, text(form, "applicationId"))
-    : op === "submit" ? await submitApplication(db, student.id, text(form, "applicationId"), { summary: text(form, "summary"), evidenceUrl: text(form, "evidenceUrl") }, today)
+    : op === "submit" ? await submitApplication(db, student.id, text(form, "applicationId"), { summary: text(form, "summary"), photo: await photoOf(form) }, today)
     : { ok: false as const, message: "지원하지 않는 요청이에요." };
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");

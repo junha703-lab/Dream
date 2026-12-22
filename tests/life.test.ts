@@ -151,7 +151,7 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   const [pending] = await pendingApplications(db, classId);
   assert.ok((await reviewApplication(db, teacher, pending.id, "return", "사진을 붙여 주세요", day(12))).ok);
   assert.equal((await jobBoard(db, b, classId)).mine[0].application?.status, "working", "돌려보내면 다시 수행 중");
-  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터 사진을 붙였어요", evidenceUrl: "https://example.com/p.jpg" }, day(12))).ok);
+  assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터 사진을 붙였어요" }, day(12))).ok);
   const cashBefore = (await getStudent(db, b))!.cash;
   const [again] = await pendingApplications(db, classId);
   assert.ok((await reviewApplication(db, teacher, again.id, "confirm", "", day(12))).ok);

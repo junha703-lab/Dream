@@ -26,7 +26,7 @@ export const JOBS: JobSeed[] = [
 ];
 
 export const PROOF_MODE_LABEL: Record<string, string> = {
-  act: "한 일", photo: "결과물 사진 또는 링크", result: "만든 결과물 설명", peer: "도움받은 친구 이름", checklist: "점검한 내용", system: "기록 확인",
+  act: "한 일", photo: "결과물 사진", result: "만든 결과물 설명", peer: "도움받은 친구 이름", checklist: "점검한 내용", system: "기록 확인",
 };
 
 export async function ensureCatalog(db: Db): Promise<void> {

@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentBadges, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentBadges, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements, workPhotos } from "../db/schema.ts";
 import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney, refillTester } from "./money.ts";
@@ -207,8 +207,8 @@ export type RosterRow = Awaited<ReturnType<typeof roster>>[number];
 /** 확인을 기다리는 업무. 친구에게 부탁한 업무도 선생님이 대신 확인할 수 있다 */
 export async function pendingSubmissions(db: Db, classId: string) {
   const friend = alias(students, "friend");
-  return db.select({ id: taskSubmissions.id, studentName: students.displayName, studentNumber: students.studentNumber, title: basicJobTasks.title, proofMode: basicJobTasks.proofMode, summary: taskSubmissions.summary, evidenceUrl: taskSubmissions.evidenceUrl, day: taskSubmissions.day, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName })
-    .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
+  return db.select({ id: taskSubmissions.id, studentName: students.displayName, studentNumber: students.studentNumber, title: basicJobTasks.title, proofMode: basicJobTasks.proofMode, summary: taskSubmissions.summary, evidenceUrl: taskSubmissions.evidenceUrl, photoId: workPhotos.id, day: taskSubmissions.day, submittedAt: taskSubmissions.submittedAt, friendName: friend.displayName })
+    .from(taskSubmissions).leftJoin(workPhotos, eq(workPhotos.submissionId, taskSubmissions.id)).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
     .leftJoin(friend, eq(friend.id, taskSubmissions.verifierStudentId))
     .where(and(eq(students.classId, classId), eq(taskSubmissions.status, "pending"))).orderBy(asc(taskSubmissions.submittedAt));
 }

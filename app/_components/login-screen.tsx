@@ -26,10 +26,17 @@ export function LoginScreen() {
       <SeaScene />
       <div className="sea-content">
         <section className="brand-block">
-          <span className="brand-ko">⛵ 미래탐험대</span>
-          <h1>FUTURE<br />ODYSSEY</h1>
-          <p>교실에서 시작하는 나의 미래 항해</p>
-          <p className="tagline">다양한 일을 경험하며 나의 가능성을 발견해요</p>
+          <h1 className="dusk-logo">
+            <span className="sr-only">FUTURE ODYSSEY 미래탐험대</span>
+            <svg viewBox="0 0 520 226" aria-hidden="true">
+              <g transform="skewX(-10) translate(38 0)" fontFamily="'Arial Black', 'Segoe UI Black', 'Avenir Next', 'Helvetica Neue', Pretendard, sans-serif" fontWeight="900" fontSize="96" stroke="#2d1046" strokeWidth="16" strokeLinejoin="round" paintOrder="stroke">
+                <text x="0" y="88" fill="#ffffff" textLength="356" lengthAdjust="spacingAndGlyphs">FUTURE</text>
+                <text x="0" y="194" fill="#ffd23f" textLength="450" lengthAdjust="spacingAndGlyphs">ODYSSEY</text>
+              </g>
+              <path d="M34 104 H470 L506 109 L470 114 H32Z" fill="#ff5f7a" stroke="#2d1046" strokeWidth="6" paintOrder="stroke" />
+            </svg>
+          </h1>
+          <p className="dusk-sub"><b>미래탐험대</b> 교실에서 시작하는 나의 미래 항해</p>
         </section>
         <form className="login-card" action={formAction}>
           <h2>{role === "student" ? "나의 미래 항해 시작" : "선생님 입장"}</h2>
@@ -45,7 +52,7 @@ export function LoginScreen() {
             <input className="input pin-input" name="pin" type="password" inputMode="numeric" pattern={role === "student" ? "[0-9]{4}" : "[0-9]{4,8}"} maxLength={role === "student" ? 4 : 8} autoComplete="off" required placeholder="••••" />
           </label>
           {state.ok === false && state.message ? <p className="notice notice--error" role="alert">{state.message}</p> : null}
-          <button className="btn btn--wide" type="submit" disabled={pending || sailing}>{pending ? "확인하는 중…" : sailing ? "출항!" : "항해 시작 →"}</button>
+          <button className="btn btn--wide dusk-go" type="submit" disabled={pending || sailing}>{pending ? "확인하는 중…" : sailing ? "출항!" : "항해 시작 →"}</button>
           <p className="login-help">{role === "student" ? "🎫 선생님이 준 입장권에 학급코드와 첫 비밀번호가 있어요." : "계정 정보는 학급 관리자에게 확인하세요."}</p>
         </form>
       </div>

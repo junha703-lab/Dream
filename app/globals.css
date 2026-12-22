@@ -104,43 +104,35 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .big-number { font-size: 38px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 /* ── 로그인: 바다 ─────────────────────────── */
-.sea-page { position: relative; min-height: 100svh; overflow: hidden; background: linear-gradient(180deg, #bfe6f7 0%, #e3f5fb 46%, #c4ecef 58%); display: grid; }
-.sea-scene { position: absolute; inset: 0; pointer-events: none; }
-.sea-scene svg.wave { position: absolute; left: 0; width: 106%; }
-.sun-disc { position: absolute; top: 9%; right: 14%; width: 90px; height: 90px; border-radius: 50%; background: radial-gradient(circle, #fff6d8 0%, #ffe3a3 60%, rgba(255, 227, 163, 0) 72%); }
-.cloud { position: absolute; height: 26px; border-radius: 99px; background: rgba(255, 255, 255, .9); animation: cloud-drift 90s linear infinite; }
-.cloud::before, .cloud::after { content: ""; position: absolute; background: inherit; border-radius: 50%; }
-.cloud::before { width: 44%; height: 170%; left: 16%; bottom: 20%; }
-.cloud::after { width: 30%; height: 130%; right: 18%; bottom: 25%; }
-.cloud--a { top: 12%; left: 8%; width: 120px; }
-.cloud--b { top: 22%; left: 52%; width: 90px; animation-duration: 120s; animation-delay: -40s; opacity: .8; }
-.cloud--c { top: 7%; left: 74%; width: 70px; animation-duration: 140s; animation-delay: -80s; opacity: .7; }
-.island { position: absolute; bottom: 30%; left: 7%; width: 140px; height: 40px; }
-.lighthouse { position: absolute; bottom: calc(30% + 22px); left: calc(7% + 86px); width: 14px; height: 46px; background: repeating-linear-gradient(180deg, #fff 0 9px, var(--coral) 9px 18px); border-radius: 4px 4px 2px 2px; }
-.lighthouse::before { content: ""; position: absolute; top: -10px; left: -3px; width: 20px; height: 10px; background: var(--ink-soft); border-radius: 10px 10px 0 0; }
-.wave { bottom: 0; height: 44%; }
-.wave--back { animation: wave-sway 14s ease-in-out infinite alternate; }
-.wave--mid { animation: wave-sway 11s ease-in-out infinite alternate-reverse; height: 36%; }
-.wave--front { animation: wave-sway 9s ease-in-out infinite alternate; height: 26%; }
-.boat { position: absolute; bottom: 19%; left: 22%; width: 120px; height: 110px; transition: left 1.1s cubic-bezier(.45, 0, .2, 1), bottom 1.1s cubic-bezier(.45, 0, .2, 1), transform 1.1s; }
-.boat svg { width: 100%; height: 100%; animation: boat-float 5s ease-in-out infinite; transform-origin: 50% 90%; }
-.sea-page.is-sailing .boat { left: 92%; bottom: 40%; transform: scale(.5); }
-.sea-page.is-sailing .wave--front { animation-duration: 2.5s; }
+.sea-page { position: relative; min-height: 100svh; overflow: hidden; background: #7c3384; display: grid; }
+.sea-scene { position: absolute; inset: 0; pointer-events: none; transition: transform 1.1s cubic-bezier(.5, 0, .2, 1); transform-origin: 40% 62%; }
+.sea-scene > svg { position: absolute; }
+.dusk-back { inset: 0; width: 100%; height: 100%; }
+.dusk-crew { left: 1%; bottom: -3%; width: min(60vw, 112svh); height: 72%; overflow: visible; filter: drop-shadow(2px -3px 0 #ffd489) drop-shadow(-2px 0 0 #ff9a6a); }
+.dusk-shade { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 44% at 18% 8%, rgba(45, 16, 70, .72), transparent), linear-gradient(180deg, transparent 26%, transparent 74%, rgba(45, 16, 70, .55)); }
+.dusk-spark { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #ffe09a; opacity: 0; animation: dusk-rise 7s linear infinite; }
+.dusk-cloud { animation: dusk-drift 50s ease-in-out infinite alternate; }
+.dusk-airship { transform: translate(770px, 168px); animation: dusk-fly 60s ease-in-out infinite alternate; }
+.dusk-glint { animation: dusk-glint 5s ease-in-out infinite alternate; }
+.dusk-swell { animation: dusk-drift 16s ease-in-out infinite alternate; }
+.crew-one, .crew-two, .crew-three { animation: crew-breathe 5s ease-in-out infinite; }
+.crew-two { animation-delay: -1.6s; }
+.crew-three { animation-delay: -3.1s; }
+.crew-glow { transform-box: fill-box; transform-origin: center; animation: crew-glow 2.8s ease-in-out infinite alternate; }
+.crew-hair, .crew-cape { transform-box: fill-box; transform-origin: 100% 40%; animation: crew-wind 3.6s ease-in-out infinite alternate; }
+.crew-cape { transform-origin: 60% 0; }
+.sea-page.is-sailing .sea-scene { transform: scale(1.35); }
 .sea-page.is-sailing .sea-content { opacity: 0; transform: translateY(-12px); }
-.sea-fade { position: fixed; inset: 0; background: var(--canvas); opacity: 0; pointer-events: none; transition: opacity .4s .75s; z-index: 5; }
+.sea-fade { position: fixed; inset: 0; background: linear-gradient(180deg, #ffd98f, var(--canvas) 60%); opacity: 0; pointer-events: none; transition: opacity .4s .75s; z-index: 5; }
 .sea-page.is-sailing .sea-fade { opacity: 1; }
 
 .sea-content { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr minmax(320px, 420px); gap: 40px; align-items: center; width: min(1080px, 100%); margin: auto; padding: 40px 28px; transition: opacity .45s .15s, transform .45s .15s; }
-.brand-ko { display: inline-block; margin-bottom: 8px; padding: 6px 14px; border-radius: 99px; background: rgba(255, 255, 255, .8); font-size: 17px; font-weight: 900; color: var(--sea-dark); }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; counter-reset: none; }
 .steps li { display: grid; justify-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--muted); text-align: center; position: relative; }
 .steps li b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e7eff2; color: var(--muted); font-size: 15px; }
 .steps li.done b { background: var(--leaf); color: #fff; }
 .steps li.now { color: var(--sea-dark); }
 .steps li.now b { background: var(--sea); color: #fff; box-shadow: 0 0 0 5px var(--sea-soft); }
-.brand-block h1 { font-size: clamp(34px, 5vw, 56px); font-weight: 900; letter-spacing: .06em; color: #0f4d5c; line-height: 1.1; }
-.brand-block p { margin-top: 12px; font-size: clamp(17px, 2vw, 21px); font-weight: 700; color: var(--ink-soft); }
-.brand-block .tagline { margin-top: 6px; font-size: 15px; font-weight: 500; color: var(--muted); }
 .login-card { background: rgba(255, 255, 255, .97); border-radius: 26px; padding: 28px; box-shadow: 0 24px 60px rgba(15, 77, 92, .16); display: grid; gap: 14px; }
 .login-card h2 { font-size: 22px; }
 .role-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--sea-soft); border-radius: 14px; }
@@ -149,16 +141,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pin-input { letter-spacing: .5em; font-size: 22px; font-variant-numeric: tabular-nums; }
 .login-help { font-size: 13px; color: var(--muted); text-align: center; }
 
-@keyframes wave-sway { from { transform: translateX(-5%); } to { transform: translateX(0%); } }
-@keyframes boat-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-7px) rotate(2deg); } }
-@keyframes cloud-drift { from { transform: translateX(-30vw); } to { transform: translateX(110vw); } }
 
 @media (max-width: 860px) {
   .sea-content { grid-template-columns: 1fr; gap: 18px; padding: 28px 18px 120px; align-content: start; }
   .brand-block { text-align: center; }
-  .brand-block p { margin-top: 6px; }
-  .island, .lighthouse, .cloud--c, .sun-disc { display: none; }
-  .boat { width: 84px; height: 78px; bottom: 4%; left: 8%; }
 }
 
 /* ── PIN 설정·온보딩 ─────────────────────────── */
@@ -1376,3 +1362,42 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .draft input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
 .draft > span { display: grid; gap: 4px; }
 .draft:not(:has(input:checked)) { opacity: .55; }
+
+/* ── 로그인: 노을 항해(게임 시작 화면 느낌) ─────────────────────────── */
+@keyframes dusk-drift { from { transform: translateX(-14px); } to { transform: translateX(22px); } }
+@keyframes dusk-fly { from { transform: translate(790px, 176px); } to { transform: translate(690px, 150px); } }
+@keyframes dusk-glint { from { opacity: .7; } to { opacity: 1; } }
+@keyframes dusk-rise { 0% { transform: translate(0, 40px) scale(.5); opacity: 0; } 25% { opacity: .9; } 100% { transform: translate(46px, -190px) scale(1); opacity: 0; } }
+@keyframes crew-breathe { 50% { transform: translateY(-5px); } }
+@keyframes crew-glow { from { transform: scale(.86); opacity: .75; } to { transform: scale(1.08); opacity: 1; } }
+@keyframes crew-wind { from { transform: rotate(-1.5deg); } to { transform: rotate(2.5deg) skewY(-1.5deg); } }
+.sea-content { width: min(1240px, 100%); min-height: 100svh; padding: 34px 36px; grid-template-columns: 1fr minmax(320px, 412px); }
+.brand-block { align-self: start; }
+.dusk-logo { width: min(500px, 40vw, 58svh); line-height: 0; }
+.dusk-logo svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 6px 0 rgba(32, 10, 52, .75)); }
+.sea-page .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dusk-sub { width: fit-content; margin-top: 4px; padding: 6px 16px; border-radius: 4px; transform: skewX(-10deg); background: #2d1046; color: #fff; font-size: 18px; font-weight: 800; }
+.dusk-sub b { margin-right: 6px; color: #ffd75e; font-weight: 900; }
+.sea-page .login-card { border: 1.5px solid rgba(255, 212, 137, .55); border-radius: 20px; background: linear-gradient(165deg, rgba(66, 28, 96, .93), rgba(38, 16, 66, .95)); box-shadow: 0 26px 60px rgba(35, 8, 60, .5); color: #fff; }
+.sea-page .login-card h2 { color: #fff; font-weight: 900; }
+.sea-page .login-card label > span { color: #ffe3bd; }
+.sea-page .login-card .input { border: 2px solid transparent; background: #fff; color: #2d1046; }
+.sea-page .login-card .input:focus { border-color: #ffc93d; box-shadow: 0 0 0 4px rgba(255, 201, 61, .35); }
+.sea-page .role-switch { background: rgba(255, 255, 255, .13); }
+.sea-page .role-switch button { color: #f6ddea; }
+.sea-page .role-switch button[aria-pressed="true"] { background: #fff; color: #5a1f63; }
+.sea-page .login-help { color: #ecd3e6; }
+.dusk-go.btn, .dusk-go.btn:hover:not(:disabled) { background: linear-gradient(100deg, #ffd75e, #ff9a3c); color: #3a1450; box-shadow: 0 4px 0 #b8421f; font-weight: 900; }
+.dusk-go.btn:hover:not(:disabled) { filter: brightness(1.06); }
+@media (max-width: 860px) {
+  .sea-content { grid-template-columns: minmax(0, 440px); justify-content: center; align-content: start; gap: 0; padding: 18px 16px 28px; }
+  .brand-block { display: grid; justify-items: center; }
+  .dusk-logo { width: min(270px, 70vw); }
+  .dusk-sub { font-size: 14px; }
+  /* 세로 화면에서는 해가 가운데 오게 */
+  .dusk-back { width: calc(100% + 35.6svh); }
+  .dusk-shade { background: linear-gradient(180deg, rgba(45, 16, 70, .75), transparent 30%, transparent 74%, rgba(45, 16, 70, .55)); }
+  .dusk-crew { left: 50%; top: 150px; bottom: auto; width: min(620px, 128vw); height: auto; margin-left: calc(min(620px, 128vw) / -2); }
+  .sea-page .login-card { margin-top: clamp(132px, 38vw, 250px); padding: 20px; gap: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .sea-scene, .sea-scene * { animation: none !important; transition: none !important; } }

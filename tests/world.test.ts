@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { eq } from "drizzle-orm";
-import { ROOM_ITEMS, ROOM_SLOTS, checkDonation, checkEquip, checkGoal, goalReached, nextRoomItem, roomLook } from "../lib/odyssey/world.ts";
+import { ROOM_ITEMS, ROOM_SLOTS, checkDonation, checkEquip, checkGoal, goalReached, nextRoomItems, roomLook } from "../lib/odyssey/world.ts";
 import { ECONOMY } from "../lib/odyssey/config.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
 import { openPglite } from "../lib/server/db/client.ts";
@@ -22,9 +22,9 @@ test("마이룸 소품: 저축 기준, 자리마다 하나, 기본 소품으로 
   assert.deepEqual(basic, { wall: "wall_basic", floor: "floor_basic", desk: "desk_basic", chair: "stool_basic" });
   assert.equal(roomLook([{ slot: "floor", itemKey: "rug" }]).floor, "rug");
   assert.deepEqual(roomLook([{ slot: "wall", itemKey: "rug" }, { slot: "decor", itemKey: "없는것" }]), basic, "맞지 않는 값은 무시");
-  assert.equal(nextRoomItem(0)?.key, "plant");
-  assert.equal(nextRoomItem(ECONOMY.myRoomSavingGoal)?.key, "rug", "마이룸이 열린 뒤에도 다음 목표가 남아 있음");
-  assert.equal(nextRoomItem(5000), null);
+  assert.ok(nextRoomItems(0).length >= 5 && nextRoomItems(0).every((i) => i.required === ECONOMY.myRoomSavingGoal), "마이룸이 열리는 날 여러 소품이 함께 열림");
+  assert.deepEqual(nextRoomItems(ECONOMY.myRoomSavingGoal).map((i) => i.key), ["bookshelf", "ball", "light_bulbs"], "마이룸이 열린 뒤에도 다음 목표가 남아 있음");
+  assert.deepEqual(nextRoomItems(2500), [], "2,500꿈이면 모두 열림");
   assert.ok(ROOM_ITEMS.every((i) => i.slot in ROOM_SLOTS));
   assert.equal(new Set(ROOM_ITEMS.map((i) => i.key)).size, ROOM_ITEMS.length);
 });
@@ -63,7 +63,7 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await updateAvatar(db, a, { hair: "bob", background: "sky" }, 1)).ok, "캐릭터 꾸미기는 첫날부터");
   await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
-  assert.ok((await saveMoney(db, a, 3900, day(3))).ok);
+  assert.ok((await saveMoney(db, a, 2400, day(3))).ok);
   assert.ok(openFeatures(await unlockRows(db, a)).has("my_room"));
 
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok);
@@ -74,12 +74,12 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await toggleRoomItem(db, a, "digital_desk")).ok);
   assert.ok((await toggleRoomItem(db, a, "desk_basic")).ok);
   assert.equal((await myRoom(db, a)).look.desk, "desk_basic");
-  assert.equal((await toggleRoomItem(db, a, "wall_nature")).ok, false, "4,000꿈 전");
+  assert.equal((await toggleRoomItem(db, a, "wall_brick")).ok, false, "2,500꿈 전");
 
   assert.ok((await toggleRoomItem(db, a, "rug")).ok);
-  assert.ok((await withdrawMoney(db, a, 3400)).ok);
+  assert.ok((await withdrawMoney(db, a, 2000)).ok);
   const after = await myRoom(db, a);
-  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 3900);
+  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 2400);
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok, "이미 열린 소품은 계속 쓸 수 있음");
   assert.deepEqual((await myRoom(db, b)).look, roomLook([]), "다른 학생 방은 그대로");
 

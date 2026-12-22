@@ -1273,3 +1273,15 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .event-card em { font-style: normal; font-weight: 700; }
 .event-card > b { padding: 10px 16px; border-radius: 14px; background: #fff; white-space: nowrap; }
 @media (max-width: 520px) { .event-card { grid-template-columns: auto 1fr; } .event-card > b { grid-column: 1 / -1; text-align: center; } }
+
+/* 마이룸 소품 고르기 */
+.room-slot { grid-template-columns: 1fr; }
+.room-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.room-items form { display: grid; min-width: 0; }
+.room-item { display: grid; gap: 2px; justify-items: center; width: 100%; padding: 8px 8px 10px; border: 2px solid var(--line); border-radius: 16px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+.room-item:hover:not(:disabled) { border-color: var(--sea); }
+.room-item--on { border-color: var(--sea); background: var(--sea-soft); }
+.room-item:disabled { cursor: default; background: #f6f8f9; }
+.room-item:disabled .room-thumb { filter: grayscale(.85); opacity: .5; }
+.room-thumb { display: block; width: 100%; height: 86px; border-radius: 10px; background: #f3f6f8; }
+.room-item b { font-size: 14px; } .room-item small { font-size: 12px; font-weight: 700; color: var(--muted); }

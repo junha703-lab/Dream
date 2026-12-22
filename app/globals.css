@@ -1245,3 +1245,9 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .avatar-option:disabled .avatar { filter: grayscale(.7); opacity: .5; }
 .avatar-lock { position: absolute; inset: 0; display: grid; place-items: center; font-size: 24px; }
 .gear-opens { margin-top: 2px; line-height: 1.35; }
+
+/* 연습용 날짜 막대(개발 서버에서만 보임) */
+.practice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 14px; background: #fff4cc; border-bottom: 2px solid #f0cf6a; font-size: 14px; color: #5a4300; }
+.practice-bar b { margin-right: 6px; }
+.practice-bar button { min-height: 34px; padding: 0 12px; border-radius: 99px; border: 1.5px solid #e2bd4e; background: #fff; font-weight: 800; color: #5a4300; cursor: pointer; }
+.practice-bar button[aria-pressed="true"] { background: #5a4300; color: #fff; }

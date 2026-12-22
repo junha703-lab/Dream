@@ -8,15 +8,22 @@ import { getStudent, type StudentRow } from "./services/student.ts";
 import { getTeacher, type TeacherRow } from "./services/teacher.ts";
 import { syncProgress } from "./services/progress.ts";
 import { schoolDate, voyageDay, type VoyageDay } from "../odyssey/calendar.ts";
+import { practiceDate } from "./practice-clock.ts";
 import { requirementFor, type ProgressSnapshot } from "../odyssey/unlocks.ts";
 import type { FeatureKey } from "../odyssey/config.ts";
 
 export const SESSION_COOKIE = "fo_session";
 
-/** 오늘(한국 날짜). 개발 중에는 ODYSSEY_TODAY로 날짜를 바꿔 시험할 수 있다. */
+/** 오늘(한국 날짜). 개발 중에는 연습용 날짜 막대나 ODYSSEY_TODAY로 날짜를 바꿔 시험할 수 있다. */
 export function today(): string {
-  const forced = process.env.NODE_ENV !== "production" ? process.env.ODYSSEY_TODAY : undefined;
+  const forced = process.env.NODE_ENV !== "production" ? practiceDate() ?? process.env.ODYSSEY_TODAY : undefined;
   return forced && /^\d{4}-\d{2}-\d{2}$/.test(forced) ? forced : schoolDate();
+}
+
+/** 출석처럼 시각까지 보는 규칙에 쓰는 '지금'. 연습용 날짜를 정했으면 그날 아침 9시로 본다 */
+export function schoolNow(): Date {
+  const forced = practiceDate();
+  return forced ? new Date(`${forced}T09:00:00+09:00`) : new Date();
 }
 
 export async function setSessionCookie(token: string): Promise<void> {

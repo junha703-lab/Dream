@@ -15,6 +15,7 @@ import { logoutAction } from "../actions.ts";
 import { StudentBottomNav, StudentGroupTabs, StudentMain, StudentSideNav, type NavItem } from "../_components/student-nav.tsx";
 import { UnlockCelebration, type Celebration } from "../_components/unlock-celebration.tsx";
 import { Icon } from "../_components/icon.tsx";
+import { PracticeBar } from "../_components/practice-bar.tsx";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const streak = attended ? attendanceStreak(attended, voyage.date, addDays(voyage.date, 1 - voyage.rawDay)) : 0;
   return (
+    <>
+    <PracticeBar voyage={voyage} />
     <div className="app-shell">
       <aside className="side-nav">
         <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>
@@ -88,5 +91,6 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}
       <UnlockCelebration key={unseen.map((u) => u.key).join()} unlocks={unseen} badges={newBadges} />
     </div>
+    </>
   );
 }

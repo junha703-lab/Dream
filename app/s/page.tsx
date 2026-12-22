@@ -1,4 +1,4 @@
-import { studentGate } from "@/lib/server/session.ts";
+import { schoolNow, studentGate } from "@/lib/server/session.ts";
 import { pageAttendedDates, pageHasGames, pageHeroSheet } from "@/lib/server/page-data.ts";
 import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { weekPath } from "@/lib/odyssey/streak.ts";
@@ -30,7 +30,7 @@ export default async function TodayPage() {
   const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames] = await Promise.all([
     tasksForJob(db, student.jobCode), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
     pageHeroSheet(db, student.id, stage, progress), open.has("housing") ? seatMap(db, student.id, student.classId) : null,
-    attendanceToday(db, student.id, student.classId), pageAttendedDates(db, student.id), pageHasGames(db, student.classId),
+    attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId),
   ]);
   const friends = tasks.some((t) => t.proofMode === "peer") ? mates : [];
   const thought = reflections.find((r) => r.week === voyage.week)?.body ?? "";

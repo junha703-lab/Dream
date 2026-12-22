@@ -17,7 +17,7 @@ function findMigrations(): string {
   return candidates.find((dir): dir is string => Boolean(dir && existsSync(path.join(dir, "meta", "_journal.json")))) ?? path.join(process.cwd(), "drizzle");
 }
 const MIGRATIONS = findMigrations();
-const PROJECT_ROOT = path.dirname(MIGRATIONS);
+export const PROJECT_ROOT = path.dirname(MIGRATIONS);
 
 async function connectPostgres(url: string): Promise<Db> {
   const { default: postgres } = await import("postgres");

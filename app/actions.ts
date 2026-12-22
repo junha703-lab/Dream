@@ -13,7 +13,7 @@ import {
   bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
 } from "@/lib/server/services/teacher.ts";
-import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie, studentGate } from "@/lib/server/session.ts";
+import { clearSessionCookie, requireStudent, requireTeacher, schoolNow, sessionToken, setSessionCookie, studentGate } from "@/lib/server/session.ts";
 import { parseRoster } from "@/lib/roster.ts";
 import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
@@ -306,7 +306,7 @@ export async function resolveFlagAction(form: FormData): Promise<void> {
 
 export async function checkInAction(): Promise<FormState> {
   const { db, student } = await requireStudent("app");
-  const result = await checkIn(db, student.id);
+  const result = await checkIn(db, student.id, schoolNow());
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true, message: `출석했어요! +${result.reward}꿈` };

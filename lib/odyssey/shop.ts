@@ -9,7 +9,7 @@ export const SHOP = {
   nameMax: 20,
   descriptionMax: 60,
   /** 선생님이 상품 그림으로 고를 수 있는 것. 앞의 네 개(art:…)는 직접 그린 그림 */
-  icons: ["art:choco", "art:candy", "art:jelly", "art:snack", "🍬", "🍭", "🍫", "🍪", "🍩", "🧁", "🍦", "🍡", "🥤", "🧃", "🍿", "🥨", "🍙", "🍓", "🎁", "✏️", "📒", "🎟️", "⭐", "🌙"],
+  icons: ["art:choco", "art:candy", "art:jelly", "art:snack", "🍬", "🍭", "🍫", "🍪", "🍩", "🧁", "🍦", "🍡", "🥤", "🧃", "🍿", "🥨", "🍙", "🍓", "🎁", "✏️", "📒", "🎟️", "⭐", "🌙", "🍱", "🎵", "🪑"],
 } as const;
 
 /** 직접 그린 그림과, 글자로 적을 때(지갑 기록·확인 창) 대신 쓰는 이모지 */
@@ -29,6 +29,13 @@ export const SHOP_PRESETS = [
   { key: "candy", name: "사탕", icon: "art:candy", description: "입 안에서 반짝이는 작은 별", price: 200, stock: 15, weeklyLimit: 1 },
   { key: "jelly", name: "젤리", icon: "art:jelly", description: "말랑말랑 달콤한 선물", price: 250, stock: 10, weeklyLimit: 1 },
   { key: "snack", name: "특식 과자", icon: "art:snack", description: "특별한 날의 바삭한 선물", price: 500, stock: 5, weeklyLimit: 1 },
+] as const;
+
+/** 돈이 들지 않는 이용권 빠른 선택. 하루 한 명씩 쓰도록 한 주 수량을 등교일 수 안으로 둔다. 쓰는 날 선생님이 교환권을 건넨 것으로 표시한다 */
+export const SHOP_TICKETS = [
+  { key: "lunch", name: "급식 1등 이용권", icon: "🍱", description: "하루 동안 급식 줄 맨 앞에 서요. 하루에 한 명만 써요", price: 300, stock: 5, weeklyLimit: 1 },
+  { key: "song", name: "노래 고르기 이용권", icon: "🎵", description: "쉬는 시간에 함께 들을 노래 한 곡을 골라요", price: 200, stock: 5, weeklyLimit: 1 },
+  { key: "chair", name: "선생님 의자 이용권", icon: "🪑", description: "하루 동안 선생님 의자에 앉아 공부해요", price: 400, stock: 2, weeklyLimit: 1 },
 ] as const;
 
 export const isArtIcon = (icon: string) => icon.startsWith("art:");

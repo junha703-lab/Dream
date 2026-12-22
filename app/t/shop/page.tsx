@@ -21,7 +21,7 @@ export default async function TeacherShopPage() {
         <div className="dream-hero-text">
           <span className="dream-eyebrow">✦ 꿈 상점 관리</span>
           <h1>간식은 주지 않고, 사게 해요</h1>
-          <p>학생은 공고 업무로 번 꿈으로 간식을 사고, 교환권을 보여 주면 선생님이 건네요. 누가 무엇을 샀는지는 선생님만 봐요.</p>
+          <p>학생은 공고 업무로 번 꿈으로 간식이나 이용권을 사고, 교환권을 보여 주면 선생님이 건네요. 누가 무엇을 샀는지는 선생님만 봐요.</p>
           <span className="dream-purse">진열 중 <b>{active.length}</b>개 · 건넬 교환권 <b>{board.waiting.length}</b>장</span>
         </div>
         <DreamBundle size={190} />
@@ -61,7 +61,7 @@ export default async function TeacherShopPage() {
 
       <div className="grid-2">
         <section className="card stack">
-          <div><span className="eyebrow">새 간식</span><h2>진열대에 올리기</h2><p className="muted">준비한 간식을 올리면 학생 메뉴에 꿈 상점이 생겨요. 모두 판매를 멈추면 다시 숨어요.</p></div>
+          <div><span className="eyebrow">새 상품</span><h2>진열대에 올리기</h2><p className="muted">간식이나 이용권을 올리면 학생 메뉴에 꿈 상점이 생겨요. 모두 판매를 멈추면 다시 숨어요.</p></div>
           <ItemForm item={{ name: "", icon: "art:choco", description: "", price: 300, stock: 10, weeklyLimit: 1 }} submit="진열하기" presets />
         </section>
         <section className="card stack">
@@ -70,6 +70,7 @@ export default async function TeacherShopPage() {
             <li>주급은 1,000꿈, 주거비는 400꿈이라 한 주에 쓸 수 있는 돈은 600꿈 정도예요.</li>
             <li>작은 간식 <b>200~300꿈</b>이면 ‘지금 살까, 모을까’를 진짜로 고민하게 돼요.</li>
             <li>특별한 간식은 <b>500꿈 이상</b>으로 두고 수량을 적게 해요.</li>
+            <li>급식 1등 같은 이용권은 돈이 들지 않아요. 하루 한 명씩 쓰게 수량은 <b>한 주 5장까지</b>로 두고, 쓰는 날 ‘건넸어요’를 눌러요.</li>
             <li>한 사람 한 주에 1개로 두면 돈이 많은 몇 명이 다 사 가는 일을 막아요.</li>
           </ul>
         </section>
@@ -96,7 +97,7 @@ export default async function TeacherShopPage() {
               </li>
             ))}
           </ul>
-        ) : <p className="muted">아직 진열한 간식이 없어요. 간식을 올리면 그때 학생 메뉴에 꿈 상점이 생겨요.</p>}
+        ) : <p className="muted">아직 진열한 상품이 없어요. 간식이나 이용권을 올리면 그때 학생 메뉴에 꿈 상점이 생겨요.</p>}
       </section>
 
       {board.done.length ? (

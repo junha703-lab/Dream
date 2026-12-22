@@ -1,8 +1,8 @@
 "use client";
-// 꿈 상점 상품 입력(교사). 새 간식은 위쪽 빠른 선택(초콜릿·사탕·젤리·특식 과자)을 누르면 그림·이름·설명·권장 가격이 채워진다.
+// 꿈 상점 상품 입력(교사). 새 간식은 위쪽 빠른 선택(초콜릿·사탕·젤리·특식 과자, 급식 1등 같은 이용권)을 누르면 그림·이름·설명·권장 가격이 채워진다.
 // 빠른 선택만으로는 진열되지 않고, 선생님이 "진열하기"를 눌러야 진열대에 생긴다.
 import { useActionState, useState } from "react";
-import { SHOP, SHOP_PRESETS } from "@/lib/odyssey/shop.ts";
+import { SHOP, SHOP_PRESETS, SHOP_TICKETS } from "@/lib/odyssey/shop.ts";
 import { ShopIcon } from "../../_components/shop-icon.tsx";
 import { saveShopItemAction, type FormState } from "../../actions.ts";
 
@@ -25,8 +25,9 @@ export function ItemForm({ item, submit, presets = false }: { item: ItemDefaults
       {presets ? (
         <div className="preset-pick" role="group" aria-label="빠른 선택">
           <span className="preset-title">빠른 선택 <small className="muted">누르면 아래 칸이 채워져요</small></span>
-          <div className="preset-row">
-            {SHOP_PRESETS.map((p) => (
+          {([["간식", SHOP_PRESETS], ["이용권", SHOP_TICKETS]] as const).map(([label, list]) => (
+          <div key={label} className="preset-row" role="group" aria-label={label}>
+            {list.map((p) => (
               <button key={p.key} type="button" className={`preset-card${picked === p.key ? " is-on" : ""}`} aria-pressed={picked === p.key}
                 onClick={() => { setV({ ...item, name: p.name, icon: p.icon, description: p.description, price: p.price, stock: p.stock, weeklyLimit: p.weeklyLimit }); setPicked(p.key); }}>
                 <span className="preset-art"><ShopIcon icon={p.icon} size={56} /></span>
@@ -35,6 +36,7 @@ export function ItemForm({ item, submit, presets = false }: { item: ItemDefaults
               </button>
             ))}
           </div>
+          ))}
         </div>
       ) : null}
       <fieldset className="icon-pick" disabled={pending}>

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite } from "../lib/server/db/client.ts";
 import { shopItems, transactions } from "../lib/server/db/schema.ts";
 import { addDays } from "../lib/odyssey/calendar.ts";
-import { afterBuyHint, checkBuy, checkItem, iconText, SHOP_PRESETS } from "../lib/odyssey/shop.ts";
+import { afterBuyHint, checkBuy, checkItem, iconText, SHOP_PRESETS, SHOP_TICKETS } from "../lib/odyssey/shop.ts";
 import { bulkCreateStudents, createClassWithTeacher, setFeature } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, getStudent } from "../lib/server/services/student.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
@@ -35,7 +35,10 @@ test("상품 확인과 살 수 있는지 판단", () => {
   assert.equal(checkItem({ ...item, icon: "art:jelly" }).ok, true, "직접 그린 그림도 고를 수 있음");
   assert.equal(iconText("art:jelly"), "🐻");
   assert.equal(iconText("🍩"), "🍩");
-  for (const p of SHOP_PRESETS) assert.ok(checkItem(p).ok, `빠른 선택 ${p.name}은 그대로 진열할 수 있음`);
+  for (const p of [...SHOP_PRESETS, ...SHOP_TICKETS]) {
+    const r = checkItem(p);
+    assert.ok(r.ok && r.item.icon === p.icon, `빠른 선택 ${p.name}은 그림까지 그대로 진열할 수 있음`);
+  }
   assert.match((checkBuy({ ...item, active: true }, 100, 0) as { message: string }).message, /200 모자라요/);
   assert.equal(checkBuy({ ...item, active: true, stock: 0 }, 1000, 0).ok, false);
   assert.equal(checkBuy({ ...item, active: true }, 1000, 1).ok, false, "한 주 1개");

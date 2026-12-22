@@ -41,7 +41,7 @@ export default async function ShopPage() {
         <div className="dream-hero-text">
           <span className="dream-eyebrow">✦ 밤하늘 꿈 상점 · {view.week}주차</span>
           <h1>꿈보따리 상점</h1>
-          <p>공고 업무로 모은 꿈을 간식으로 바꿔요.<br />지금 쓸까, 모아서 더 큰 꿈을 이룰까?</p>
+          <p>공고 업무로 모은 꿈을 간식이나 이용권으로 바꿔요.<br />지금 쓸까, 모아서 더 큰 꿈을 이룰까?</p>
           <span className="dream-purse">💰 내 꿈 <b>{n(student.cash)}</b></span>
         </div>
         <DreamBundle size={250} />
@@ -99,9 +99,9 @@ export default async function ShopPage() {
       <section className="dream-section dream-note">
         <h2 className="dream-title">🌙 꿈 상점 약속</h2>
         <ul>
-          <li>간식은 출석이나 1인1역처럼 <b>당연히 하는 일</b>로 받는 게 아니라, <b>더 해서 번 꿈</b>으로 사요.</li>
+          <li>간식과 이용권은 출석이나 1인1역처럼 <b>당연히 하는 일</b>로 받는 게 아니라, <b>더 해서 번 꿈</b>으로 사요.</li>
           <li>사고 나면 꿈이 줄어요. 자리 선점비({n(ECONOMY.seatClaimFee)}꿈)나 마이룸 저축 목표({n(ECONOMY.myRoomSavingGoal)}꿈)가 늦어질 수 있어요.</li>
-          <li>교환권은 선생님께 보여 주고 간식으로 바꿔요. 무엇을 샀는지는 나와 선생님만 알아요.</li>
+          <li>교환권은 선생님께 보여 주고 간식으로 바꾸거나, 이용권을 쓸 날을 정해요. 무엇을 샀는지는 나와 선생님만 알아요.</li>
         </ul>
       </section>
 

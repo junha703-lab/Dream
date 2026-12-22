@@ -1181,7 +1181,7 @@ a.quest:hover { background: #fafcfc; }
 .shop-orb .shop-art { filter: drop-shadow(0 4px 6px rgba(5, 8, 40, .5)); }
 .preset-pick { display: grid; gap: 8px; }
 .preset-title { font-size: 15px; font-weight: 800; }
-.preset-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.preset-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .preset-card {
   display: grid; justify-items: center; gap: 2px; padding: 12px 6px 10px; border-radius: 18px; cursor: pointer; font: inherit; color: #fff;
   background: radial-gradient(circle at 50% 30%, rgba(255, 216, 77, .22), transparent 60%), linear-gradient(180deg, #27318a, #1a2266);
@@ -1194,7 +1194,6 @@ a.quest:hover { background: #fafcfc; }
 .preset-card.is-on { border-color: #ffd84d; box-shadow: 0 4px 0 #c98f00, 0 0 0 3px rgba(255, 216, 77, .35); }
 .preset-card:focus-visible { outline: 3px solid var(--sea-line); outline-offset: 2px; }
 .preset-art { display: grid; place-items: center; width: 64px; height: 64px; }
-@media (max-width: 560px) { .preset-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .icon-pick:disabled, .shop-fields:disabled { opacity: .7; }
 fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 

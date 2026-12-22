@@ -21,7 +21,7 @@ export default async function SeatsPage() {
     <>
       <section className="card">
         <div className="card-title"><div><span className="eyebrow"><Icon name="home" size={16} /> 집·자리</span><h1 style={{ fontSize: 22 }}>교실 자리와 주거비</h1>
-          <p className="muted">학생은 첫 저축을 하면(빨라도 D8, 늦어도 D10) 집·자리 메뉴가 열려요. 자리가 있는 학생은 {ECONOMY.rentStartsWeek}주차 주급날부터 매주 주거비(세금)를 내요. 다른 자리로 옮기려면 신청하고, 주급날에 자리 선점비를 내고 옮겨요. 처음 앉히는 것은 선생님이 아래 표에서 무료로 해요.</p></div></div>
+          <p className="muted">학생은 첫 저축을 하면 바로(늦어도 2주차 화요일) 집·자리 메뉴가 열려요. 자리가 있는 학생은 {ECONOMY.rentStartsWeek}주차 주급날부터 매주 주거비(세금)를 내요. 다른 자리로 옮기려면 신청하고, 주급날에 자리 선점비를 내고 옮겨요. 처음 앉히는 것은 선생님이 아래 표에서 무료로 해요.</p></div></div>
         <div className="row">
           <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
           <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 학생이 신청해서 옮길 때 한 번</span>

@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentBadges, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
 import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
@@ -12,7 +12,7 @@ import { applySeatMoves, rentByStudent } from "./life.ts";
 import { endTimeouts } from "./conduct.ts";
 import { refreshGoal } from "./world.ts";
 import { isMonday, weekDates } from "../../odyssey/calendar.ts";
-import { ECONOMY, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
+import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
 import { FLAG_GROUPS, groupFlags } from "../../odyssey/flags.ts";
 
@@ -142,9 +142,20 @@ export async function setStageOverride(db: Db, classId: string, studentId: strin
   return { ok: true };
 }
 
-export async function changeStudentJob(db: Db, classId: string, studentId: string, jobCode: string | null): Promise<Result> {
+/** 새 직업 찾기 주간: 아직 직업을 바꾸지 않은 학생 */
+export async function notChangedJob(db: Db, classId: string): Promise<string[]> {
+  const rows = await db.select({ name: students.displayName, key: studentBadges.badgeKey }).from(students)
+    .leftJoin(studentBadges, and(eq(studentBadges.studentId, students.id), eq(studentBadges.badgeKey, "new_job")))
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+  return rows.filter((r) => !r.key).map((r) => r.name);
+}
+
+export async function changeStudentJob(db: Db, classId: string, studentId: string, jobCode: string | null, day = 0): Promise<Result> {
   if (!(await ownStudent(db, classId, studentId))) return { ok: false, message: "우리 반 학생이 아니에요." };
   if (jobCode) { const [job] = await db.select().from(jobs).where(eq(jobs.code, jobCode)); if (!job) return { ok: false, message: "직업을 확인해 주세요." }; }
+  const [before] = await db.select({ jobCode: students.jobCode }).from(students).where(eq(students.id, studentId));
+  // 새 직업 찾기 주부터는 선생님이 바꿔 준 학생도 '새로운 출발' 배지를 받는다
+  if (jobCode && before?.jobCode && before.jobCode !== jobCode && day > (JOB_CHANGE_WEEK - 1) * 7) await db.insert(studentBadges).values({ studentId, badgeKey: "new_job", day }).onConflictDoNothing();
   // 직업을 비우면 다음 접속 때 직업 고르기(/welcome)부터 다시 한다
   await db.update(students).set({ jobCode, ...(jobCode ? {} : { onboarded: false }), updatedAt: new Date() }).where(eq(students.id, studentId));
   return { ok: true };

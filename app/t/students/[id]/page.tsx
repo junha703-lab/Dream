@@ -1,3 +1,4 @@
+import { dayLabel } from "@/lib/odyssey/calendar.ts";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireTeacher } from "@/lib/server/session.ts";
@@ -26,7 +27,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
         <span className="eyebrow">학생 진행 상황</span>
         <h1 style={{ fontSize: 24 }}>{student.number}. {student.name}</h1>
         <p className="muted">{student.jobTitle ?? "직업 고르기 전"} · 기본업무 {student.tasks}회 · 공고 {student.postings}회 · 현금 {won(student.cash)} · 저축 {won(student.savings)}</p>
-        <div className="row" style={{ marginTop: 8 }}>{badges.length ? badges.map((b) => <span key={b.key} className="pill">{BADGE_INFO[b.key].icon} {BADGE_INFO[b.key].name}{b.day >= 1 ? ` · D${b.day}` : ""}</span>) : <span className="muted">받은 배지가 아직 없어요.</span>}</div>
+        <div className="row" style={{ marginTop: 8 }}>{badges.length ? badges.map((b) => <span key={b.key} className="pill">{BADGE_INFO[b.key].icon} {BADGE_INFO[b.key].name}{b.day >= 1 ? ` · ${dayLabel(b.day)}` : ""}</span>) : <span className="muted">받은 배지가 아직 없어요.</span>}</div>
       </section>
       <p className="notice notice--info">자동 규칙이 기본이에요. 아래 기능은 결석·기기 문제 같은 예외 상황에서만 사용하세요.</p>
       <div className="grid-2">
@@ -72,7 +73,7 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
       </div>
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">최근 업무 기록</span></div></div>
-        {subs.length ? <div className="submission-list">{subs.map((s) => <div key={s.id} className="submission"><span><strong>{s.title}</strong> · D{s.day} · {s.summary}</span><span className="pill pill--gray">{s.status === "confirmed" ? "확인" : s.status === "pending" ? "대기" : "돌려보냄"}</span></div>)}</div> : <p className="muted">아직 기록이 없어요.</p>}
+        {subs.length ? <div className="submission-list">{subs.map((s) => <div key={s.id} className="submission"><span><strong>{s.title}</strong> · {dayLabel(s.day)} · {s.summary}</span><span className="pill pill--gray">{s.status === "confirmed" ? "확인" : s.status === "pending" ? "대기" : "돌려보냄"}</span></div>)}</div> : <p className="muted">아직 기록이 없어요.</p>}
       </section>
       <section className="card stack">
         <div><span className="eyebrow">이번 주 생각</span></div>

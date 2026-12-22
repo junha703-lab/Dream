@@ -92,7 +92,12 @@ export function weekDates(startDate: string, week: number): { monday: string; fr
 export function voyageLabel(v: VoyageDay): string {
   if (v.phase === "before") return v.rawDay <= 0 && v.rawDay > -60 ? `출항까지 ${1 - v.rawDay}일` : "출항 준비 중";
   if (v.phase === "finished") return "항해 완료";
-  return `${v.week}주차 · D${v.day}`;
+  return dayLabel(v.day);
+}
+
+/** 항해 몇째 날인지를 아이들이 아는 말로: 10 → "2주차 수요일"(항해는 늘 월요일에 시작한다) */
+export function dayLabel(day: number): string {
+  return `${weekOfDay(day)}주차 ${KOREAN_WEEKDAYS[((day % 7) + 7) % 7]}요일`;
 }
 
 const KOREAN_WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];

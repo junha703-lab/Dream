@@ -43,9 +43,14 @@ export const ECONOMY = {
   rentStartsWeek: 2,
   savingUnit: 100,
   maxSavingPerRequest: 4000,
-  /** 마이룸이 열리는 저축 목표: 꾸준히 저축하면 4주차, 절반쯤 저축하면 5주차에 닿는다 */
-  myRoomSavingGoal: 2000,
+  /** 마이룸이 열리는 저축 목표. 날짜와 상관없이 닿는 순간 열린다 */
+  myRoomSavingGoal: 1000,
+  /** '큰 꿈 저금통' 배지를 받는 저축 */
+  bigSavingGoal: 2000,
 } as const;
+
+/** 새 직업 찾기: 이 주차 월요일부터 그 주 동안, 한 사람이 한 번 직접 직업을 바꿀 수 있다 */
+export const JOB_CHANGE_WEEK = 5;
 
 export const FEATURES = [
   "wallet",
@@ -99,12 +104,12 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   job_board: {
     label: "일자리 공고", path: "/s/jobs", icon: "🧭", voyage: "새로운 항로를 발견했습니다!",
     unlockMessage: "새로운 직업의 세계가 열렸어요. 이제 다른 직업의 일에도 도전할 수 있습니다.",
-    lockedTitle: "아직 일자리 공고를 볼 수 없어요", lockedHint: "기본직업 업무를 2번 확인받으면 열려요.", personal: false,
+    lockedTitle: "아직 일자리 공고를 볼 수 없어요", lockedHint: "기본업무를 3번 확인받으면 바로 열려요.", personal: false,
   },
   competencies: {
     label: "나의 역량", path: "/s/growth", icon: "🧩", voyage: "나의 지도가 그려지기 시작했어요",
     unlockMessage: "여러 일을 해 보며 쌓인 나의 역량을 처음으로 볼 수 있어요.",
-    lockedTitle: "아직 나의 역량을 볼 수 없어요", lockedHint: "서로 다른 업무를 4번 해 보면 열려요.", personal: false,
+    lockedTitle: "아직 나의 역량을 볼 수 없어요", lockedHint: "서로 다른 업무를 3가지 해 보면 열려요.", personal: false,
   },
   badges: {
     label: "배지", path: "/s/badges", icon: "🎖️", voyage: "항해 기념품을 받았어요",
@@ -114,7 +119,7 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   my_room: {
     label: "마이룸", path: "/s/my-room", icon: "🛋️", voyage: "나만의 섬이 생겼어요",
     unlockMessage: "저축 목표를 달성했습니다. 나만의 공간이 열렸어요.",
-    lockedTitle: "아직 마이룸을 이용할 수 없습니다", lockedHint: "저축 목표를 달성하면 새로운 공간이 열립니다.", personal: true,
+    lockedTitle: "아직 마이룸을 이용할 수 없습니다", lockedHint: "저축이 목표에 닿으면 그날 바로 열려요.", personal: true,
   },
   community_fund: {
     label: "공동체기금", path: "/s/community", icon: "🤝", voyage: "함께 가는 항로가 열렸어요",

@@ -24,7 +24,7 @@ test("항해 달력: 월요일 시작, 7주차 금요일이 D47", () => {
   assert.equal(paydayOfWeek("2027-02-01"), "2027-02-04", "설 연휴(2/5)라 마지막 주 주급날은 목요일");
   assert.equal(voyageDay(START, addDays(START, 5)).weekend, true); // D6 토요일
   assert.equal(voyageLabel(voyageDay(START, addDays(START, -3))), "출항까지 3일");
-  assert.equal(voyageLabel(voyageDay(START, addDays(START, 9))), "2주차 · D10");
+  assert.equal(voyageLabel(voyageDay(START, addDays(START, 9))), "2주차 수요일");
   assert.deepEqual(weekDates(START, 2), { monday: "2027-03-15", friday: "2027-03-19", payday: "2027-03-19", sunday: "2027-03-21" });
   assert.equal(voyageDay(null, START).phase, "before");
 });
@@ -41,32 +41,27 @@ test("처음에는 아무 기능도 열리지 않고, 첫 월급에는 지갑만
   assert.ok(due.every((d) => !d.byFloor));
 });
 
-test("한 번에 하나씩: 활동을 마쳐도 열리는 날 전에는 기다린다", () => {
-  const opened = new Set<string>();
-  const step = (p: ProgressSnapshot) => { for (const d of dueUnlocks(p, opened)) opened.add(d.feature); return [...opened]; };
-  const busy = { basicTasksConfirmed: 4, firstSalaryReceived: true, distinctActivities: 4, firstSavingDone: true, savings: 3000, badgesEarned: 1, postingsCompleted: 1 };
-  assert.deepEqual(step(fresh({ ...busy, day: 2 })), ["wallet"], "D2: 다 해도 지갑만");
-  assert.deepEqual(step(fresh({ ...busy, day: 3 })), ["wallet", "bank"]);
-  assert.deepEqual(step(fresh({ ...busy, day: 8 })), ["wallet", "bank", "housing"]);
-  step(fresh({ ...busy, day: 10 })); assert.ok(opened.has("job_board")); assert.ok(!opened.has("badges"));
-  step(fresh({ ...busy, day: 12 })); assert.ok(opened.has("badges")); assert.ok(!opened.has("competencies"));
-  step(fresh({ ...busy, day: 15 })); assert.ok(opened.has("competencies")); assert.ok(!opened.has("my_room"));
-  step(fresh({ ...busy, day: 17 })); assert.ok(opened.has("my_room")); assert.ok(!opened.has("community_fund"));
-  step(fresh({ ...busy, day: 19 })); assert.ok(opened.has("community_fund"));
+test("할 일을 해내면 날짜와 상관없이 바로 열린다: 저축 목표에 닿으면 첫 주에도 마이룸", () => {
+  const due = (p: Partial<ProgressSnapshot>) => dueUnlocks(fresh({ day: 1, ...p }), new Set()).map((d) => d.feature);
+  assert.deepEqual(due({ basicTasksConfirmed: 2, firstSalaryReceived: true }), ["wallet", "bank"]);
+  assert.deepEqual(due({ basicTasksConfirmed: 3, firstSalaryReceived: true, distinctActivities: 3 }), ["wallet", "bank", "job_board", "competencies"]);
+  assert.deepEqual(due({ firstSavingDone: true, savings: ECONOMY.myRoomSavingGoal - 100 }), ["housing"]);
+  assert.deepEqual(due({ firstSavingDone: true, savings: ECONOMY.myRoomSavingGoal }), ["housing", "my_room"]);
+  assert.deepEqual(due({ firstSavingDone: true, postingsCompleted: 1 }), ["housing", "community_fund"]);
 });
 
 test("기본업무 횟수가 모자라면 날이 되어도 바닥일까지 기다린다", () => {
   const opened = new Set(["wallet"]);
-  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, day: 4 }), opened), []);
-  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 4 }), opened).map((d) => d.feature), ["bank"]);
+  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 1, firstSalaryReceived: true, day: 3 }), opened), []);
+  assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 3 }), opened).map((d) => d.feature), ["bank"]);
 });
 
 test("핵심 기능은 바닥일에 모두에게 열리고, 마이룸·배지는 열리지 않는다", () => {
   const at = (day: number) => dueUnlocks(fresh({ day }), new Set()).map((d) => d.feature);
   assert.deepEqual(at(3), ["wallet"]);
-  assert.deepEqual(at(5), ["wallet", "bank"]);
-  assert.deepEqual(at(24), ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
-  assert.ok(dueUnlocks(fresh({ day: 24 }), new Set()).every((d) => d.byFloor));
+  assert.deepEqual(at(4), ["wallet", "bank"]);
+  assert.deepEqual(at(15), ["wallet", "bank", "housing", "job_board", "competencies", "community_fund"]);
+  assert.ok(dueUnlocks(fresh({ day: 15 }), new Set()).every((d) => d.byFloor));
   assert.ok(!at(42).includes("voyage_log"));
   assert.ok(at(43).includes("voyage_log"), "마지막 주 월요일");
   assert.ok(!at(47).some((f) => f === "my_room" || f === "badges"));
@@ -80,13 +75,6 @@ test("메뉴: 첫 주에는 다음 목표 1개, 그 뒤로는 2개, 사다리 �
   assert.ok(bank.state === "next"); assert.deepEqual([bank.requirement.current, bank.requirement.target], [1, 2]);
   const week2 = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 9 }));
   assert.deepEqual(week2.filter((m) => m.state === "next").map((m) => m.feature), ["housing", "job_board"]);
-});
-
-test("할 일은 다 했는데 날을 기다리는 기능은 '열리는 날'과 함께 안내한다", () => {
-  const menu = menuFor(new Set(["wallet"]), fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 2 }));
-  const bank = menu.find((m) => m.feature === "bank");
-  assert.ok(bank && bank.state === "next");
-  assert.equal(bank.requirement.waitingForDay, true); assert.equal(bank.requirement.openDay, 3);
 });
 
 test("조건을 채웠는데 선생님이 닫은 기능은 다음 기능으로 안내하지 않는다", () => {
@@ -113,7 +101,7 @@ test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금 부족�
 
 /** 실제 일정(12/23 시작, 2/5 마침)대로 학생 한 명의 돈을 흉내 낸다. 매일 출석, 공고는 3주차부터 매주 1개(400꿈)일 때와 없을 때, 주급날마다 현금 중 일정 비율 저축. */
 const SCHOOL_DAYS_BY_WEEK = [2, 4, 5, 5, 5, 5, 4];
-function simulate(saveRatio: number, posting = 0): number | null {
+function simulate(saveRatio: number, posting = 0, goal: number = ECONOMY.myRoomSavingGoal): number | null {
   let cash = 0; let savings = 0; // 첫 월급 없음, 1주차는 인턴(출석 꿈만)
   const save = () => { const amount = Math.floor((cash * saveRatio) / 100) * 100; cash -= amount; savings += amount; };
   save();
@@ -123,17 +111,17 @@ function simulate(saveRatio: number, posting = 0): number | null {
     const r = settleWeek({ week, cash, savings, tasksConfirmedThisWeek: 2, rent: ECONOMY.weeklyRent });
     cash = r.cashAfter; savings = r.savingsAfter;
     save();
-    if (savings >= ECONOMY.myRoomSavingGoal) return week;
+    if (savings >= goal) return week;
   }
   return null;
 }
 
-test("경제 균형(1주차 인턴, 7주): 꾸준히 저축하면 4주차, 절반이면 4~5주차, 조금씩이면 6주차에 마이룸 목표에 닿는다", () => {
-  assert.equal(simulate(0.8), 4);
-  assert.equal(simulate(0.5), 5);
-  assert.equal(simulate(0.5, 400), 4, "공고 보수를 받으면 한 주 빨라짐");
-  assert.equal(simulate(0.3), 6);
-  assert.equal(simulate(0.1), null, "거의 저축하지 않으면 끝날 때까지 닿지 않음(개인차 허용)");
+test("경제 균형(1주차 인턴, 7주): 마이룸 목표(1,000꿈)는 꾸준히 저축하면 3주차, 조금씩이면 4주차, 큰 꿈 저금통(2,000꿈)은 4~6주차에 닿는다", () => {
+  assert.deepEqual([0.8, 0.5, 0.3, 0.1].map((ratio) => simulate(ratio)), [3, 3, 4, 7]);
+  const big = (ratio: number, posting = 0) => simulate(ratio, posting, ECONOMY.bigSavingGoal);
+  assert.deepEqual([0.8, 0.5, 0.3].map((ratio) => big(ratio)), [4, 5, 6]);
+  assert.equal(big(0.5, 400), 4, "공고 보수를 받으면 한 주 빨라짐");
+  assert.equal(big(0.1), null, "거의 저축하지 않으면 끝날 때까지 닿지 않음(개인차 허용)");
 });
 
 test("조사는 받침에 맞춘다", async () => {

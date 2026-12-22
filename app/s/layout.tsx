@@ -74,7 +74,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       </aside>
       <div className="main-col">
         <header className="topbar">
-          <span className="voyage-chip"><Icon name="compass" size={18} /> {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 정박일" : ""}</span>
+          <span className="voyage-chip"><Icon name="compass" size={18} /> {voyageLabel(voyage)}{voyage.weekend && voyage.phase === "sailing" ? " · 쉬는 날" : ""}</span>
           <div className="topbar-right">
             <span className={`stat-chip stat-chip--fire${streak ? "" : " is-off"}`} title="연속 출석한 날">🔥 <b>{streak}</b><span className="stat-unit">일</span></span>
             {open.has("wallet") ? <Link prefetch={false} className="stat-chip stat-chip--gold" href="/s/wallet" title="지금 가진 현금">💰 <b>{student.cash.toLocaleString("ko-KR")}</b></Link> : null}

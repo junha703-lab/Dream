@@ -63,7 +63,7 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.ok((await updateAvatar(db, a, { hair: "bob", background: "sky" }, 1)).ok, "캐릭터 꾸미기는 첫날부터");
   await syncUnlocks(db, a, 5);
   await pay(db, a, 5000);
-  assert.ok((await saveMoney(db, a, 4000, day(17))).ok);
+  assert.ok((await saveMoney(db, a, 3900, day(3))).ok);
   assert.ok(openFeatures(await unlockRows(db, a)).has("my_room"));
 
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok);
@@ -77,9 +77,9 @@ test("마이룸: 저축 목표에 닿으면 열리고, 돈을 찾아도 소품�
   assert.equal((await toggleRoomItem(db, a, "wall_nature")).ok, false, "4,000꿈 전");
 
   assert.ok((await toggleRoomItem(db, a, "rug")).ok);
-  assert.ok((await withdrawMoney(db, a, 2500)).ok);
+  assert.ok((await withdrawMoney(db, a, 3400)).ok);
   const after = await myRoom(db, a);
-  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 4000);
+  assert.equal(after.look.floor, "rug"); assert.equal(after.best, 3900);
   assert.ok((await toggleRoomItem(db, a, "bookshelf")).ok, "이미 열린 소품은 계속 쓸 수 있음");
   assert.deepEqual((await myRoom(db, b)).look, roomLook([]), "다른 학생 방은 그대로");
 

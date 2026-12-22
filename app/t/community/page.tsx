@@ -18,7 +18,7 @@ export default async function TeacherCommunityPage() {
     <>
       <section className="card stack">
         <div><span className="eyebrow"><Icon name="hands" size={16} /> 공동체기금</span><h1 style={{ fontSize: 22 }}>{active ? active.title : "함께 이룰 목표를 정해 주세요"}</h1>
-          <p className="muted">{active ? active.description : "학생은 공고 업무 1번과 저축 1번을 경험하면(빨라도 D19, 늦어도 D24) 참여할 수 있어요. 목표는 4주차 전에 정해 두면 좋아요."}</p></div>
+          <p className="muted">{active ? active.description : "학생은 공고 업무 1번과 저축 1번을 경험하면 바로(늦어도 3주차 월요일) 참여할 수 있어요. 목표는 2주차가 끝나기 전에 정해 두면 좋아요."}</p></div>
         {active ? (
           <>
             <GoalProgress total={active.total} target={active.targetAmount} joined={active.joined} members={active.members} minDonations={active.minDonations} />

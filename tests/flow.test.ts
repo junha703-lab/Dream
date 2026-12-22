@@ -107,31 +107,25 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
     await reviewSubmission(db, teacher, p.id, "confirm", "", day(d));
   };
   await confirmNext(tasks[1].key, "친구 인터뷰를 했어요", 2);
-  assert.deepEqual(await open(db, a), ["wallet"], "기본업무 2번이어도 D3 전에는 은행이 열리지 않음");
-  await syncUnlocks(db, a, 3);
-  assert.deepEqual(await open(db, a), ["bank", "wallet"], "D3 → 은행");
+  assert.deepEqual(await open(db, a), ["bank", "wallet"], "기본업무 2번 → 바로 은행");
 
   assert.equal((await saveMoney(db, b, 100, day(3))).ok, false, "은행이 잠긴 학생은 저축 불가");
   assert.equal((await saveMoney(db, a, 100, day(3))).ok, false, "인턴 주간이라 저축할 꿈이 없음");
   await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: a, kind: "attendance", cashDelta: 200, memo: "출석 5일" }));
   const saved = await saveMoney(db, a, 100, day(5));
   assert.ok(saved.ok);
-  assert.deepEqual(saved.unlocked, [], "첫 저축을 해도 집·자리는 2주차(D8)부터");
-  await syncUnlocks(db, a, 8);
-  assert.ok((await open(db, a)).includes("housing"), "D8 → 집·자리");
+  assert.deepEqual(saved.unlocked, ["housing", "badges"], "첫 저축 → 바로 집·자리와 첫 배지");
 
-  await confirmNext(tasks[0].key, "학급 소식을 또 썼어요", 8);
-  await confirmNext(tasks[1].key, "다른 친구를 인터뷰했어요", 9);
-  assert.ok(!(await open(db, a)).includes("job_board"), "기본업무 4번이어도 D10 전에는 공고가 열리지 않음");
-  await syncUnlocks(db, a, 10);
-  assert.ok((await open(db, a)).includes("job_board"), "기본업무 4번 + D10 → 일자리 공고");
+  assert.ok(!(await open(db, a)).includes("job_board"), "기본업무 2번으로는 아직");
+  await confirmNext(tasks[0].key, "학급 소식을 또 썼어요", 5);
+  assert.ok((await open(db, a)).includes("job_board"), "기본업무 3번 → 바로 일자리 공고");
   assert.ok(!(await open(db, a)).includes("competencies"));
 
   assert.deepEqual(await open(db, b), [], "다른 학생은 그대로");
 
-  // 바닥일: D12가 되면 박서윤도 핵심 기능이 열린다
-  await syncUnlocks(db, b, 12);
-  assert.deepEqual(await open(db, b), ["bank", "housing", "job_board", "wallet"]);
+  // 바닥일: 2주차 목요일이 되면 박서윤도 핵심 기능이 열린다
+  await syncUnlocks(db, b, 11);
+  assert.deepEqual(await open(db, b), ["bank", "competencies", "housing", "job_board", "wallet"]);
 });
 
 test("시나리오 E 준비: 교사가 다시 잠근 기능은 자동 규칙이 다시 열지 않는다", async () => {

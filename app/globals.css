@@ -1264,3 +1264,12 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .hero-stat b small { font-size: 11px; font-weight: 700; color: #8fa6b9; }
 
 .hero-path small em { display: block; font-style: normal; font-size: 11px; opacity: .8; }
+
+/* 5주차 새 직업 찾기 */
+.event-card { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; text-decoration: none; color: #4a2b00; background: linear-gradient(120deg, #ffe9b0, #ffc9a3); border-color: #f5b46a; }
+.event-card > span:first-child { font-size: 44px; }
+.event-card > span:nth-child(2) { display: grid; gap: 2px; min-width: 0; }
+.event-card strong { font-size: 20px; }
+.event-card em { font-style: normal; font-weight: 700; }
+.event-card > b { padding: 10px 16px; border-radius: 14px; background: #fff; white-space: nowrap; }
+@media (max-width: 520px) { .event-card { grid-template-columns: auto 1fr; } .event-card > b { grid-column: 1 / -1; text-align: center; } }

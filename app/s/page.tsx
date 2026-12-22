@@ -4,13 +4,13 @@ import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { weekPath } from "@/lib/odyssey/streak.ts";
 import { WeekPath } from "../_components/week-path.tsx";
 import { DAILY_SUBMISSION_LIMIT } from "@/lib/server/services/student.ts";
-import { classmates, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
+import { classmates, jobChangeState, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
 import { growthStage, XP_RULE } from "@/lib/odyssey/hero.ts";
 import { menuFor } from "@/lib/odyssey/unlocks.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
-import { addDays, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
-import { ECONOMY, FEATURE_INFO, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
+import { addDays, dayLabel, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
+import { ECONOMY, FEATURE_INFO, JOB_CHANGE_WEEK, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { HeroSheet } from "../_components/hero-sheet.tsx";
 import { ActionForm } from "../_components/action-form.tsx";
@@ -28,10 +28,10 @@ export default async function TodayPage() {
   const { db, student, voyage, open, progress } = await studentGate();
   const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
-  const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames] = await Promise.all([
+  const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames, jobChange] = await Promise.all([
     tasksForJob(db, student.jobCode), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
     pageHeroSheet(db, student.id, stage, progress), open.has("housing") ? seatMap(db, student.id, student.classId) : null,
-    attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId),
+    attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId), jobChangeState(db, student.id, voyage),
   ]);
   const friends = tasks.some((t) => t.proofMode === "peer") ? mates : [];
   const thought = reflections.find((r) => r.week === voyage.week)?.body ?? "";
@@ -70,12 +70,22 @@ export default async function TodayPage() {
     <>
       <section className="unit-banner">
         <div>
-          <small>{voyage.phase === "sailing" ? `${voyage.week}주차 · D${voyage.day}` : koreanDate(voyage.date)}</small>
+          <small>{voyage.phase === "sailing" ? `${voyage.week}주차 · ${koreanDate(voyage.date)}` : koreanDate(voyage.date)}</small>
           <h2>{student.jobIcon} {student.jobTitle ?? "탐험대원"} {student.name}의 항해</h2>
           {voyage.phase === "sailing" ? <p>이번 주 질문 · {weeklyQuestion(voyage.week)}</p> : null}
         </div>
         <a href={voyage.phase === "sailing" ? "#thought" : "/s/character"} className="unit-banner-side" aria-label="이번 주 생각 쓰러 가기"><Icon name="book" size={30} stroke={2.4} /></a>
       </section>
+
+      {jobChange === "open" ? (
+        <a href="/s/new-job" className="card event-card">
+          <span aria-hidden="true">🌅</span>
+          <span><small>{JOB_CHANGE_WEEK}주차 이벤트 · 이번 주에만</small><strong>새 직업을 찾을 수 있어요!</strong><em>직업을 바꾸면 ‘새로운 출발’ 배지를 받아요</em></span>
+          <b>구경하기</b>
+        </a>
+      ) : voyage.phase === "sailing" && voyage.week === JOB_CHANGE_WEEK - 1 ? (
+        <p className="notice notice--info">🌅 다음 주 월요일에 <b>새 직업 찾기</b>가 열려요. 어떤 일을 더 해 보고 싶은지 미리 생각해 보세요.</p>
+      ) : null}
 
       {closed ? <p className="notice notice--info">{closed}</p> : (
         <div className="home-split">
@@ -129,7 +139,7 @@ export default async function TodayPage() {
             <li className="done"><b>직업 고르기</b><small>{student.jobTitle}가 되었어요</small></li>
             <li className={todayCount > 0 ? "done" : "now"}><b>오늘 한 일 기록하기</b><small>아래 퀘스트에서 기본업무를 골라 적어요</small></li>
             <li className={todayCount > 0 ? "now" : ""}><b>선생님 확인받기</b><small>확인받으면 지갑이 열려요. 1주차는 인턴이라 주급 없이 출석 꿈만 받고, 2주차부터 주급이 들어와요</small></li>
-            <li><b>지갑이 열려요</b><small>그다음 은행, 집·자리… 차례로 열려요</small></li>
+            <li><b>지갑이 열려요</b><small>그다음 은행, 집·자리… 할 일을 해내면 바로 열려요</small></li>
           </ol>
           <a className="btn btn--ghost btn--small" href="/s/character" style={{ justifySelf: "start" }}>기다리는 동안 내 캐릭터 꾸미기</a>
         </section>
@@ -155,7 +165,7 @@ export default async function TodayPage() {
                 <small>다음에 열릴 곳</small>
                 <strong>{info.label}</strong>
                 <span className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((r.current / r.target) * 100))}%` }} /></span>
-                <em>{r.waitingForDay ? `다 했어요! D${r.openDay}에 열려요` : `${r.label} ${r.current.toLocaleString()}/${r.target.toLocaleString()}`}</em>
+                <em>{`${r.label} ${r.current.toLocaleString()}/${r.target.toLocaleString()}`}</em>
               </a>
             );
           })}
@@ -201,7 +211,7 @@ export default async function TodayPage() {
             <div className="submission-list">
               {subs.map((s) => (
                 <div key={s.id} className={`submission submission--${s.status}`}>
-                  <div><strong>{s.title}</strong><p className="muted">D{s.day} · {s.summary}</p>{s.feedback ? <p className="feedback">💬 {s.feedback}</p> : null}</div>
+                  <div><strong>{s.title}</strong><p className="muted">{dayLabel(s.day)} · {s.summary}</p>{s.feedback ? <p className="feedback">💬 {s.feedback}</p> : null}</div>
                   <span className={`pill ${STATUS[s.status]?.tone ?? ""}`}>{s.status === "pending" && s.friendName ? `${s.friendName} 확인 기다림` : STATUS[s.status]?.label ?? s.status}</span>
                 </div>
               ))}

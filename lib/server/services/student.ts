@@ -2,9 +2,9 @@
 import { and, asc, count, desc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentBadges, studentProgress, students, taskSubmissions } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
-import { ECONOMY } from "../../odyssey/config.ts";
+import { ECONOMY, JOB_CHANGE_WEEK } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 
@@ -56,6 +56,36 @@ export async function chooseJob(db: Db, studentId: string, jobCode: string): Pro
   if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
   await db.update(students).set({ jobCode, updatedAt: new Date() }).where(and(eq(students.id, studentId), sql`${students.jobCode} is null`));
   return { ok: true };
+}
+
+/** 새 직업 찾기(5주차)에서 이 학생이 할 수 있는 것. 이미 바꿨는지는 '새로운 출발' 배지로 안다 */
+export async function jobChangeState(db: Db, studentId: string, voyage: { phase: string; week: number }): Promise<"closed" | "open" | "done"> {
+  if (voyage.phase !== "sailing" || voyage.week !== JOB_CHANGE_WEEK) return "closed";
+  const [used] = await db.select({ key: studentBadges.badgeKey }).from(studentBadges).where(and(eq(studentBadges.studentId, studentId), eq(studentBadges.badgeKey, "new_job")));
+  return used ? "done" : "open";
+}
+
+/** 새 직업 찾기: 학생이 스스로 직업을 한 번 바꾸고 배지를 받는다. 지금까지의 기록·돈·역량은 그대로 남는다 */
+export async function changeMyJob(db: Db, studentId: string, jobCode: string, today: string): Promise<Result> {
+  const student = await getStudent(db, studentId);
+  if (!student?.jobCode) return { ok: false, message: "다시 로그인해 주세요." };
+  const voyage = await classVoyage(db, student.classId, today);
+  const state = await jobChangeState(db, studentId, voyage);
+  if (state === "closed") return { ok: false, message: `새 직업 찾기는 ${JOB_CHANGE_WEEK}주차에만 할 수 있어요.` };
+  if (state === "done") return { ok: false, message: "이미 직업을 바꿨어요. 더 바꾸고 싶으면 선생님께 말해 주세요." };
+  if (jobCode === student.jobCode) return { ok: false, message: "지금과 다른 직업을 골라 주세요." };
+  return db.transaction(async (raw): Promise<Result> => {
+    const tx = raw as unknown as Db;
+    // 여러 친구가 동시에 눌러도 정원을 넘지 않게 우리 반을 한 명씩 처리한다
+    await tx.select({ id: classrooms.id }).from(classrooms).where(eq(classrooms.id, student.classId)).for("update");
+    const choice = (await jobChoices(tx, student.classId)).find((job) => job.code === jobCode);
+    if (!choice) return { ok: false, message: "직업을 다시 골라 주세요." };
+    if (choice.full) return { ok: false, message: `${choice.title}은(는) 자리가 다 찼어요. 다른 직업을 골라 주세요.` };
+    const first = await tx.insert(studentBadges).values({ studentId, badgeKey: "new_job", day: voyage.day }).onConflictDoNothing().returning({ key: studentBadges.badgeKey });
+    if (!first.length) return { ok: false, message: "이미 직업을 바꿨어요." };
+    await tx.update(students).set({ jobCode, updatedAt: new Date() }).where(eq(students.id, studentId));
+    return { ok: true };
+  });
 }
 
 export async function finishOnboarding(db: Db, studentId: string): Promise<void> {

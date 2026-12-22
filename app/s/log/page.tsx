@@ -1,3 +1,4 @@
+import { dayLabel } from "@/lib/odyssey/calendar.ts";
 import { requireFeature } from "@/lib/server/session.ts";
 import { completionCards, myReflections, voyageLog } from "@/lib/server/services/journey.ts";
 import { competencyStory, myBadges } from "@/lib/server/services/growth.ts";
@@ -36,13 +37,13 @@ export default async function VoyageLogPage() {
         <section className="card stack">
           <div><span className="eyebrow">내가 해 본 일</span><h2 style={{ fontSize: 19 }}>{student.jobIcon} {student.jobTitle}</h2></div>
           {log.tasks.length ? <ul className="log-list">{log.tasks.map((t) => <li key={t.title}>{t.title} <span className="pill">{t.times}번</span></li>)}</ul> : <p className="muted">확인받은 기본업무가 없어요.</p>}
-          {log.postings.length ? <><strong>다른 직업의 일</strong><ul className="log-list">{log.postings.map((p, i) => <li key={i}>{p.icon} {p.title} <span className="muted">D{p.day}</span></li>)}</ul></> : null}
+          {log.postings.length ? <><strong>다른 직업의 일</strong><ul className="log-list">{log.postings.map((p, i) => <li key={i}>{p.icon} {p.title} <span className="muted">{dayLabel(p.day)}</span></li>)}</ul></> : null}
           {log.goals.length ? <><strong>함께 이룬 일</strong><ul className="log-list">{log.goals.map((g) => <li key={g}>🎉 {g}</li>)}</ul></> : null}
         </section>
         <section className="card stack">
           <div><span className="eyebrow">내가 쓴 힘</span><h2 style={{ fontSize: 19 }}>나의 역량과 배지</h2></div>
           {competencies.some((c) => c.value) ? <Radar values={competencies} /> : <p className="muted">아직 쌓인 역량이 없어요.</p>}
-          <div className="row">{badges.map((b) => <span key={b.key} className="pill">{BADGE_INFO[b.key].icon} {BADGE_INFO[b.key].name}{b.day >= 1 ? ` · D${b.day}` : ""}</span>)}</div>
+          <div className="row">{badges.map((b) => <span key={b.key} className="pill">{BADGE_INFO[b.key].icon} {BADGE_INFO[b.key].name}{b.day >= 1 ? ` · ${dayLabel(b.day)}` : ""}</span>)}</div>
         </section>
       </div>
       <section className="card stack no-print">

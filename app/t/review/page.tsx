@@ -1,3 +1,4 @@
+import { dayLabel } from "@/lib/odyssey/calendar.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { pendingSubmissions } from "@/lib/server/services/teacher.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
@@ -23,7 +24,7 @@ export default async function ReviewPage() {
             <div key={item.id} className="review-item">
               <input type="checkbox" name="submissionId" value={item.id} defaultChecked={!item.friendName} aria-label={`${item.studentName} ${item.title} 고르기`} />
               <div>
-                <strong>{item.studentNumber}. {item.studentName} · {item.title}</strong> <span className="pill pill--gray">D{item.day}</span>{item.friendName ? <> <span className="pill pill--sun">{item.friendName} 학생의 확인 기다림</span></> : null}
+                <strong>{item.studentNumber}. {item.studentName} · {item.title}</strong> <span className="pill pill--gray">{dayLabel(item.day)}</span>{item.friendName ? <> <span className="pill pill--sun">{item.friendName} 학생의 확인 기다림</span></> : null}
                 <p>{item.summary}</p>
                 <p className="muted">{PROOF_MODE_LABEL[item.proofMode]}{item.evidenceUrl ? <> · <a href={item.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></> : null}</p>
               </div>
@@ -50,7 +51,7 @@ export default async function ReviewPage() {
             <div key={app.id} className="review-item">
               <input type="checkbox" name="applicationId" value={app.id} defaultChecked aria-label={`${app.studentName} ${app.title} 고르기`} />
               <div>
-                <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}</strong> <span className="pill pill--gray">D{app.day}</span> <span className="money">{won(app.reward)}</span>
+                <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}</strong> <span className="pill pill--gray">{dayLabel(app.day)}</span> <span className="money">{won(app.reward)}</span>
                 <p>{app.summary}</p>
                 {app.evidenceUrl ? <p className="muted"><a href={app.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></p> : null}
               </div>
@@ -69,7 +70,7 @@ export default async function ReviewPage() {
     {byFriend.length ? (
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">친구 확인</span><h2>친구가 확인한 최근 업무</h2><p className="muted">친구가 확인하면 바로 완료돼요. 이상한 점이 있으면 두 학생과 이야기해 보세요.</p></div></div>
-        <div className="submission-list">{byFriend.map((r) => <div key={r.id} className="submission"><span><strong>{r.number}. {r.name} · {r.title}</strong> · D{r.day} · {r.summary}</span><span className={`pill ${r.status === "confirmed" ? "pill--leaf" : "pill--coral"}`}>{r.friendName} {r.status === "confirmed" ? "확인" : "돌려보냄"}</span></div>)}</div>
+        <div className="submission-list">{byFriend.map((r) => <div key={r.id} className="submission"><span><strong>{r.number}. {r.name} · {r.title}</strong> · {dayLabel(r.day)} · {r.summary}</span><span className={`pill ${r.status === "confirmed" ? "pill--leaf" : "pill--coral"}`}>{r.friendName} {r.status === "confirmed" ? "확인" : "돌려보냄"}</span></div>)}</div>
       </section>
     ) : null}
     </>

@@ -1,7 +1,7 @@
 // 3단계 성장: 배지 지급, 대표 배지, 역량이 쌓인 과정. 로그인한 학생 ID만 받고, 다른 학생과 비교하는 값은 만들지 않는다.
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, competencyEvents, jobs, postingApplications, postings, studentBadges, studentProgress, students, taskSubmissions } from "../db/schema.ts";
+import { basicJobTasks, competencyEvents, jobs, postingApplications, postings, studentBadges, studentProgress, students, taskSubmissions, transactions, weeklyReflections } from "../db/schema.ts";
 import { dueBadges, isBadgeKey, type BadgeKey, type BadgeStats } from "../../odyssey/badges.ts";
 import type { Result } from "./student.ts";
 
@@ -23,6 +23,15 @@ export async function badgeStats(db: Db, studentId: string): Promise<BadgeStats>
   const [[row], [points], worlds] = await Promise.all([db.select({
     basicTasksConfirmed: studentProgress.basicTasksConfirmed, postingsCompleted: studentProgress.postingsCompleted, firstSavingDone: studentProgress.firstSavingDone,
     savingGoalReached: studentProgress.savingGoalReached, donations: studentProgress.donationCount, savings: students.savings,
+    attendedDays: sql<number>`(select coalesce(sum(sign(t.cash_delta)), 0)::int from ${transactions} t where t.student_id = ${students.id} and t.kind = 'attendance')`,
+    savingWeeks: sql<number>`(select count(distinct date_trunc('week', t.created_at at time zone 'Asia/Seoul'))::int from ${transactions} t where t.student_id = ${students.id} and t.kind = 'saving')`,
+    interestTimes: sql<number>`(select count(*)::int from ${transactions} t where t.student_id = ${students.id} and t.kind = 'interest')`,
+    rentTimes: sql<number>`(select count(*)::int from ${transactions} t where t.student_id = ${students.id} and t.kind = 'rent')`,
+    friendReviews: sql<number>`(select count(*)::int from ${taskSubmissions} s where s.verifier_student_id = ${students.id} and s.reviewer_id = ${students.id} and s.status <> 'pending')`,
+    reflectionWeeks: sql<number>`(select count(*)::int from ${weeklyReflections} w where w.student_id = ${students.id})`,
+    retriedTasks: sql<number>`(select count(distinct s.task_key)::int from ${taskSubmissions} s join ${taskSubmissions} b on b.student_id = s.student_id and b.task_key = s.task_key and b.status = 'returned' and b.submitted_at < s.submitted_at where s.student_id = ${students.id} and s.status = 'confirmed')`,
+    secondJobTasks: sql<number>`coalesce((select count(*)::int from ${taskSubmissions} s join ${basicJobTasks} k on k.key = s.task_key where s.student_id = ${students.id} and s.status = 'confirmed' group by k.job_code order by count(*) desc offset 1 limit 1), 0)`,
+    grownCompetencies: sql<number>`(select count(*)::int from (select 1 from ${competencyEvents} e where e.student_id = ${students.id} group by e.competency_key having sum(e.points) >= 3) g)`,
   }).from(students).innerJoin(studentProgress, eq(studentProgress.studentId, students.id)).where(eq(students.id, studentId)),
   db.select({ total: sql<number>`coalesce(sum(${competencyEvents.points}), 0)::int` }).from(competencyEvents)
     .where(and(eq(competencyEvents.studentId, studentId), eq(competencyEvents.competencyKey, "collaborative_communication"))),
@@ -30,6 +39,8 @@ export async function badgeStats(db: Db, studentId: string): Promise<BadgeStats>
   return {
     basicTasksConfirmed: row?.basicTasksConfirmed ?? 0, postingsCompleted: row?.postingsCompleted ?? 0, firstSavingDone: row?.firstSavingDone ?? false, savingGoalReached: row?.savingGoalReached ?? false,
     donations: row?.donations ?? 0, savings: row?.savings ?? 0, communicationPoints: points?.total ?? 0,
+    attendedDays: row?.attendedDays ?? 0, savingWeeks: row?.savingWeeks ?? 0, interestTimes: row?.interestTimes ?? 0, rentTimes: row?.rentTimes ?? 0,
+    friendReviews: row?.friendReviews ?? 0, reflectionWeeks: row?.reflectionWeeks ?? 0, retriedTasks: row?.retriedTasks ?? 0, secondJobTasks: row?.secondJobTasks ?? 0, grownCompetencies: row?.grownCompetencies ?? 0,
     postingsByWorld: worlds.postings, worldsExperienced: new Set([...Object.keys(worlds.tasks), ...Object.keys(worlds.postings)]).size,
   };
 }

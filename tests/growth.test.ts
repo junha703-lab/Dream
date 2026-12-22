@@ -12,7 +12,7 @@ import { applyPosting, createPosting, jobBoard, pendingApplications, reviewAppli
 import { openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
 import { badgeStats, competencyStory, markBadgesSeen, myBadges, setDisplayedBadge, unseenBadges, worldCounts } from "../lib/server/services/growth.ts";
 
-const none: BadgeStats = { basicTasksConfirmed: 0, postingsCompleted: 0, postingsByWorld: {}, worldsExperienced: 0, firstSavingDone: false, savings: 0, savingGoalReached: false, communicationPoints: 0, donations: 0 };
+const none: BadgeStats = { basicTasksConfirmed: 0, postingsCompleted: 0, postingsByWorld: {}, worldsExperienced: 0, firstSavingDone: false, savings: 0, savingGoalReached: false, communicationPoints: 0, donations: 0, attendedDays: 0, retriedTasks: 0, savingWeeks: 0, interestTimes: 0, rentTimes: 0, friendReviews: 0, reflectionWeeks: 0, secondJobTasks: 0, grownCompetencies: 0 };
 
 test("배지 규칙: 조건 바로 앞에서는 받지 않고, 채우면 받고, 받은 배지는 다시 주지 않는다", () => {
   assert.deepEqual(dueBadges(none, new Set()), []);
@@ -24,10 +24,18 @@ test("배지 규칙: 조건 바로 앞에서는 받지 않고, 채우면 받고,
     [{ postingsByWorld: { express: 1 } }, { postingsByWorld: { express: 2 } }, "design"],
     [{ communicationPoints: 9 }, { communicationPoints: 10 }, "communication"],
     [{ worldsExperienced: 2 }, { worldsExperienced: 3 }, "explorer"],
-    [{ savings: 1999 }, { savings: 2000 }, "saving"],
+    [{ savings: 999 }, { savings: 1000 }, "saving"],
     [{ donations: 1 }, { donations: 2 }, "community"],
+    [{ attendedDays: 9 }, { attendedDays: 10 }, "attendance"], [{}, { retriedTasks: 1 }, "retry"], [{ savingWeeks: 2 }, { savingWeeks: 3 }, "habit"], [{}, { interestTimes: 1 }, "interest"],
+    [{ rentTimes: 2 }, { rentTimes: 3 }, "citizen"], [{ friendReviews: 2 }, { friendReviews: 3 }, "reviewer"], [{ reflectionWeeks: 2 }, { reflectionWeeks: 3 }, "thinker"],
+    [{ secondJobTasks: 4 }, { secondJobTasks: 5 }, "second_job"], [{ grownCompetencies: 5 }, { grownCompetencies: 6 }, "six_powers"],
+    [{}, { postingsByWorld: { help: 1 } }, "care"], [{}, { postingsByWorld: { info: 1 } }, "info"], [{}, { postingsByWorld: { organize: 1 } }, "organizer"], [{}, { postingsByWorld: { space: 1 } }, "environment"],
   ];
-  assert.deepEqual(cases.map((c) => c[2]).sort(), [...BADGES].sort(), "모든 배지를 검사");
+  // 더 쉬운 배지와 함께 받는 것(도전하는 일꾼·세계 일주·큰 꿈 저금통)과 직업을 바꿔야 받는 것은 따로 본다
+  assert.deepEqual([...cases.map((c) => c[2]), "challenger", "world_tour", "big_saver", "new_job"].sort(), [...BADGES].sort(), "모든 배지를 검사");
+  assert.deepEqual(dueBadges({ ...none, postingsCompleted: 5 }, new Set()), ["challenger", "first_job"]);
+  assert.deepEqual(dueBadges({ ...none, worldsExperienced: 5 }, new Set()), ["explorer", "world_tour"]);
+  assert.deepEqual(dueBadges({ ...none, savings: 2000 }, new Set()), ["saving", "big_saver"]);
   for (const [before, after, key] of cases) {
     assert.deepEqual(dueBadges({ ...none, ...before }, new Set()), [], `${key} 직전`);
     assert.deepEqual(dueBadges({ ...none, ...after }, new Set()), [key]);
@@ -71,9 +79,7 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
   await db.transaction((tx) => applyMoney(tx as unknown as typeof db, { studentId: a, kind: "attendance", cashDelta: 300, memo: "출석" }));
   assert.ok((await saveMoney(db, a, 300, day(5))).ok);
   assert.deepEqual(await myBadges(db, a), [{ key: "finance", day: 5 }]);
-  assert.equal((await open(a)).has("badges"), false, "배지 메뉴는 2주차 D12부터");
-  await syncUnlocks(db, a, 12);
-  assert.ok((await open(a)).has("badges"), "첫 배지가 있으면 D12에 메뉴가 열림");
+  assert.ok((await open(a)).has("badges"), "첫 배지를 받으면 바로 메뉴가 열림");
   assert.deepEqual(await unseenBadges(db, a), ["finance"]);
   await markBadgesSeen(db, a, ["finance"]);
   assert.deepEqual(await unseenBadges(db, a), [], "축하는 한 번만");
@@ -91,9 +97,9 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
     assert.ok((await reviewApplication(db, teacher, pending.id, "confirm", "", day(d))).ok);
   }
   const got = Object.fromEntries((await myBadges(db, a)).map((x) => [x.key, x.day]));
-  assert.deepEqual(got, { finance: 5, first_job: 3, maker: 3, explorer: 4 });
+  assert.deepEqual(got, { finance: 5, first_job: 3, maker: 3, explorer: 4, environment: 4 });
   await syncUnlocks(db, a, 9);
-  assert.equal((await myBadges(db, a)).length, 4, "다시 계산해도 그대로");
+  assert.equal((await myBadges(db, a)).length, 5, "다시 계산해도 그대로");
   assert.deepEqual((await worldCounts(db, a)), { tasks: { express: 1 }, postings: { make: 1, space: 1 } });
 
   // 대표 배지는 받은 것만

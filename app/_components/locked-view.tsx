@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FEATURE_INFO, type FeatureKey } from "@/lib/odyssey/config.ts";
+import { dayLabel } from "@/lib/odyssey/calendar.ts";
 import type { LockInfo } from "@/lib/odyssey/unlocks.ts";
 import { Icon, ROUTE_ICON } from "./icon.tsx";
 
@@ -8,7 +9,7 @@ export function LockedView({ feature, requirement }: { feature: FeatureKey; requ
   const info = FEATURE_INFO[feature];
   const pct = requirement.target ? Math.round((requirement.current / requirement.target) * 100) : 0;
   // 조건을 채웠는데 잠겨 있으면 선생님이 다시 잠근 것이다
-  if (requirement.current >= requirement.target && !requirement.waitingForDay) {
+  if (requirement.current >= requirement.target) {
     return (
       <section className="card locked-page">
         <span className="lock-icon" aria-hidden="true">🔒</span>
@@ -30,11 +31,8 @@ export function LockedView({ feature, requirement }: { feature: FeatureKey; requ
       <div className="unlock-goal">
         <div className="row" style={{ justifyContent: "space-between" }}><strong className="row" style={{ gap: 6 }}><Icon name="target" size={18} /> {requirement.label}</strong><strong className="money">{requirement.current.toLocaleString()} / {requirement.target.toLocaleString()}</strong></div>
         <div className="progress" role="progressbar" aria-label={requirement.label} aria-valuemin={0} aria-valuemax={requirement.target} aria-valuenow={requirement.current}><i style={{ width: `${pct}%` }} /></div>
-        {requirement.waitingForDay
-          ? <p><b>할 일은 다 했어요!</b> 새 항로는 D{requirement.openDay}에 열려요. 조금만 기다려 주세요.</p>
-          : <p>{pct >= 50 ? "거의 다 왔어요! " : "천천히 하나씩 해 봐요. "}{left ? `앞으로 ${left.toLocaleString()}만 더 채우면 열려요.` : ""}</p>}
-        {!requirement.waitingForDay && requirement.openDay > 1 ? <p className="muted">빨라도 D{requirement.openDay}부터 열려요.{requirement.floorDay ? ` 늦어도 D${requirement.floorDay}에는 모두에게 열려요.` : ""}</p> : null}
-        {!requirement.waitingForDay && requirement.openDay <= 1 && requirement.floorDay ? <p className="muted">걱정 마세요. 늦어도 D{requirement.floorDay}에는 모두에게 열려요.</p> : null}
+        <p>{pct >= 50 ? "거의 다 왔어요! " : "천천히 하나씩 해 봐요. "}{left ? `앞으로 ${left.toLocaleString()}만 더 채우면 바로 열려요.` : ""}</p>
+        {requirement.floorDay ? <p className="muted">걱정 마세요. 늦어도 {dayLabel(requirement.floorDay)}에는 모두에게 열려요.</p> : null}
       </div>
       <Link className="btn" href="/s"><Icon name="clipboard" size={20} /> 오늘 할 일 하러 가기</Link>
     </section>

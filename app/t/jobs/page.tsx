@@ -18,7 +18,7 @@ export default async function TeacherJobsPage() {
     <>
       <section className="card">
         <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 일자리 공고</span><h1 style={{ fontSize: 22 }}>다른 직업의 일을 공고로 열어요</h1>
-          <p className="muted">학생은 기본업무를 4번 확인받으면(빨라도 D10, 늦어도 D12) 공고를 볼 수 있어요. 학생이 결과를 제출하면 <Link href="/t/review">업무 확인</Link>에서 확인하고, 확인하면 보수가 바로 들어가요.</p></div></div>
+          <p className="muted">학생은 기본업무를 3번 확인받으면 바로(늦어도 2주차 월요일) 공고를 볼 수 있어요. 학생이 결과를 제출하면 <Link href="/t/review">업무 확인</Link>에서 확인하고, 확인하면 보수가 바로 들어가요.</p></div></div>
         <div className="stack">
           {templates.length ? (
             <>

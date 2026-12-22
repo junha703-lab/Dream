@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { classAttendance } from "@/lib/server/services/attendance.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
-import { classCounts, openFlagGroups, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
-import { koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
-import { ECONOMY, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
+import { classCounts, notChangedJob, openFlagGroups, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
+import { dayLabel, koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
+import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { flagSummary } from "@/lib/odyssey/flags.ts";
 import { cancelAttendanceAction, resolveFlagAction, resolveFlagKindAction, setStartDateAction, settleAction } from "../actions.ts";
@@ -11,13 +11,13 @@ import { ActionForm } from "../_components/action-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
 const WEEK_GUIDE = [
-  "인턴 주간(주급 없음, 출석 꿈만) · 입장권 로그인 · PIN · 직업 고르기 · 첫 기본업무 확인 → 지갑 → 기본업무 2번이면 은행(D3~, 늦어도 D5)",
-  "첫 저축 → 집·자리(D8~, 늦어도 D10) · 주거비 시작 · 기본업무 4번 → 일자리 공고(D10~, 늦어도 D12) · 배지(D12~)",
-  "서로 다른 업무 4가지 → 나의 역량(D15~, 늦어도 D19) · 저축 목표 → 마이룸(D17~) · 공고+저축 → 공동체기금(D19~, 늦어도 D24)",
-  "공동체 목표 모으기 · 공고 업무로 여러 직업 경험",
-  "공동체 목표 모으기 · 마이룸 꾸미기",
-  "공동체 목표 마무리 · 자리 옮기기·저축 계획 돌아보기",
-  "항해 일지(D43) · 돌아보기 · 공동체 행사 · 수료 카드(마지막 등교일)",
+  "인턴 주간(주급 없음, 출석 꿈만) · 입장권 로그인 · PIN · 직업 고르기 · 첫 기본업무 확인 → 지갑 → 기본업무 2번 → 은행",
+  "첫 저축 → 집·자리 · 기본업무 3번 → 일자리 공고 · 서로 다른 업무 3가지 → 나의 역량 · 첫 주급과 주거비 · 늦은 학생도 이번 주에 대부분 함께 열려요",
+  "저축 1,000꿈 → 마이룸 · 공고 1번+저축 1번 → 공동체기금(늦어도 월요일)",
+  "공동체 목표 모으기 · 공고로 다른 직업 맛보기 · 다음 주 새 직업 찾기 이야기 나누기",
+  "월요일에 새 직업 찾기가 열려요(이번 주 동안 한 번씩) · 새 직업 업무 익히기",
+  "공동체 목표 마무리 · 두 직업 비교해 보기 · 저축 계획 돌아보기",
+  "항해 일지 · 돌아보기 · 공동체 행사 · 수료 카드(마지막 등교일)",
 ];
 
 export default async function TeacherToday() {
@@ -26,6 +26,7 @@ export default async function TeacherToday() {
     classCounts(db, teacher.classId), pendingSubmissions(db, teacher.classId), openFlagGroups(db, teacher.classId), settleableWeeks(db, teacher.classId, teacher.startDate, today),
     pendingApplications(db, teacher.classId), pendingSeatRequests(db, teacher.classId),
   ]);
+  const notChanged = voyage.phase === "sailing" && voyage.week === JOB_CHANGE_WEEK ? await notChangedJob(db, teacher.classId) : null;
   const flagCount = flagGroups.reduce((n, g) => n + g.items.length, 0);
   const roll = voyage.phase === "sailing" && !voyage.weekend ? await classAttendance(db, teacher.classId, today) : null;
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
@@ -42,7 +43,7 @@ export default async function TeacherToday() {
         <span className="eyebrow">{koreanDate(today)}</span>
         {voyage.phase === "sailing" ? (
           <>
-            <h1 style={{ fontSize: 26 }}>{voyage.week}주차 · D{voyage.day} <span className="muted">/ {PROGRAM_DAYS}일{voyage.weekend ? " · 주말 정박일" : ""}</span></h1>
+            <h1 style={{ fontSize: 26 }}>{dayLabel(voyage.day)} <span className="muted">/ 전체 {PROGRAM_WEEKS}주{voyage.weekend ? " · 주말 정박일" : ""}</span></h1>
             <div className="progress" style={{ marginTop: 10 }}><i style={{ width: `${(voyage.day / PROGRAM_DAYS) * 100}%` }} /></div>
             <p className="muted" style={{ marginTop: 10 }}>이번 주 흐름: {WEEK_GUIDE[voyage.week - 1]}</p>
           </>
@@ -57,6 +58,12 @@ export default async function TeacherToday() {
           </div>
         )}
       </section>
+
+      {notChanged ? (
+        <section className="card"><span className="eyebrow">🌅 새 직업 찾기 주간</span>
+          <h2>{notChanged.length ? `아직 ${notChanged.length}명이 바꾸지 않았어요` : "모두 새 직업을 찾았어요"}</h2>
+          <p className="muted">{notChanged.length ? `${notChanged.join(", ")} · ` : ""}학생이 직접 한 번 바꿀 수 있고, 바꾸지 않으면 지금 직업을 계속해요. 이번 주가 지나면 학생 화면에서는 닫히고 선생님이 바꿔 줄 수 있어요.</p></section>
+      ) : null}
 
       {roll ? (
         <section className="card stack" id="attendance">

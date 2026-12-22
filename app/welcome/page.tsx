@@ -16,7 +16,7 @@ export default async function WelcomePage() {
           <div>
             <span className="eyebrow">FUTURE ODYSSEY에 온 것을 환영합니다</span>
             <h1>항해 동안 맡을 첫 직업을 골라 주세요</h1>
-            <p className="muted">한 번 고르면 선생님만 바꿀 수 있어요. 일을 해 보며 다른 직업도 경험할 수 있어요.</p>
+            <p className="muted">이 직업으로 4주 동안 일해요. 5주차 월요일에는 새 직업으로 바꿀 기회가 한 번 더 있어요.</p>
           </div>
           <JobChooser choices={choices} />
         </div>

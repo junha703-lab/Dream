@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/server/db/client.ts";
 import { changeStudentPin, endSession, loginStudent, loginTeacher } from "@/lib/server/services/auth.ts";
-import { chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
+import { changeMyJob, chooseJob, finishOnboarding, saveMoney, submitTask, withdrawMoney } from "@/lib/server/services/student.ts";
 import { markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
 import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate, saveReflection, saveTemplate, setSalaries } from "@/lib/server/services/journey.ts";
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
@@ -77,6 +77,15 @@ export async function chooseJobAction(_prev: FormState, form: FormData): Promise
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/welcome");
   return { ok: true };
+}
+
+/** 5주차 새 직업 찾기 */
+export async function changeMyJobAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await studentGate();
+  const result = await changeMyJob(db, student.id, text(form, "jobCode"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  redirect("/s");
 }
 
 export async function finishOnboardingAction(): Promise<void> {
@@ -245,14 +254,14 @@ export async function resetPinAction(_prev: IssueState, form: FormData): Promise
 }
 
 export async function studentAdminAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
+  const { db, teacher, voyage } = await requireTeacher();
   const studentId = text(form, "studentId");
   const op = text(form, "op");
   let result: { ok: boolean; message?: string };
   if (op === "status") result = await setStudentStatus(db, teacher.classId, studentId, text(form, "value") === "disabled" ? "disabled" : "active");
   else if (op === "feature") result = await setFeature(db, teacher.classId, studentId, text(form, "feature"), text(form, "value") === "open");
   else if (op === "stage") result = await setStageOverride(db, teacher.classId, studentId, text(form, "value") ? Number(text(form, "value")) : null);
-  else if (op === "job") result = await changeStudentJob(db, teacher.classId, studentId, text(form, "value") || null);
+  else if (op === "job") result = await changeStudentJob(db, teacher.classId, studentId, text(form, "value") || null, voyage.day);
   else result = { ok: false, message: "지원하지 않는 요청이에요." };
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");

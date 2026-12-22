@@ -24,6 +24,7 @@ import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/serv
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
+import { sendPostings } from "@/lib/server/services/drafts.ts";
 import { swapTask } from "@/lib/server/services/tasks.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { growthStage, heroLevel, heroXp } from "@/lib/odyssey/hero.ts";
@@ -436,6 +437,16 @@ export async function seatRequestReviewAction(_prev: FormState, form: FormData):
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: approve ? "확인했어요. 자리 바꾸는 날에 옮겨요." : "신청을 돌려보냈어요." };
+}
+
+/** 뽑은 초안 가운데 선생님이 고른 것만 공고로 보낸다 */
+export async function sendPostingsAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const result = await sendPostings(db, teacher, form.getAll("task").map(String), Number(text(form, "reward")), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: `공고 ${result.sent}개를 보냈어요.` };
 }
 
 export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {

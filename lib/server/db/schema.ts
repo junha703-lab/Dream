@@ -317,6 +317,9 @@ export const postings = odyssey.table("postings", {
   competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
   /** open | closed */
   status: text("status").notNull().default("open"),
+  /** 직업별 업무에서 뽑아 보낸 공고면 그 업무와 보낸 날. 직접 만든 공고는 비어 있다 */
+  taskKey: text("task_key"),
+  postedOn: date("posted_on", { mode: "string" }),
   createdBy: uuid("created_by"),
   createdAt: createdAt(),
 }, (t) => [index("postings_class_idx").on(t.classId)]);

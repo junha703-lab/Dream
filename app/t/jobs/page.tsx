@@ -3,19 +3,46 @@ import { requireTeacher } from "@/lib/server/session.ts";
 import { postingTemplateList } from "@/lib/server/services/journey.ts";
 import { classPostings } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
-import { createPostingAction, postingStatusAction, templateAction } from "../../actions.ts";
+import { postingDrafts } from "@/lib/server/services/drafts.ts";
+import { createPostingAction, postingStatusAction, sendPostingsAction, templateAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { Icon } from "../../_components/icon.tsx";
 
 const APP_LABEL: Record<string, string> = { working: "수행 중", submitted: "확인 대기", confirmed: "완료" };
 
-export default async function TeacherJobsPage() {
-  const { db, teacher } = await requireTeacher();
-  const [list, templates] = await Promise.all([classPostings(db, teacher.classId), postingTemplateList(db, teacher.classId)]);
+export default async function TeacherJobsPage({ searchParams }: { searchParams: Promise<{ draw?: string }> }) {
+  const { db, teacher, today } = await requireTeacher();
+  const draw = Math.max(0, Math.min(999, Math.floor(Number((await searchParams).draw)) || 0));
+  const [board, list, templates] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId), postingTemplateList(db, teacher.classId)]);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
   const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
   return (
     <>
+      <section className="card stack" id="drafts">
+        <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 오늘의 공고</span><h1 style={{ fontSize: 22 }}>{board.sentToday ? `오늘 공고 ${board.sentToday}개를 보냈어요` : "이 공고를 보낼까요?"}</h1>
+          <p className="muted">직업마다 업무 하나씩 무작위로 뽑았어요. 보내기 전에는 학생에게 보이지 않아요. 보내면 지난번에 뽑아 보낸 공고는 마감돼요.</p></div>
+          {board.schoolDay ? <Link className="btn btn--ghost btn--small" href={`/t/jobs?draw=${draw + 1}`} scroll={false} prefetch={false} style={{ whiteSpace: "nowrap", flex: "none" }}>🎲 다시 뽑기</Link> : null}</div>
+        {!board.schoolDay ? <p className="notice notice--info">공고는 항해 기간의 학교 오는 날에 보내요.</p> : (
+          <>
+            {board.readers ? null : <p className="notice notice--info">아직 공고 메뉴가 열린 학생이 없어요. 업무를 3번 확인받은 학생부터 볼 수 있어요.</p>}
+            <ActionForm key={`${today}-${draw}-${board.sentToday}`} action={sendPostingsAction} className="stack">
+              <div className="posting-grid">
+                {board.drafts.map((d) => (
+                  <label key={d.key} className="task-item draft" aria-label={`${d.title} 보내기`}>
+                    <input type="checkbox" name="task" value={d.key} defaultChecked={!board.sentToday} />
+                    <span><small className="muted">{d.jobIcon} {d.jobTitle} · {d.capacity}명</small><strong>{d.icon} {d.title}</strong><span className="muted">{d.description}</span></span>
+                  </label>
+                ))}
+              </div>
+              <div className="row">
+                <label className="row"><span>보수</span><select className="select" name="reward" defaultValue={POSTING.rewards[0]} style={{ width: 120 }}>{POSTING.rewards.map((n) => <option key={n} value={n}>{n}꿈</option>)}</select></label>
+                <button className="btn">{board.sentToday ? "고른 공고 더 보내기" : "확인하고 보내기"}</button>
+              </div>
+            </ActionForm>
+          </>
+        )}
+      </section>
+
       <section className="card">
         <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 일자리 공고</span><h1 style={{ fontSize: 22 }}>다른 직업의 일을 공고로 열어요</h1>
           <p className="muted">학생은 기본업무를 3번 확인받으면 바로(늦어도 2주차 월요일) 공고를 볼 수 있어요. 학생이 결과를 제출하면 <Link href="/t/review">업무 확인</Link>에서 확인하고, 확인하면 보수가 바로 들어가요.</p></div></div>

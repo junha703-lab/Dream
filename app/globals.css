@@ -1368,3 +1368,8 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 
 .game-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; text-align: left; font-weight: 700; }
 .game-steps small { color: var(--muted); font-weight: 600; }
+
+.draft { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.draft input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.draft > span { display: grid; gap: 4px; }
+.draft:not(:has(input:checked)) { opacity: .55; }

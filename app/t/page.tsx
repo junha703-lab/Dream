@@ -7,6 +7,7 @@ import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/li
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { flagSummary } from "@/lib/odyssey/flags.ts";
 import { cancelAttendanceAction, resolveFlagAction, resolveFlagKindAction, setStartDateAction, settleAction } from "../actions.ts";
+import { postingDrafts } from "@/lib/server/services/drafts.ts";
 import { ActionForm } from "../_components/action-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -29,11 +30,13 @@ export default async function TeacherToday() {
   const notChanged = voyage.phase === "sailing" && voyage.week === JOB_CHANGE_WEEK ? await notChangedJob(db, teacher.classId) : null;
   const flagCount = flagGroups.reduce((n, g) => n + g.items.length, 0);
   const roll = voyage.phase === "sailing" && !voyage.weekend ? await classAttendance(db, teacher.classId, today) : null;
+  const draft = await postingDrafts(db, teacher.classId, today);
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
     counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
     pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 진행도·역량이 쌓이고, 공고 보수는 바로 들어가요", tone: "coral" } : null,
     nextSeatChange(teacher.startDate, voyage.date)?.isToday ? { href: "/t/seats", icon: "chair", title: "오늘은 자리 바꾸는 날", desc: "자리 신청을 확인한 뒤 자리를 바꿔요", tone: "sun" } : null,
+    draft.schoolDay && draft.readers && !draft.sentToday ? { href: "/t/jobs", icon: "compass", title: "오늘의 공고 확인하기", desc: "뽑아 둔 공고를 보고 학생에게 보내요", tone: "leaf" } : null,
     seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 자리 바꾸는 날에 옮겨요", tone: "sun" } : null,
     weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
     flagCount ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flagCount}건`, desc: flagSummary(flagGroups), tone: "violet" } : null,

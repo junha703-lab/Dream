@@ -186,3 +186,22 @@ export function rarelyPicked(task: { required: boolean; weekday: number | null; 
   if (task.required || task.weekday || task.isNew) return false;
   return task.lastWeek <= 1 && task.weekBefore <= 1 && job.lastWeek >= 3 && job.weekBefore >= 3;
 }
+
+/** 공고로 내지 않는 업무: 은행원 창구 화면을 봐야 해서 다른 직업은 할 수 없다 */
+const DESK_ONLY = new Set(["bank_news", "bank_review"]);
+
+/** 공고로 뽑을 수 있는 업무: 쓰는 업무와 쉬는 후보 모두. 담당자가 매일 하는 고정 업무는 빼고, 요일이 정해진 업무는 그날에만 */
+export function postingPool(weekday: number): TaskSeed[] {
+  return TASKS.filter((t) => !t.required && !DESK_ONLY.has(t.key) && (!t.weekday || t.weekday === weekday));
+}
+
+/** 직업마다 하나씩: 아직 안 냈거나 가장 오래전에 낸 업무 가운데서 무작위로 */
+export function drawPostings(pool: readonly TaskSeed[], lastPosted: ReadonlyMap<string, string | null>, random: () => number = Math.random): TaskSeed[] {
+  return [...new Set(pool.map((t) => t.jobCode))].map((code) => {
+    const mine = pool.filter((t) => t.jobCode === code);
+    const when = (t: TaskSeed) => lastPosted.get(t.key) ?? "";
+    const oldest = mine.map(when).sort()[0];
+    const choices = mine.filter((t) => when(t) === oldest);
+    return choices[Math.floor(random() * choices.length)];
+  });
+}

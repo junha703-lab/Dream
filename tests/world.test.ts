@@ -167,6 +167,16 @@ test("캐릭터 소품·배경은 성장단계마다 새로 열린다", async ()
   assert.equal(backgroundStage("sky"), 1); assert.equal(accessoryStage("none"), 1);
 });
 
+test("머리 모양은 성별마다 다르게 고르고, 성별을 바꾸면 맞는 모양으로 바뀐다", async () => {
+  const { DEFAULT_LOOK, HAIR_BY_GENDER, encodeLook, normalizeLook, withGender } = await import("../lib/odyssey/world.ts");
+  const keys = (ge: string) => HAIR_BY_GENDER[ge].map((h) => h.key);
+  assert.ok(keys("boy").includes("shaggy") && !keys("boy").includes("wave"));
+  assert.ok(keys("girl").includes("wave") && keys("girl").includes("long") && !keys("girl").includes("shaggy"));
+  for (const ge of ["boy", "girl"]) for (const hair of keys(ge)) assert.ok(normalizeLook(encodeLook({ ...DEFAULT_LOOK, ge, hair })), hair);
+  assert.equal(withGender({ ...DEFAULT_LOOK, hair: "shaggy" }, "girl").hair, "long");
+  assert.equal(withGender({ ...DEFAULT_LOOK, hair: "short" }, "girl").hair, "short", "둘 다 있는 모양은 그대로");
+});
+
 test("캐릭터 모습: 예전 값도 읽고, 기본값은 줄여 저장, 모르는 값은 거절", async () => {
   const { parseLook, encodeLook, normalizeLook, DEFAULT_LOOK } = await import("../lib/odyssey/world.ts");
   assert.deepEqual(parseLook("bob"), { ...DEFAULT_LOOK, hair: "bob" });

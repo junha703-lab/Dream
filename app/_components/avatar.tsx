@@ -23,6 +23,15 @@ function Hair({ kind, color }: { kind: AvatarHair; color: string }) {
     const lock = <><path d="M45 62 C34 72 46 82 38 92 C31 102 44 108 38 118 C35 126 43 133 50 128 C58 122 50 114 54 106 C59 97 50 91 53 82 C55 76 55 70 54 62Z" fill={color} /><path d="M47 74 C44 82 50 86 46 95 C42 103 49 109 45 119" stroke={shade(color, .28)} strokeWidth="1.8" fill="none" strokeLinecap="round" /></>;
     return <>{lock}<g transform="translate(160 0) scale(-1 1)">{lock}</g><path d="M41 82 C35 49 54 31 80 31 C106 31 125 49 119 82 C117 69 107 58 90 50 C84 47 77 47 72 50 C57 57 45 67 41 82Z" fill={color} /><path d="M54 46 C62 38 72 36 82 37" stroke="#fff" strokeOpacity=".25" strokeWidth="4" fill="none" strokeLinecap="round" /></>;
   }
+  // 장발(남자): 가운데 가르마에 어깨까지 내려오고 끝이 삐죽한 머리
+  if (kind === "shaggy") {
+    const lock = <path d="M47 58 C38 72 38 92 41 107 L34 116 L46 113 L50 122 L55 110 C51 96 51 80 56 60Z" fill={color} />;
+    return <>{lock}<g transform="translate(160 0) scale(-1 1)">{lock}</g><path d="M42 80 C37 48 55 31 80 31 C105 31 123 48 118 80 C115 66 104 56 85 46 C82 43 78 43 75 46 C56 56 45 66 42 80Z" fill={color} /><path d="M80 32 V43 M47 76 C45 88 46 98 47 106 M113 76 C115 88 114 98 113 106" stroke={shade(color, .3)} strokeWidth="1.8" fill="none" strokeLinecap="round" /></>;
+  }
+  if (kind === "parted") return <><path d="M43 79 C38 46 58 30 83 30 C107 30 122 46 117 79 C115 67 111 59 103 55 C89 55 74 50 66 41 C63 52 53 59 48 66 C45 70 44 74 43 79Z" fill={color} /><path d="M66 41 C68 36 71 33 75 31 M80 50 C88 53 96 54 104 53" stroke={shade(color, .3)} strokeWidth="1.8" fill="none" strokeLinecap="round" /></>;
+  if (kind === "curly") return <><g fill={color}>{([[47, 68, 8], [48, 56, 10], [56, 44, 11], [68, 37, 11], [81, 34, 12], [94, 37, 11], [105, 45, 11], [112, 56, 10], [113, 68, 8], [62, 52, 9], [74, 50, 10], [87, 50, 10], [99, 53, 9]] as const).map(([x, y, q]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={q} />)}</g><g fill="none" stroke={shade(color, .3)} strokeWidth="1.8" strokeLinecap="round"><path d="M55 48 q5 -7 11 -2 M75 40 q6 -7 12 -1 M97 45 q7 -4 9 4 M66 54 q5 -5 10 0 M88 54 q5 -5 9 0" /></g></>;
+  // 양갈래: 가운데 가르마 앞머리와 머리끈
+  if (kind === "twin") return <><path d="M43 78 C39 47 57 31 80 31 C103 31 121 47 117 78 C113 64 104 55 88 50 C84 48 82 46 80 42 C78 46 76 48 72 50 C56 55 47 64 43 78Z" fill={color} /><circle cx="43" cy="70" r="5" fill="#ff8fb3" /><circle cx="117" cy="70" r="5" fill="#ff8fb3" /></>;
   if (kind === "spiky") return <path d="M44 78 C42 66 44 58 47 53 L40 46 L53 44 L51 32 L65 38 L72 24 L83 35 L97 25 L100 39 L114 36 L110 49 L122 54 L114 61 C116 67 117 72 116 78 C112 66 105 60 95 58 C79 65 60 63 51 62 C47 67 45 72 44 78Z" fill={color} />;
   if (kind === "long") return <>{sideBang}<path d="M45 70 C40 96 42 116 46 128 L56 126 C52 108 50 88 50 72Z M115 70 C120 96 118 116 114 128 L104 126 C108 108 110 88 110 72Z" fill={color} /></>;
   if (kind === "ponytail") return <>{sideBang}<circle cx="116" cy="52" r="5" fill={shade(color, .25)} /></>;
@@ -36,6 +45,8 @@ function HairBack({ kind, color }: { kind: AvatarHair; color: string }) {
   if (kind === "bob") return <path d="M80 32 C50 32 37 54 37 80 C37 98 40 110 48 113 H112 C120 110 123 98 123 80 C123 54 110 32 80 32Z" fill={shade(color, .2)} />;
   if (kind === "wave") return <path d="M80 32 C48 32 36 54 38 74 C30 83 32 92 38 98 C30 106 32 116 39 120 C38 130 48 138 58 133 C70 138 90 138 102 133 C112 138 122 130 121 120 C128 116 130 106 122 98 C128 92 130 83 122 74 C124 54 112 32 80 32Z" fill={shade(color, .2)} />;
   if (kind === "long") return <path d="M46 62 C40 96 42 122 50 132 L110 132 C118 122 120 96 114 62Z" fill={shade(color, .18)} />;
+  if (kind === "shaggy") return <path d="M80 32 C48 32 36 56 38 84 C37 100 38 112 35 122 L48 119 L56 128 L67 121 L80 129 L93 121 L104 128 L112 119 L125 122 C122 112 123 100 122 84 C124 56 112 32 80 32Z" fill={shade(color, .2)} />;
+  if (kind === "twin") return <g fill={color}><path d="M46 64 C26 62 18 82 23 102 C25 113 31 121 38 126 C44 116 46 100 47 82Z" /><path d="M114 64 C134 62 142 82 137 102 C135 113 129 121 122 126 C116 116 114 100 113 82Z" /></g>;
   if (kind === "ponytail") return <path d="M112 50 C132 56 134 84 126 104 C122 92 120 76 108 64Z" fill={color} />;
   return null;
 }

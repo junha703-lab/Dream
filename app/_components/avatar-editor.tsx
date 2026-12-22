@@ -3,7 +3,7 @@
 // 소품과 배경은 성장단계가 오르면 열린다. 막는 것은 서버가 하고(checkLookStage), 여기서는 잠금 표시만 한다.
 import { useActionState, useState } from "react";
 import { avatarAction, type FormState } from "../actions.ts";
-import { AVATAR_BACKGROUND, AVATAR_HAIR, AVATAR_PARTS, accessoryStage, backgroundStage, encodeLook, parseLook, type AvatarLook, type AvatarPart } from "../../lib/odyssey/world.ts";
+import { AVATAR_BACKGROUND, AVATAR_PARTS, HAIR_BY_GENDER, accessoryStage, backgroundStage, encodeLook, parseLook, withGender, type AvatarLook, type AvatarPart } from "../../lib/odyssey/world.ts";
 import { levelForStage } from "../../lib/odyssey/hero.ts";
 import { Avatar } from "./avatar.tsx";
 
@@ -22,9 +22,10 @@ export function AvatarEditor({ hair: savedHair, background: savedBackground, ico
   const encoded = encodeLook(look);
   const changed = encoded !== encodeLook(parseLook(savedHair)) || background !== savedBackground;
   const set = (part: keyof AvatarLook, value: string) => setLook((prev) => ({ ...prev, [part]: value }));
+  const hairs = HAIR_BY_GENDER[look.ge] ?? HAIR_BY_GENDER.boy;
   const randomize = () => {
     // 성별은 그대로 두고, 소품·배경은 열린 것 중에서만
-    const next = { ...look, hair: pick(Object.keys(AVATAR_HAIR)) } as AvatarLook;
+    const next = { ...look, hair: pick(hairs).key } as AvatarLook;
     for (const part of Object.keys(AVATAR_PARTS) as AvatarPart[]) if (part !== "ge") next[part] = pick(Object.keys(AVATAR_PARTS[part].options).filter((key) => part !== "ac" || accessoryStage(key) <= stage));
     setLook(next); setBackground(pick(Object.keys(AVATAR_BACKGROUND).filter((key) => backgroundStage(key) <= stage)));
   };
@@ -33,14 +34,14 @@ export function AvatarEditor({ hair: savedHair, background: savedBackground, ico
   type Option = { key: string; label: string; color?: string; thumb?: { hair: string; background: string }; lockedAt?: number; on: boolean; choose: () => void };
   const lockOf = (need: number, inUse: boolean) => (need > stage && !inUse ? need : undefined);
   let options: Option[];
-  if (tab === "hair") options = Object.entries(AVATAR_HAIR).map(([key, label]) => ({ key, label, thumb: { hair: encodeLook({ ...look, hair: key as AvatarLook["hair"] }), background }, on: look.hair === key, choose: () => set("hair", key) }));
+  if (tab === "hair") options = hairs.map(({ key, label }) => ({ key, label, thumb: { hair: encodeLook({ ...look, hair: key }), background }, on: look.hair === key, choose: () => set("hair", key) }));
   else if (tab === "bg") options = Object.entries(AVATAR_BACKGROUND).map(([key, b]) => ({ key, label: b.label, thumb: { hair: encoded, background: key }, lockedAt: lockOf(b.stage, key === savedBackground), on: background === key, choose: () => setBackground(key) }));
   else {
     const part = tab;
     options = Object.entries(AVATAR_PARTS[part].options).map(([key, o]) => ({
       key, label: o.label, color: "color" in o ? o.color : undefined,
-      thumb: part === "ge" || part === "ac" ? { hair: encodeLook({ ...look, [part]: key }), background } : undefined,
-      lockedAt: part === "ac" ? lockOf(accessoryStage(key), key === parseLook(savedHair).ac) : undefined, on: look[part] === key, choose: () => set(part, key) }));
+      thumb: part === "ge" || part === "ac" ? { hair: encodeLook(part === "ge" ? withGender(look, key) : { ...look, [part]: key }), background } : undefined,
+      lockedAt: part === "ac" ? lockOf(accessoryStage(key), key === parseLook(savedHair).ac) : undefined, on: look[part] === key, choose: () => (part === "ge" ? setLook((prev) => withGender(prev, key)) : set(part, key)) }));
   }
 
   return (

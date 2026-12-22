@@ -55,7 +55,8 @@ export function nextRoomItem(bestSavings: number): RoomItem | null {
 
 export const AVATAR_HAIR = {
   short: "단정한 머리", wave: "웨이브", bob: "단발", spiky: "활동적인 머리",
-  long: "긴 생머리", ponytail: "포니테일", bun: "똥머리", buzz: "짧은 스포츠",
+  long: "긴 생머리", ponytail: "포니테일", bun: "똥머리", buzz: "스포츠머리",
+  shaggy: "장발", parted: "가르마", curly: "곱슬머리", twin: "양갈래",
 } as const;
 /** 배경 장면. stage 성장단계가 되면 고를 수 있다(단계마다 두 개씩) */
 export const AVATAR_BACKGROUND = {
@@ -96,6 +97,12 @@ export const AVATAR_PARTS = {
     spyglass: { label: "망원경", stage: 5 }, parrot: { label: "앵무새 친구", stage: 6 },
   } },
 } as const;
+/** 성별마다 고를 수 있는 머리 모양. 첫 값은 성별을 바꿨을 때 처음 보이는 모양이다 */
+export const HAIR_BY_GENDER: Record<string, readonly { key: AvatarHair; label: string }[]> = {
+  boy: (["short", "parted", "buzz", "spiky", "curly", "shaggy"] as const).map((key) => ({ key, label: AVATAR_HAIR[key] })),
+  girl: (["long", "wave", "bob", "ponytail", "twin", "bun", "short"] as const).map((key) => ({ key, label: key === "short" ? "숏컷" : AVATAR_HAIR[key] })),
+};
+
 export type AvatarPart = keyof typeof AVATAR_PARTS;
 export const AVATAR_PART_KEYS = Object.keys(AVATAR_PARTS) as AvatarPart[];
 export type AvatarLook = { hair: AvatarHair } & { [K in AvatarPart]: string };
@@ -119,6 +126,12 @@ export function parseLook(raw: string | null | undefined): AvatarLook {
 
 export function encodeLook(look: AvatarLook): string {
   return [look.hair, ...AVATAR_PART_KEYS.filter((p) => look[p] !== DEFAULT_LOOK[p]).map((p) => `${p}=${look[p]}`)].join(";");
+}
+
+/** 성별을 바꾼다. 지금 머리 모양이 그 성별에 없으면 첫 모양으로 바꾼다 */
+export function withGender(look: AvatarLook, ge: string): AvatarLook {
+  const list = HAIR_BY_GENDER[ge] ?? HAIR_BY_GENDER.boy;
+  return { ...look, ge, hair: list.some((h) => h.key === look.hair) ? look.hair : list[0].key };
 }
 
 /** 저장할 수 있는 모습인지 확인하고 표준 모양으로. 하나라도 모르는 값이 있으면 null */

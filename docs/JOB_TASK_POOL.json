@@ -300,7 +300,7 @@
     {
       "code": "planner",
       "title": "행사기획자",
-      "confirmed": false,
+      "confirmed": true,
       "tasks": [
         {
           "title": "놀이 한 판 열기",
@@ -333,7 +333,7 @@
           "status": "reserve"
         }
       ],
-      "note": "경찰관으로 바꾼 직업이라 지금은 쓰지 않음. 다시 열 때를 위해 보관"
+      "note": "업무는 확정. 직업은 경찰관으로 바뀌어 지금 앱에서 닫혀 있음"
     }
   ]
 }

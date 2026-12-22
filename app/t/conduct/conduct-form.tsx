@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { recordConductAction } from "../../actions.ts";
+import { TEACHER_SEAT } from "@/lib/odyssey/config.ts";
 import { CONDUCT, suggestedStep } from "@/lib/odyssey/conduct.ts";
 
 type Person = { id: string; name: string; number: number; cash: number; thisWeek: number; hasSeat: boolean; inTimeout: boolean };
 
-export function ConductForm({ people, emptySeats }: { people: Person[]; emptySeats: { id: string; label: string }[] }) {
+export function ConductForm({ people, emptySeats }: { people: Person[]; emptySeats: { id: string; label: string; kind: string }[] }) {
   const [studentId, setStudentId] = useState("");
   const [action, setAction] = useState<"note" | "fine" | "seat">("note");
   const who = people.find((p) => p.id === studentId);
@@ -55,13 +56,13 @@ export function ConductForm({ people, emptySeats }: { people: Person[]; emptySea
         who && !who.hasSeat ? <p className="notice notice--error">이 학생은 아직 자리가 없어요.</p>
           : who?.inTimeout ? <p className="notice notice--error">이미 선생님 옆자리에 있어요.</p>
           : emptySeats.length ? (
-            <label className="field"><span>옮길 빈자리 (선생님 가까운 자리)</span>
-              <select className="select" name="seatId" required defaultValue="">
+            <label className="field"><span>옮길 자리</span>
+              <select className="select" name="seatId" required defaultValue={emptySeats[0].kind === TEACHER_SEAT.kind ? emptySeats[0].id : ""}>
                 <option value="" disabled>자리 고르기</option>
                 {emptySeats.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
             </label>
-          ) : <p className="notice notice--error">빈자리가 없어요. 집·자리 화면에서 선생님 옆에 자리를 하나 더 만들어 주세요.</p>
+          ) : <p className="notice notice--error">선생님 옆자리가 없거나 이미 차 있어요. 집·자리 화면에서 확인해 주세요.</p>
       ) : null}
       <label className="field"><span>메모 (학생도 자기 지갑 기록에서 봐요)</span>
         <input className="input" name="memo" maxLength={80} placeholder={action === "note" ? "예: 친구에게 사과하고 복도 안전 포스터 만들기" : "예: 쉬는 시간 복도에서 세 번째 뛰기"} />

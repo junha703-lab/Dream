@@ -184,6 +184,8 @@ export const SEAT_KINDS = {
   wide: { label: "넓은 자리", rent: 300, icon: "🛋️" },
 } as const;
 export type SeatKind = keyof typeof SEAT_KINDS;
+/** 칠판 왼쪽 선생님 옆자리. 생활 규칙에서만 쓰고, 신청·무작위 배치·직접 배정에서는 뺀다. 학급에 하나 */
+export const TEACHER_SEAT = { kind: "teacher", label: "선생님 옆자리" } as const;
 export function isSeatKind(value: string): value is SeatKind {
   return Object.hasOwn(SEAT_KINDS, value);
 }

@@ -740,6 +740,9 @@ body { font-size: 16px; background: #eef2f6; }
 /* ── 교실 배치도 ── */
 .classroom { display: grid; gap: 10px; }
 .classroom-board { justify-self: center; width: min(560px, 80%); padding: 8px; border-radius: var(--r-chip); background: #2f5d50; color: #fff; text-align: center; font-weight: 800; letter-spacing: .6em; }
+.classroom-front { display: grid; grid-template-columns: clamp(76px, 16%, 120px) 1fr; gap: 10px; align-items: center; }
+.classroom-front .classroom-board { width: min(560px, 100%); }
+.map-seat.map-seat--teacher { background: #fff6dc; border-color: #e9b949; }
 .classroom-room { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: stretch; }
 .classroom-side { writing-mode: vertical-rl; display: grid; place-items: center; padding: 6px 3px; border-radius: var(--r-chip); background: #eef4f7; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .2em; }
 .classroom-grid { display: grid; gap: 8px; }

@@ -3,6 +3,7 @@
 import { and, asc, desc, eq, inArray, like } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/client.ts";
+import { TEACHER_SEAT } from "../../odyssey/config.ts";
 import { communityGoals, seatRequests, seats, students, transactions } from "../db/schema.ts";
 import { CONDUCT, isBehavior, isFineAmount, kstDate, timeoutEndsAtSettle, type ConductAction } from "../../odyssey/conduct.ts";
 import { applyMoney, MoneyError } from "./money.ts";
@@ -131,7 +132,7 @@ export async function conductBoard(db: Db, classId: string, today: string) {
   const weekCount = new Map<string, number>();
   const thisWeek = records.filter((r) => weekOfKey(r.kind, r.key) === week);
   for (const r of thisWeek) weekCount.set(r.studentId, (weekCount.get(r.studentId) ?? 0) + 1);
-  const seatRows = await db.select({ id: seats.id, label: seats.label, occupantId: seats.occupantId }).from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
+  const seatRows = await db.select({ id: seats.id, label: seats.label, kind: seats.kind, occupantId: seats.occupantId }).from(seats).where(eq(seats.classId, classId)).orderBy(asc(seats.sortOrder), asc(seats.label));
   const held = await heldSeats(db, classId);
   const name = new Map(people.map((p) => [p.id, p]));
   const timeouts = [...held.entries()].map(([seatId, studentId]) => ({
@@ -142,7 +143,8 @@ export async function conductBoard(db: Db, classId: string, today: string) {
   return {
     week,
     people: people.map((p) => ({ ...p, thisWeek: weekCount.get(p.id) ?? 0, hasSeat: seatRows.some((s) => s.occupantId === p.id), inTimeout: [...held.values()].includes(p.id) })),
-    emptySeats: seatRows.filter((s) => !s.occupantId && !held.has(s.id)),
+    /** 선생님 옆자리가 비어 있으면 맨 앞에 */
+    emptySeats: seatRows.filter((s) => !s.occupantId && !held.has(s.id)).sort((x, y) => Number(y.kind === TEACHER_SEAT.kind) - Number(x.kind === TEACHER_SEAT.kind)),
     timeouts,
     recent: records.slice(0, 20).map((r) => ({ id: r.id, studentId: r.studentId, kind: r.kind, cashDelta: r.cashDelta, memo: r.memo, createdAt: r.createdAt, name: name.get(r.studentId)?.name ?? "", number: name.get(r.studentId)?.number ?? 0 })),
     weekRecords: thisWeek.length,

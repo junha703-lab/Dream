@@ -83,6 +83,29 @@ test("선생님 옆자리: 원래 자리는 비워 두고 지키다가 주급날
   assert.equal(await endTimeouts(db, classId, { studentId: a }), 0);
 });
 
+test("칠판 왼쪽 선생님 옆자리: 하나만, 생활 규칙에서만 쓰고 신청·무작위·직접 배정에서는 빠짐", async () => {
+  const { addTeacherSeat, replaceSeatsWithLayout } = await import("../lib/server/services/life.ts");
+  const { db, classId, ids: [a, b] } = await setup(2);
+  assert.ok((await createSeats(db, classId, [{ label: "1", kind: "standard" }])).ok);
+  assert.ok((await addTeacherSeat(db, classId)).ok);
+  assert.equal((await addTeacherSeat(db, classId)).ok, false, "학급에 하나");
+  const near = async () => (await classSeats(db, classId)).find((s) => s.kind === "teacher")!;
+  assert.ok((await replaceSeatsWithLayout(db, classId, [{ row: 1, col: 1, kind: "standard" }, { row: 1, col: 2, kind: "standard" }])).ok);
+  assert.ok(await near(), "배치도를 새로 만들어도 남음");
+  assert.equal((await assignSeat(db, classId, (await near()).id, a)).ok, false);
+  await setFeature(db, classId, a, "housing", true); await give(db, a, 2000);
+  assert.equal((await requestSeat(db, a, (await near()).id, day(3))).ok, false);
+  const mixed = await randomSeating(db, classId);
+  assert.ok(mixed.ok && mixed.placed === 2);
+  assert.equal((await near()).occupantId, null, "무작위로 앉지 않음");
+  const spot = (await conductBoard(db, classId, day(3))).emptySeats[0];
+  assert.equal(spot.kind, "teacher");
+  assert.ok((await recordConduct(db, classId, { studentId: b, behavior: "위험한 장난", action: "seat", memo: "", seatId: spot.id }, day(3))).ok);
+  assert.equal((await near()).occupantId, b);
+  assert.equal(await endTimeouts(db, classId, { studentId: b }), 1);
+  assert.equal((await near()).occupantId, null);
+});
+
 test("안전한 한 주 보너스: 반 전체 한 주에 한 번", async () => {
   const { db, classId, ids } = await setup(2);
   const first = await giveSafeWeekBonus(db, classId, day(5));

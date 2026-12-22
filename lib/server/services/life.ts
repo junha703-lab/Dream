@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions } from "../db/schema.ts";
-import { ECONOMY, SEAT_KINDS, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
+import { ECONOMY, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
 import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
@@ -41,7 +41,7 @@ export async function claimedSeatIds(db: Db, classId: string): Promise<Set<strin
 export async function randomSeating(db: Db, classId: string, random: () => number = () => randomInt(0, 2 ** 32) / 2 ** 32): Promise<Result<{ placed: number; kept: number; unseated: number }>> {
   const [waiting] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved")));
   if (waiting) return { ok: false, message: "옮기기로 한 자리 예약이 남아 있어요. 선점 자리를 먼저 옮긴 뒤 섞어 주세요." };
-  const list = await db.select({ id: seats.id, occupantId: seats.occupantId }).from(seats).where(eq(seats.classId, classId));
+  const list = await db.select({ id: seats.id, occupantId: seats.occupantId }).from(seats).where(and(eq(seats.classId, classId), ne(seats.kind, TEACHER_SEAT.kind)));
   if (!list.length) return { ok: false, message: "먼저 자리를 만들어 주세요." };
   const claimed = await claimedSeatIds(db, classId);
   // 선생님 옆자리 학생과 그 학생이 비워 둔 원래 자리도 그대로 둔다
@@ -113,10 +113,16 @@ export async function replaceSeatsWithLayout(db: Db, classId: string, cells: Lay
   if (n) return { ok: false, message: `학생이 앉아 있는 자리가 ${n}개 있어요. 배치도를 바꾸려면 먼저 자리를 모두 비워 주세요.` };
   const labels = layoutLabels(cells);
   await db.transaction(async (tx) => {
-    await tx.delete(seats).where(eq(seats.classId, classId));
+    await tx.delete(seats).where(and(eq(seats.classId, classId), ne(seats.kind, TEACHER_SEAT.kind)));
     await tx.insert(seats).values(cells.map((c, i) => ({ classId, label: labels[i], kind: c.kind, weeklyRent: SEAT_KINDS[c.kind].rent, sortOrder: layoutOrder(c.row, c.col) })));
   });
   return { ok: true, created: cells.length };
+}
+
+/** 칠판 왼쪽에 선생님 옆자리를 하나 놓는다. 이미 있으면 그대로 둔다 */
+export async function addTeacherSeat(db: Db, classId: string): Promise<Result> {
+  const made = await db.insert(seats).values({ classId, label: TEACHER_SEAT.label, kind: TEACHER_SEAT.kind, weeklyRent: ECONOMY.weeklyRent, sortOrder: 0 }).onConflictDoNothing().returning({ id: seats.id });
+  return made.length ? { ok: true } : { ok: false, message: "선생님 옆자리가 이미 있어요." };
 }
 
 export async function deleteSeat(db: Db, classId: string, seatId: string): Promise<Result> {
@@ -129,7 +135,7 @@ export async function deleteSeat(db: Db, classId: string, seatId: string): Promi
 
 export async function setSeatKind(db: Db, classId: string, seatId: string, kind: string): Promise<Result> {
   if (!isSeatKind(kind)) return { ok: false, message: "자리 종류를 골라 주세요." };
-  const updated = await db.update(seats).set({ kind, weeklyRent: SEAT_KINDS[kind].rent }).where(and(eq(seats.id, seatId), eq(seats.classId, classId))).returning({ id: seats.id });
+  const updated = await db.update(seats).set({ kind, weeklyRent: SEAT_KINDS[kind].rent }).where(and(eq(seats.id, seatId), eq(seats.classId, classId), ne(seats.kind, TEACHER_SEAT.kind))).returning({ id: seats.id });
   return updated.length ? { ok: true } : { ok: false, message: "우리 반 자리가 아니에요." };
 }
 
@@ -137,6 +143,7 @@ export async function setSeatKind(db: Db, classId: string, seatId: string, kind:
 export async function assignSeat(db: Db, classId: string, seatId: string, studentId: string | null): Promise<Result> {
   const [seat] = await db.select().from(seats).where(and(eq(seats.id, seatId), eq(seats.classId, classId)));
   if (!seat) return { ok: false, message: "우리 반 자리가 아니에요." };
+  if (seat.kind === TEACHER_SEAT.kind) return { ok: false, message: "선생님 옆자리는 생활 규칙 화면에서 옮겨 주세요." };
   const heldBy = (await heldSeats(db, classId)).get(seatId);
   if (heldBy && heldBy !== studentId) return { ok: false, message: "선생님 옆자리에 간 친구가 잠시 비워 둔 자리예요. 생활 화면에서 먼저 돌려보내 주세요." };
   if (studentId) {
@@ -161,7 +168,7 @@ export async function requestSeat(db: Db, studentId: string, seatId: string, tod
   const [room] = await db.select({ startDate: classrooms.startDate }).from(classrooms).where(eq(classrooms.id, student.classId));
   if (!nextSeatChange(room.startDate, today)) return { ok: false, message: "자리 바꾸기 세 번이 모두 끝나서 이제 신청할 수 없어요." };
   const [seat] = await db.select().from(seats).where(and(eq(seats.id, seatId), eq(seats.classId, student.classId)));
-  if (!seat) return { ok: false, message: "자리를 다시 골라 주세요." };
+  if (!seat || seat.kind === TEACHER_SEAT.kind) return { ok: false, message: "자리를 다시 골라 주세요." };
   if (seat.occupantId === studentId) return { ok: false, message: "이미 내 자리예요." };
   if (seat.occupantId) return { ok: false, message: "다른 친구가 쓰고 있는 자리예요." };
   const [reserved] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, seatId), eq(seatRequests.status, "reserved"), ne(seatRequests.studentId, studentId)));

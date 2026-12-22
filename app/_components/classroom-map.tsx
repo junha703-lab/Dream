@@ -9,7 +9,7 @@ export function hasLayout(seats: Placed[]) {
   return seats.length > 0 && seats.every((s) => seatPosition(s.sortOrder));
 }
 
-export function ClassroomMap<T extends Placed>({ seats, render, label }: { seats: T[]; render: (seat: T) => ReactNode; label: string }) {
+export function ClassroomMap<T extends Placed>({ seats, render, label, teacherSeat }: { seats: T[]; render: (seat: T) => ReactNode; label: string; teacherSeat?: ReactNode }) {
   const placed = seats.map((s) => ({ seat: s, pos: seatPosition(s.sortOrder)! }));
   const rows = Math.max(...placed.map((p) => p.pos.row));
   const cols = Math.max(...placed.map((p) => p.pos.col));
@@ -17,7 +17,7 @@ export function ClassroomMap<T extends Placed>({ seats, render, label }: { seats
   const template = Array.from({ length: cols }, (_, i) => (used.has(i + 1) ? "minmax(0, 1fr)" : "clamp(6px, 2vw, 20px)")).join(" ");
   return (
     <div className="classroom" role="group" aria-label={label}>
-      <div className="classroom-board">칠판</div>
+      {teacherSeat ? <div className="classroom-front">{teacherSeat}<div className="classroom-board">칠판</div></div> : <div className="classroom-board">칠판</div>}
       <div className="classroom-room">
         <span className="classroom-side">바깥 창문</span>
         <div className="classroom-grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${rows}, auto)` }}>

@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { classSeats, classTaxTotals, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { roster } from "@/lib/server/services/teacher.ts";
-import { ECONOMY, SEAT_CHANGE_WEEKS, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
-import { createSeatsAction, changeSeatsAction, seatAdminAction, seatRequestReviewAction } from "../../actions.ts";
+import { ECONOMY, SEAT_CHANGE_WEEKS, SEAT_KINDS, TEACHER_SEAT, isSeatKind, won } from "@/lib/odyssey/config.ts";
+import { createSeatsAction, changeSeatsAction, seatAdminAction, seatRequestReviewAction, teacherSeatAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { Icon } from "../../_components/icon.tsx";
 import { ClassroomMap, hasLayout } from "../../_components/classroom-map.tsx";
@@ -13,9 +14,11 @@ import { LayoutBuilder } from "./layout-builder.tsx";
 export default async function SeatsPage() {
   const { db, teacher, today } = await requireTeacher();
   const change = nextSeatChange(teacher.startDate, today);
-  const [seatList, requests, reserved, students, tax] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId), classTaxTotals(db, teacher.classId)]);
+  const [allSeats, requests, reserved, students, tax] = await Promise.all([classSeats(db, teacher.classId), pendingSeatRequests(db, teacher.classId), pendingSeatRequests(db, teacher.classId, "reserved"), roster(db, teacher.classId), classTaxTotals(db, teacher.classId)]);
+  const seatList = allSeats.filter((s) => s.kind !== TEACHER_SEAT.kind);
+  const teacherSeat = allSeats.find((s) => s.kind === TEACHER_SEAT.kind);
   const claimedCount = seatList.filter((seat) => seat.claimed).length;
-  const seated = new Set(seatList.map((s) => s.occupantId).filter(Boolean));
+  const seated = new Set(allSeats.map((s) => s.occupantId).filter(Boolean));
   const unseated = students.filter((s) => s.status === "active" && !seated.has(s.id));
   const mapped = hasLayout(seatList);
   const current = mapped ? seatList.flatMap((s) => { const p = seatPosition(s.sortOrder); return p && isSeatKind(s.kind) ? [{ ...p, kind: s.kind }] : []; }) : null;
@@ -110,13 +113,27 @@ export default async function SeatsPage() {
         </div>
         {change?.isToday ? null : <p className="muted">{change ? `자리 바꾸기 단추는 ${change.week}주차 ${koreanDate(change.date)}에 켜져요.` : "자리 바꾸기 세 번이 모두 끝났어요."}</p>}
         {mapped ? (
-          <ClassroomMap seats={seatList} label="지금 자리 배치" render={(seat) => (
+          <ClassroomMap seats={seatList} label="지금 자리 배치" teacherSeat={teacherSeat ? (
+            <div className={`map-seat map-seat--teacher${teacherSeat.occupantId ? "" : " map-seat--empty"}`}><small>{teacherSeat.label}</small><strong>{teacherSeat.occupantName ?? "빈 자리"}</strong></div>
+          ) : null} render={(seat) => (
             <div className={`map-seat map-seat--${seat.kind}${seat.occupantId ? "" : " map-seat--empty"}`}>
               <small>{seat.label}</small>
-              <strong>{seat.occupantName ?? "빈 자리"}</strong>
+              <strong>{seat.occupantName ?? (seat.held ? "비워 둠" : "빈 자리")}</strong>
               <small>{seat.claimed ? "🎟️ 선점" : isSeatKind(seat.kind) ? SEAT_KINDS[seat.kind].label : ""}</small>
             </div>
           )} />
+        ) : null}
+        {seatList.length ? (
+          <div className="row" style={{ margin: "12px 0" }}>
+            {!teacherSeat ? <ActionForm action={teacherSeatAction} inline><button className="btn btn--ghost btn--small">🪑 칠판 왼쪽에 선생님 옆자리 놓기</button></ActionForm>
+              : <span className="muted">🪑 선생님 옆자리는 <Link href="/t/conduct">생활 규칙</Link>에서 옮겨 앉혀요. 학생이 신청하거나 무작위로 앉지 않아요.</span>}
+            {teacherSeat && !teacherSeat.occupantId ? (
+              <ActionForm action={seatAdminAction} inline confirm="선생님 옆자리를 치울까요?">
+                <input type="hidden" name="op" value="delete" /><input type="hidden" name="seatId" value={teacherSeat.id} />
+                <button className="btn btn--ghost btn--small">치우기</button>
+              </ActionForm>
+            ) : null}
+          </div>
         ) : null}
         {seatList.length ? (
           <div className="table-wrap">

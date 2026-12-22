@@ -16,7 +16,7 @@ import {
 import { clearSessionCookie, requireStudent, requireTeacher, schoolNow, sessionToken, setSessionCookie, studentGate } from "@/lib/server/session.ts";
 import { parseRoster } from "@/lib/roster.ts";
 import {
-  applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
+  addTeacherSeat, applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
   reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, changeSeats,
 } from "@/lib/server/services/life.ts";
 import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.ts";
@@ -406,6 +406,15 @@ export async function seatLayoutAction(_prev: FormState, form: FormData): Promis
   revalidatePath("/t", "layout");
   revalidatePath("/s", "layout");
   return { ok: true, message: `배치도대로 자리 ${result.created}개를 만들었어요. 아래에서 학생을 앉혀 주세요.` };
+}
+
+export async function teacherSeatAction(): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await addTeacherSeat(db, teacher.classId);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: "선생님 옆자리를 놓았어요." };
 }
 
 export async function seatAdminAction(_prev: FormState, form: FormData): Promise<FormState> {

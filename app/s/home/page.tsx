@@ -3,7 +3,7 @@ import { seatMap } from "@/lib/server/services/life.ts";
 import { myTimeout } from "@/lib/server/services/conduct.ts";
 import { addDays, koreanDate, nextSeatChange } from "@/lib/odyssey/calendar.ts";
 import { recentTransactions } from "@/lib/server/services/progress.ts";
-import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
+import { ECONOMY, SEAT_KINDS, TEACHER_SEAT, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
@@ -22,7 +22,9 @@ export default async function HomePage() {
   // 자리 바꾸는 날: 3·5·7주차 월요일. 세 번이 끝나면 신청도 닫힌다
   const change = nextSeatChange(voyage.rawDay ? addDays(voyage.date, 1 - voyage.rawDay) : null, voyage.date);
   const when = change ? (change.isToday ? "오늘" : `${change.week}주차 ${koreanDate(change.date)}`) : "";
-  const pending = map.seats.find((s) => s.id === map.pendingSeatId);
+  const classSeats = map.seats.filter((s) => s.kind !== TEACHER_SEAT.kind);
+  const teacherSeat = map.seats.find((s) => s.kind === TEACHER_SEAT.kind);
+  const pending = classSeats.find((s) => s.id === map.pendingSeatId);
   return (
     <>
       <WordHelp words={["rent", "seat_fee"]} />
@@ -53,8 +55,8 @@ export default async function HomePage() {
           {change ? <span className="pill">🔄 다음 자리 바꾸는 날 {when}</span> : null}
           <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 옮길 때 한 번</span>
         </div>
-        {hasLayout(map.seats) ? (
-          <ClassroomMap seats={map.seats} label="우리 교실 자리 배치도" render={(seat) => {
+        {hasLayout(classSeats) ? (
+          <ClassroomMap seats={classSeats} label="우리 교실 자리 배치도" teacherSeat={teacherSeat ? <div className={`map-seat map-seat--teacher${teacherSeat.mine ? " map-seat--mine" : ""}`}><strong>{teacherSeat.label}</strong>{teacherSeat.mine ? <small className="map-seat-state">지금 내 자리</small> : null}</div> : null} render={(seat) => {
             const info = kindInfo(seat.kind);
             const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
             const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong>
@@ -66,9 +68,9 @@ export default async function HomePage() {
               </ActionForm>
             ) : <div className={`map-seat map-seat--${seat.kind} map-seat--${state}`}>{body}</div>;
           }} />
-        ) : map.seats.length ? (
+        ) : classSeats.length ? (
           <div className="seat-grid">
-            {map.seats.map((seat) => {
+            {classSeats.map((seat) => {
               const info = kindInfo(seat.kind);
               const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
               return (

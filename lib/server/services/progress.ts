@@ -18,7 +18,7 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
 }
 
 /** 경험치로 세는 '번 꿈'. 저축한 돈 찾기나 상점 환불은 번 돈이 아니다. 출석 취소는 음수라 저절로 빠진다 */
-const EARNED_KINDS = ["attendance", "salary", "first_salary", "job_reward", "interest", "safety_bonus"];
+const EARNED_KINDS = ["attendance", "salary", "first_salary", "job_reward", "extra_task", "interest", "safety_bonus"];
 
 /** 진행도와 저장된 성장단계. 서로 기다릴 필요가 없는 조회라 한꺼번에 보낸다 */
 async function loadProgress(db: Db, studentId: string, day: number): Promise<{ snapshot: ProgressSnapshot; savedStage: number | null }> {

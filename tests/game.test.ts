@@ -44,7 +44,7 @@ test("확인받은 날에만 열리고, 반 전체가 같은 게임을 하며, �
 
   const see = (id: string, d: number) => studentGame(db, id, classId, day(d));
   assert.deepEqual(await see(a, 1), { state: "locked", game: null });
-  for (const id of [a, b]) assert.ok((await submitTask(db, id, { taskKey: "police_tablet", summary: "바른 사용을 알려 줬어요" }, day(1))).ok);
+  for (const id of [a, b]) assert.ok((await submitTask(db, id, { taskKey: "police_patrol", summary: "바른 사용을 알려 줬어요" }, day(1))).ok);
   assert.deepEqual(await see(a, 1), { state: "waiting", game: null }, "확인 전에는 이름도 주소도 주지 않는다");
   await db.update(taskSubmissions).set({ status: "confirmed" }).where(eq(taskSubmissions.studentId, a));
   assert.equal((await see(b, 1)).state, "waiting", "친구가 확인받아도 나는 그대로");

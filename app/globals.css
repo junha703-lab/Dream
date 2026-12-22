@@ -1341,3 +1341,27 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 @keyframes lv-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-height: 640px) { .levelup-stage { height: 190px; } .levelup-level { font-size: 42px; } }
 @media (prefers-reduced-motion: reduce) { .levelup, .levelup * { animation-delay: 0s !important; } }
+
+/* ── 오늘의 업무 카드 ─────────────────────── */
+.task-board { display: grid; gap: 14px; }
+.task-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.task-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 138px; padding: 14px 10px; border: 2px solid var(--line); border-bottom-width: 5px; border-radius: 18px; background: #fff; text-align: center; cursor: pointer; }
+.task-card strong { font-size: 17px; line-height: 1.35; }
+.task-card .pill { white-space: normal; }
+.task-card-icon { font-size: 34px; line-height: 1.2; }
+.task-card:active { transform: translateY(2px); border-bottom-width: 3px; margin-bottom: 2px; }
+.task-card:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+.task-card--first { grid-column: 1 / -1; min-height: 104px; border-color: var(--sea); }
+.task-card--passed { border-color: var(--violet); background: #fbfaff; }
+.task-card--off { background: #f6f8f9; color: var(--muted); }
+.task-card--off .task-card-icon { filter: grayscale(1); opacity: .6; }
+.task-card[aria-expanded="true"] { border-color: var(--sea); background: var(--sea-soft); }
+.task-hint { text-align: center; }
+.pill--violet { background: var(--violet-soft); color: #5a3fd0; }
+/* ── 선생님: 업무 통계 ─────────────────────── */
+.task-stat { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 0; border-top: 2px solid var(--line); }
+.task-stat-bar { height: 10px; border-radius: 99px; background: #eef2f4; overflow: hidden; }
+.task-stat-bar i { display: block; height: 100%; border-radius: 99px; background: var(--sea); }
+.task-stat--rare .task-stat-bar i { background: var(--coral); }
+.task-stat > form, .task-stat > details { grid-column: 1 / -1; }
+.task-stat summary { cursor: pointer; font-weight: 800; color: var(--sea-dark); }

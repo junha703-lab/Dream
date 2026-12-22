@@ -24,6 +24,7 @@ import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/serv
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
+import { swapTask } from "@/lib/server/services/tasks.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { growthStage, heroLevel, heroXp } from "@/lib/odyssey/hero.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
@@ -305,6 +306,15 @@ export async function reviewAction(_prev: FormState, form: FormData): Promise<Fo
   revalidatePath("/t", "layout");
   if (!done) return { ok: false, message: lastError || "처리할 제출을 골라 주세요." };
   return { ok: true, message: decision === "confirm" ? `${done}건을 확인했어요.` : "돌려보냈어요." };
+}
+
+/** 거의 고르지 않는 업무를 쉬는 후보와 바꾼다 */
+export async function swapTaskAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await swapTask(db, teacher.classId, text(form, "out"), text(form, "in"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  return { ok: true, message: `‘${result.out}’ 대신 ‘${result.in}’을(를) 넣었어요.` };
 }
 
 export async function settleAction(_prev: FormState, form: FormData): Promise<FormState> {

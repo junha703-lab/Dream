@@ -228,9 +228,8 @@ test("같은 업무는 하루에 한 번, 확인 전이어도 다음 날 또 기
   const id = created.issued[0].studentId;
   assert.ok((await chooseJob(db, id, "environment")).ok);
   const tasks = await tasksForJob(db, "environment");
-  assert.equal(tasks[0].title, "1인1역 검사표 확인(비서)");
-  assert.deepEqual(tasks.map((t) => t.title), ["1인1역 검사표 확인(비서)", "교실 쓰레기 줍기", "자리 정돈", "교실 환경 점검"]);
-  assert.ok(!tasks.some((t) => /분리배출|환기/.test(t.title + t.description)), "분리배출·환기는 1인1역이라 뺌");
+  assert.ok(tasks[0].required, "1인1역 확인은 매일 하는 고정 업무");
+  assert.deepEqual(tasks.map((t) => t.title), ["1인1역 확인하기", "쓰레기 줍기", "자리 정돈 도와주기", "교실 공기 바꾸기"]);
   const day = (n: number) => addDays("2027-03-08", n - 1);
   const secretary = { taskKey: tasks[0].key, summary: "검사표를 확인해서 냈어요" };
   assert.ok((await submitTask(db, id, secretary, day(1))).ok);
@@ -252,7 +251,7 @@ test("직업 목록: 행사기획자 대신 경찰관, 고를 수 있는 직업�
   assert.equal(list.length, 13);
   assert.ok(!list.some((j) => j.code === "planner"), "행사기획자는 새로 고를 수 없음");
   const police = list.find((j) => j.code === "police");
-  assert.deepEqual(police?.tasks.map((t) => t.title), ["복도·교실 안전 지킴", "이번 주 안전 규칙 알리기", "위험한 장난 말리기", "태블릿 바른 사용 지킴", "하교 전 안전 순찰"]);
+  assert.deepEqual(police?.tasks.map((t) => t.title), ["🛡️ 안전 한 바퀴", "📣 오늘의 안전 약속", "✋ 멈춰! 도와주기", "🚶 뛰는 학생 단속하기"]);
   assert.equal((await chooseJob(db, created.issued[0].studentId, "planner")).ok, false);
   assert.ok((await chooseJob(db, created.issued[0].studentId, "police")).ok);
 });

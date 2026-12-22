@@ -197,6 +197,7 @@ export const POSTING = {
 /** 선생님이 바로 열 수 있는 공고 예시 */
 export const POSTING_TEMPLATES = [
   { icon: "🧺", title: "분실물 상자 정리", worldKey: "info", description: "분실물 상자 물건을 종류별로 정리해 목록을 만들고, 주인을 찾아 돌려줘요.", reward: 200, capacity: 2, competencies: { self_management: 1, community: 1 } },
+  { icon: "🔎", title: "잃어버린 물건 찾아 주기", worldKey: "organize", description: "주인 없는 물건 하나의 주인을 찾아 줘요. 주인을 못 찾으면 선생님께 드려요.", reward: 150, capacity: 1, competencies: { community: 1 } },
   { icon: "📔", title: "추억 앨범 한 쪽 만들기", worldKey: "express", description: "이번 주 우리 반에서 있었던 일을 그림과 글로 졸업 추억 앨범 한 쪽에 담아요.", reward: 250, capacity: 2, competencies: { aesthetic_emotion: 1, creative_thinking: 1 } },
   { icon: "📢", title: "아침 안내 방송", worldKey: "express", description: "오늘의 일정과 알림을 정리해서 친구들에게 또박또박 안내해요.", reward: 200, capacity: 1, competencies: { collaborative_communication: 1, knowledge_information: 1 } },
   { icon: "👟", title: "신발장 정리 도우미", worldKey: "space", description: "신발장을 정리하고, 이름표가 떨어진 칸은 다시 붙이거나 선생님께 알려요.", reward: 150, capacity: 2, competencies: { community: 1, self_management: 1 } },

@@ -177,10 +177,27 @@ export const basicJobTasks = odyssey.table("basic_job_tasks", {
   jobCode: text("job_code").notNull().references(() => jobs.code),
   title: text("title").notNull(),
   description: text("description").notNull(),
-  /** photo | result | peer | checklist | system */
+  /** act | photo | result | peer | checklist | system */
   proofMode: text("proof_mode").notNull(),
   sortOrder: integer("sort_order").notNull().default(0),
+  icon: text("icon").notNull().default("✏️"),
+  /** use: 지금 쓰는 업무 | reserve: 쉬는 후보 | retired: 옛 업무(지난 기록용) */
+  status: text("status").notNull().default("use"),
+  /** 매일 가장 먼저 하는 고정 업무 */
+  required: boolean("required").notNull().default(false),
+  /** 이 요일에만 하는 업무(1=월 … 5=금) */
+  weekday: smallint("weekday"),
+  /** 두 명이 함께하는 업무 */
+  pair: boolean("pair").notNull().default(false),
 });
+
+/** 학급에서 선생님이 바꿔 넣거나 쉬게 한 업무. 없으면 basic_job_tasks.status를 따른다 */
+export const classTaskChoices = odyssey.table("class_task_choices", {
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  taskKey: text("task_key").notNull().references(() => basicJobTasks.key),
+  active: boolean("active").notNull(),
+  updatedAt: updatedAt(),
+}, (t) => [primaryKey({ columns: [t.classId, t.taskKey] })]);
 
 export const taskSubmissions = odyssey.table("task_submissions", {
   id: uuid("id").primaryKey().defaultRandom(),

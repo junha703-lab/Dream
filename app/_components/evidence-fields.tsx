@@ -4,6 +4,7 @@
 import { useRef, useState } from "react";
 
 const PROOF_HELP: Record<string, { icon: string; title: string; how: string }> = {
+  act: { icon: "✍️", title: "한 일을 적어요", how: "무엇을 어떻게 했는지 한 문장으로 적어요. 친구의 이름이나 비밀은 적지 않아요." },
   photo: { icon: "📸", title: "결과물로 남겨요", how: "결과가 보이는 사진을 패들렛·드라이브 등에 올리고 주소를 붙여 넣어요. 주소가 없으면 한 일을 자세히 적어도 돼요." },
   result: { icon: "🧾", title: "만든 결과물을 설명해요", how: "무엇을 만들었는지, 누가 쓸 수 있는지 적어요." },
   peer: { icon: "🤝", title: "함께한 친구가 확인해요", how: "누구와 함께 했는지 적고, 아래에서 그 친구를 골라요." },

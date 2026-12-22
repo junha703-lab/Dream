@@ -8,7 +8,7 @@ import { LinkPending } from "./link-pending.tsx";
 const GROUPS = [
   { title: "오늘", items: [{ href: "/t", label: "오늘 할 일", icon: "clipboard" }, { href: "/t/review", label: "업무 확인", icon: "check" }] },
   { title: "학급 운영", items: [{ href: "/t/jobs", label: "일자리 공고", icon: "compass" }, { href: "/t/seats", label: "집·자리", icon: "chair" }, { href: "/t/conduct", label: "생활 규칙", icon: "hands" }, { href: "/t/community", label: "공동체기금", icon: "hands" }, { href: "/t/shop", label: "꿈 상점", icon: "bundle" }, { href: "/t/game", label: "오늘의 게임", icon: "game" }] },
-  { title: "살펴보기", items: [{ href: "/t/report", label: "진행 리포트", icon: "chart" }] },
+  { title: "살펴보기", items: [{ href: "/t/tasks", label: "직업별 업무", icon: "target" }, { href: "/t/report", label: "진행 리포트", icon: "chart" }] },
   { title: "관리", items: [{ href: "/t/accounts", label: "학생 계정", icon: "users" }, { href: "/t/settings", label: "학급 설정", icon: "gear" }] },
 ];
 

@@ -384,11 +384,15 @@ export async function bankDesk(db: Db, classId: string, today: string) {
     .from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
     .where(and(eq(students.classId, classId), inArray(transactions.kind, ["saving", "withdrawal"]), gte(transactions.createdAt, since)))
     .groupBy(transactions.kind);
+  // 어제까지의 합계 = 지금 합계 - 오늘 늘고 준 만큼
+  const [moved] = await db.select({ net: sql<number>`coalesce(sum(${transactions.savingsDelta}), 0)::int` }).from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), gte(transactions.createdAt, since)));
   const pick = (kind: string) => todayRows.find((r) => r.kind === kind) ?? { n: 0, total: 0 };
   return {
     students: list.length,
     savers: list.filter((s) => s.savings > 0).length,
     totalSavings: list.reduce((sum, s) => sum + s.savings, 0),
+    changeFromYesterday: moved.net,
     expectedInterest: list.reduce((sum, s) => sum + weeklyInterest(s.savings), 0),
     interestRate: ECONOMY.weeklyInterestRate,
     todaySaving: pick("saving"),

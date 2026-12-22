@@ -5,6 +5,9 @@ import type { Db } from "../db/client.ts";
 import { basicJobTasks, classJobSalaries, classrooms, jobWorlds, jobs, studentBadges, studentProgress, students, taskSubmissions } from "../db/schema.ts";
 import { checkSaving, checkWithdrawal } from "../../odyssey/economy.ts";
 import { JOB_CAPACITY, ECONOMY, JOB_CHANGE_WEEK } from "../../odyssey/config.ts";
+import { weekday } from "../../odyssey/calendar.ts";
+import { DAILY } from "../../odyssey/tasks.ts";
+import { classTasks } from "./tasks.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
 
@@ -40,10 +43,10 @@ export async function jobChoices(db: Db, classId: string) {
     .where(and(eq(students.classId, classId), isNotNull(students.jobCode))).groupBy(students.jobCode);
   const [{ n: classSize }] = await db.select({ n: count() }).from(students).where(eq(students.classId, classId));
   const capacity = Math.max(JOB_CAPACITY, Math.ceil(classSize / Math.max(1, all.length)));
-  const tasks = await db.select().from(basicJobTasks).orderBy(basicJobTasks.sortOrder);
+  const tasks = (await classTasks(db, classId)).filter((t) => t.active);
   return all.map((job) => {
     const used = taken.find((t) => t.code === job.code)?.n ?? 0;
-    return { ...job, used, capacity, full: used >= capacity, tasks: tasks.filter((t) => t.jobCode === job.code).map((t) => ({ title: t.title, description: t.description })) };
+    return { ...job, used, capacity, full: used >= capacity, tasks: tasks.filter((t) => t.jobCode === job.code).map((t) => ({ title: `${t.icon} ${t.title}`, description: t.description })) };
   });
 }
 
@@ -97,9 +100,10 @@ export async function finishOnboarding(db: Db, studentId: string): Promise<void>
   await db.update(students).set({ onboarded: true, updatedAt: new Date() }).where(and(eq(students.id, studentId), isNotNull(students.jobCode)));
 }
 
-export async function tasksForJob(db: Db, jobCode: string | null) {
+/** 지금 쓰는 업무만. 학급을 주면 선생님이 바꿔 넣은 것까지 반영한다 */
+export async function tasksForJob(db: Db, jobCode: string | null, classId: string | null = null) {
   if (!jobCode) return [];
-  return db.select().from(basicJobTasks).where(eq(basicJobTasks.jobCode, jobCode)).orderBy(basicJobTasks.sortOrder);
+  return (await classTasks(db, classId, jobCode)).filter((t) => t.active);
 }
 
 /** 친구 확인을 부탁할 수 있는 우리 반 친구(이름만) */
@@ -115,8 +119,6 @@ export async function mySubmissions(db: Db, studentId: string, limit = 10) {
     .where(eq(taskSubmissions.studentId, studentId)).orderBy(desc(taskSubmissions.submittedAt)).limit(limit);
 }
 
-export const DAILY_SUBMISSION_LIMIT = 2;
-
 export async function submitTask(db: Db, studentId: string, input: { taskKey: string; summary: string; evidenceUrl?: string; friendId?: string }, today: string): Promise<Result> {
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
@@ -124,8 +126,10 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
   if (voyage.phase === "before") return { ok: false, message: "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." };
   if (voyage.phase === "finished") return { ok: false, message: "항해가 끝났어요." };
   if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 업무는 학교에 오는 날 기록해요." };
-  const [task] = await db.select().from(basicJobTasks).where(eq(basicJobTasks.key, input.taskKey));
-  if (!task || task.jobCode !== student.jobCode) return { ok: false, message: "내 기본직업의 업무를 골라 주세요." };
+  const myTasks = await tasksForJob(db, student.jobCode, student.classId);
+  const task = myTasks.find((t) => t.key === input.taskKey);
+  if (!task) return { ok: false, message: "내 기본직업의 업무를 골라 주세요." };
+  if (task.weekday && task.weekday !== weekday(today)) return { ok: false, message: `이 업무는 ${"일월화수목금토"[task.weekday]}요일에만 해요.` };
   const summary = input.summary.trim();
   if (summary.length < 5) return { ok: false, message: "한 일을 5글자 이상 적어 주세요." };
   if (summary.length > 300) return { ok: false, message: "300글자 안으로 적어 주세요." };
@@ -138,13 +142,15 @@ export async function submitTask(db: Db, studentId: string, input: { taskKey: st
     if (task.proofMode !== "peer") return { ok: false, message: "이 업무는 선생님이 확인해요." };
     if (!(await classmates(db, studentId, student.classId)).some((f) => f.id === friendId)) return { ok: false, message: "함께한 친구를 다시 골라 주세요." };
   }
+  if (task.pair && !friendId) return { ok: false, message: "두 명이 함께하는 업무예요. 함께한 친구를 골라 주세요." };
   // 같은 업무는 하루에 한 번. 어제 기록이 아직 확인 전이어도 오늘 한 일은 오늘 기록할 수 있다(매일 하는 업무). 돌려받은 기록은 다시 쓸 수 있다
-  const [sameToday] = await db.select({ n: count() }).from(taskSubmissions)
-    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.taskKey, task.key), eq(taskSubmissions.day, voyage.day), ne(taskSubmissions.status, "returned")));
-  if (sameToday.n > 0) return { ok: false, message: "이 업무는 오늘 이미 기록했어요. 내일 다시 기록하거나 다른 업무를 골라 주세요." };
-  const [todayCount] = await db.select({ n: count() }).from(taskSubmissions)
-    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day)));
-  if (todayCount.n >= DAILY_SUBMISSION_LIMIT) return { ok: false, message: `기본업무는 하루에 ${DAILY_SUBMISSION_LIMIT}번까지 기록해요.` };
+  const doneToday = await db.select({ taskKey: taskSubmissions.taskKey }).from(taskSubmissions)
+    .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day), ne(taskSubmissions.status, "returned")));
+  if (doneToday.some((d) => d.taskKey === task.key)) return { ok: false, message: "이 업무는 오늘 이미 기록했어요. 내일 다시 기록하거나 다른 업무를 골라 주세요." };
+  // 하루 하나가 기본, 하나 더는 보너스. 돌려받은 기록은 세지 않아 다시 해도 보너스를 받을 수 있다
+  if (doneToday.length >= DAILY.limit) return { ok: false, message: `기본업무는 하루에 ${DAILY.limit}번까지 기록해요.` };
+  const first = myTasks.find((t) => t.required);
+  if (first && first.key !== task.key && !doneToday.some((d) => d.taskKey === first.key)) return { ok: false, message: `‘${first.title}’를 먼저 기록해 주세요. 매일 하는 기본 업무예요.` };
   await db.insert(taskSubmissions).values({ studentId, taskKey: task.key, summary, evidenceUrl, verifierStudentId: friendId, day: voyage.day, week: voyage.week });
   return { ok: true };
 }

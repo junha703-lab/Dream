@@ -1,5 +1,5 @@
 {
-  "note": "use = 지금 쓰는 업무, reserve = 쉬는 후보. confirmed: false면 선생님 확정 전. 앱과 서버에는 아직 연결하지 않았다.",
+  "note": "use = 지금 쓰는 업무, reserve = 쉬는 후보. confirmed: false면 선생님 확정 전. 앱에서는 lib/odyssey/tasks.ts가 기준이다.",
   "jobs": [
     {
       "code": "banker",

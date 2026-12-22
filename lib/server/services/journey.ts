@@ -28,7 +28,7 @@ export async function peerQueue(db: Db, studentId: string) {
 }
 
 export async function reviewAsFriend(db: Db, studentId: string, submissionId: string, decision: "confirm" | "return", feedback: string, today: string): Promise<Result> {
-  const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, jobCode: basicJobTasks.jobCode, classId: students.classId, verifierId: taskSubmissions.verifierStudentId })
+  const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, day: taskSubmissions.day, jobCode: basicJobTasks.jobCode, classId: students.classId, verifierId: taskSubmissions.verifierStudentId })
     .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
     .where(eq(taskSubmissions.id, submissionId));
   if (!sub || sub.verifierId !== studentId || sub.studentId === studentId) return { ok: false, message: "나에게 온 확인 요청이 아니에요." };
@@ -72,7 +72,7 @@ export async function classReflections(db: Db, classId: string, week: number) {
 
 // ── 항해 일지·수료 카드 ───────────────────────────────
 
-const EARNING_KINDS = ["first_salary", "salary", "job_reward"];
+const EARNING_KINDS = ["first_salary", "salary", "job_reward", "extra_task"];
 
 /** 항해 일지: 내가 해 본 일과 돈의 흐름 */
 export async function voyageLog(db: Db, studentId: string) {

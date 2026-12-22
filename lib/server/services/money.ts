@@ -3,10 +3,10 @@ import { eq } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { students, transactions } from "../db/schema.ts";
 
-export type MoneyKind = "first_salary" | "salary" | "attendance" | "job_reward" | "rent" | "seat_fee" | "saving" | "withdrawal" | "interest" | "donation" | "adjustment" | "conduct" | "fine" | "safety_bonus" | "shop" | "shop_refund" | "room_item";
+export type MoneyKind = "first_salary" | "salary" | "attendance" | "job_reward" | "extra_task" | "rent" | "seat_fee" | "saving" | "withdrawal" | "interest" | "donation" | "adjustment" | "conduct" | "fine" | "safety_bonus" | "shop" | "shop_refund" | "room_item";
 
 export const MONEY_KIND_LABEL: Record<string, string> = {
-  first_salary: "첫 월급", salary: "주급", attendance: "출석", job_reward: "공고 보수", rent: "주거비(세금)", seat_fee: "자리 선점비", saving: "저축", withdrawal: "저축 찾기",
+  first_salary: "첫 월급", salary: "주급", attendance: "출석", job_reward: "공고 보수", extra_task: "한 가지 더 보너스", rent: "주거비(세금)", seat_fee: "자리 선점비", saving: "저축", withdrawal: "저축 찾기",
   interest: "저축 이자", donation: "공동체기금", adjustment: "선생님 조정", conduct: "생활 기록", fine: "생활 규칙 과태료", safety_bonus: "안전한 한 주 보너스", shop: "꿈 상점", shop_refund: "꿈 상점 환불", room_item: "마이룸 소품",
 };
 

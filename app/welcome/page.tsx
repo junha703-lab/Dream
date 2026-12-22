@@ -23,7 +23,7 @@ export default async function WelcomePage() {
       </main>
     );
   }
-  const tasks = await tasksForJob(db, student.jobCode);
+  const tasks = await tasksForJob(db, student.jobCode, student.classId);
   return (
     <main className="center-page">
       <div className="center-card">
@@ -36,8 +36,8 @@ export default async function WelcomePage() {
         </div>
         {tasks[0] ? (
           <div className="job-detail">
-            <strong>첫 번째 업무</strong>
-            <p>{tasks[0].title} — {tasks[0].description}</p>
+            <strong>이런 일을 해요</strong>
+            <ul>{tasks.map((t) => <li key={t.key}><b>{t.icon} {t.title}</b></li>)}</ul>
           </div>
         ) : null}
         <p className="notice notice--info">처음에는 작은 배 한 척으로 출발해요. 일하고 저축할수록 새로운 항로가 하나씩 열려요.</p>

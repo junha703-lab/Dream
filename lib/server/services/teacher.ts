@@ -11,7 +11,8 @@ import { jobChoices, weekTasksConfirmed, type Result } from "./student.ts";
 import { applySeatMoves, rentByStudent } from "./life.ts";
 import { endTimeouts } from "./conduct.ts";
 import { refreshGoal } from "./world.ts";
-import { isMonday, weekDates } from "../../odyssey/calendar.ts";
+import { DAILY } from "../../odyssey/tasks.ts";
+import { dayLabel, isMonday, weekDates } from "../../odyssey/calendar.ts";
 import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_WEEKS, isFeatureKey } from "../../odyssey/config.ts";
 import { settleWeek } from "../../odyssey/economy.ts";
 import { FLAG_GROUPS, groupFlags } from "../../odyssey/flags.ts";
@@ -199,7 +200,7 @@ export async function pendingSubmissions(db: Db, classId: string) {
 }
 
 export async function reviewSubmission(db: Db, teacher: { id: string; classId: string }, submissionId: string, decision: "confirm" | "return", feedback: string, today: string): Promise<Result<{ firstSalary: boolean }>> {
-  const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, jobCode: basicJobTasks.jobCode, classId: students.classId })
+  const [sub] = await db.select({ id: taskSubmissions.id, studentId: taskSubmissions.studentId, status: taskSubmissions.status, day: taskSubmissions.day, jobCode: basicJobTasks.jobCode, classId: students.classId })
     .from(taskSubmissions).innerJoin(students, eq(students.id, taskSubmissions.studentId)).innerJoin(basicJobTasks, eq(basicJobTasks.key, taskSubmissions.taskKey))
     .where(eq(taskSubmissions.id, submissionId));
   if (!sub || sub.classId !== teacher.classId) return { ok: false, message: "우리 반 제출이 아니에요." };
@@ -207,7 +208,7 @@ export async function reviewSubmission(db: Db, teacher: { id: string; classId: s
 }
 
 /** 기본업무 확인(선생님·친구 공통). 확인되면 진행도·역량이 쌓인다. 첫 확인이면 지갑이 열린다(돈은 주급날에). 확인할 자격은 부르는 쪽에서 먼저 살핀다 */
-export async function decideSubmission(db: Db, sub: { id: string; studentId: string; status: string; jobCode: string }, reviewerId: string, decision: "confirm" | "return", feedback: string, day: number): Promise<Result<{ firstSalary: boolean }>> {
+export async function decideSubmission(db: Db, sub: { id: string; studentId: string; status: string; day: number; jobCode: string }, reviewerId: string, decision: "confirm" | "return", feedback: string, day: number): Promise<Result<{ firstSalary: boolean }>> {
   const submissionId = sub.id;
   if (sub.status !== "pending") return { ok: false, message: "이미 처리한 제출이에요." };
   if (decision === "return" && feedback.trim().length < 2) return { ok: false, message: "돌려보내는 까닭을 짧게 적어 주세요." };
@@ -221,6 +222,10 @@ export async function decideSubmission(db: Db, sub: { id: string; studentId: str
     const [job] = await tx.select({ competencies: jobs.competencies }).from(jobs).where(eq(jobs.code, sub.jobCode));
     const events = Object.entries(job?.competencies ?? {}).map(([competencyKey, points]) => ({ studentId: sub.studentId, competencyKey, points, source: `task:${submissionId}` }));
     if (events.length) await tx.insert(competencyEvents).values(events);
+    // 같은 날 다른 업무를 하나 더 확인받으면 보너스. 위에서 진행도 줄을 잠갔으니 동시에 확인해도 한 번만 준다
+    const [sameDay] = await tx.select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int` }).from(taskSubmissions)
+      .where(and(eq(taskSubmissions.studentId, sub.studentId), eq(taskSubmissions.day, sub.day), eq(taskSubmissions.status, "confirmed")));
+    if (sameDay.n > DAILY.goal) await applyMoney(tx as unknown as Db, { studentId: sub.studentId, kind: "extra_task", cashDelta: DAILY.extraReward, memo: `${dayLabel(sub.day)} 업무 한 가지 더`, idempotencyKey: `extra:${sub.studentId}:${sub.day}` });
     // 첫 확인 표시(지갑이 열리는 조건). 돈은 주지 않고, 꿈은 출석과 주급날 주급으로만 들어온다
     if (!progress.firstSalaryReceived) {
       firstSalary = true;

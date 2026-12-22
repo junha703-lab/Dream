@@ -19,7 +19,8 @@ export default async function BankDeskPage() {
         <div className="card-title"><div><h2 className="page-lead">우리 반 은행 장부</h2>
           <p className="muted">친구 한 명 한 명의 돈은 비밀이에요. 은행원은 반 전체 합계를 보고 은행이 잘 돌아가는지 살펴요.</p></div></div>
         <div className="grid-2">
-          <div><span className="muted">우리 반 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p></div>
+          <div><span className="muted">우리 반 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p>
+            <strong>{desk.changeFromYesterday > 0 ? `📈 어제보다 ${won(desk.changeFromYesterday)} 늘었어요` : desk.changeFromYesterday < 0 ? `📉 어제보다 ${won(-desk.changeFromYesterday)} 줄었어요` : "어제와 같아요"}</strong></div>
           <div><span className="muted">이번 주급날 예상 이자 합계 ({Math.round(desk.interestRate * 100)}%)</span><p className="big-number">{won(desk.expectedInterest)}</p></div>
         </div>
       </section>
@@ -33,7 +34,7 @@ export default async function BankDeskPage() {
           <span className="eyebrow">저축하는 친구</span>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{desk.students}명 중</span><strong>{desk.savers}명</strong></div>
           <div className="progress"><i style={{ width: `${saverPct}%` }} /></div>
-          <p className="muted">아직 저축하지 않은 친구에게 은행 이용법을 알려 주면 &lsquo;저축 상담하기&rsquo; 업무가 돼요.</p>
+          <p className="muted">친구 한 명에게 같이 저축해 보자고 권하면 &lsquo;저축 권유하기&rsquo; 업무가 돼요. 얼마를 모았는지는 묻지 않아요.</p>
         </section>
       </div>
       <section className="card stack">
@@ -42,7 +43,7 @@ export default async function BankDeskPage() {
         {[500, 1000, 2000].map((amount) => (
           <div key={amount} className="row" style={{ justifyContent: "space-between" }}><span>{won(amount)}을 저축했다면</span><strong>일주일 이자 {won(weeklyInterest(amount))}</strong></div>
         ))}
-        <p className="muted">먼저 스스로 계산한 뒤 맞춰 보고, 칠판에 적어 친구들에게 알려요. 이자는 주급날 앱이 자동으로 넣어 줘요.</p>
+        <p className="muted">먼저 스스로 계산한 뒤 맞춰 보고, ‘오늘의 돈 퀴즈’로 친구에게 내 봐요. 이자는 주급날 앱이 자동으로 넣어 줘요.</p>
       </section>
       <section className="card stack">
         <span className="eyebrow">은행원 체크리스트</span>
@@ -51,7 +52,7 @@ export default async function BankDeskPage() {
           <li>저축 합계가 어제보다 줄었다면, 찾는 친구가 많았던 까닭을 생각해 봐요.</li>
           <li>주급날에는 이자가 붙어요. 예상 이자를 친구들에게 알려 줄 수 있어요.</li>
         </ul>
-        <p className="muted">살펴본 내용은 <Link href="/s">오늘의 항해</Link>에서 &lsquo;은행 창구 장부 확인&rsquo; 업무로 기록해요.</p>
+        <p className="muted">반 전체 합계만 말해 주면 &lsquo;오늘의 은행 소식&rsquo; 업무가 돼요. <Link href="/s">오늘의 항해</Link>에서 기록해요.</p>
       </section>
     </>
   );

@@ -3,13 +3,13 @@ import { pageAttendedDates, pageHasGames, pageHeroSheet } from "@/lib/server/pag
 import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { weekPath } from "@/lib/odyssey/streak.ts";
 import { WeekPath } from "../_components/week-path.tsx";
-import { DAILY_SUBMISSION_LIMIT } from "@/lib/server/services/student.ts";
+import { DAILY } from "@/lib/odyssey/tasks.ts";
+import { passedToMe } from "@/lib/server/services/tasks.ts";
 import { classmates, jobChangeState, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
-import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
 import { growthStage, XP_RULE } from "@/lib/odyssey/hero.ts";
 import { menuFor } from "@/lib/odyssey/unlocks.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
-import { addDays, dayLabel, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
+import { addDays, dayLabel, koreanDate, weekday, weekOfDay } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, FEATURE_INFO, JOB_CHANGE_WEEK, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { badgeFor } from "@/lib/odyssey/badges.ts";
 import { HeroSheet } from "../_components/hero-sheet.tsx";
@@ -17,7 +17,7 @@ import { ActionForm } from "../_components/action-form.tsx";
 import { checkInAction, friendReviewAction, reflectionAction } from "../actions.ts";
 import { myReflections, peerQueue } from "@/lib/server/services/journey.ts";
 import { REFLECTION, weeklyQuestion } from "@/lib/odyssey/journey.ts";
-import { TaskForm } from "../_components/task-form.tsx";
+import { TaskBoard } from "../_components/task-board.tsx";
 import { Icon } from "../_components/icon.tsx";
 
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -28,16 +28,29 @@ export default async function TodayPage() {
   const { db, student, voyage, open, progress } = await studentGate();
   const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
-  const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames, jobChange] = await Promise.all([
-    tasksForJob(db, student.jobCode), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
+  const tasksNow = tasksForJob(db, student.jobCode, student.classId);
+  const [tasks, passed, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames, jobChange] = await Promise.all([
+    tasksNow, tasksNow.then((list) => passedToMe(db, student, list.map((t) => t.key), voyage)), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
     pageHeroSheet(db, student.id, stage, progress), open.has("housing") ? seatMap(db, student.id, student.classId) : null,
     attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId), jobChangeState(db, student.id, voyage),
   ]);
-  const friends = tasks.some((t) => t.proofMode === "peer") ? mates : [];
   const thought = reflections.find((r) => r.week === voyage.week)?.body ?? "";
-  const pendingKeys = new Set(subs.filter((s) => s.status === "pending").map((s) => s.taskKey));
   // 같은 업무는 하루에 한 번: 오늘 기록한(돌려받지 않은) 업무만 막는다. 어제 것이 확인 전이어도 오늘은 기록할 수 있다
-  const doneTodayKeys = new Set(subs.filter((s) => s.day === voyage.day && s.status !== "returned").map((s) => s.taskKey));
+  const todayStatus = new Map(subs.filter((s) => s.day === voyage.day && s.status !== "returned").map((s) => [s.taskKey, s.status === "confirmed" ? "done" as const : "waiting" as const]));
+  const todayCount = todayStatus.size;
+  const first = tasks.find((t) => t.required);
+  const board = tasks.map((t) => {
+    const offToday = Boolean(t.weekday && t.weekday !== weekday(voyage.date));
+    // 오늘 더 할 수 없는 업무에는 이어받기를 권하지 않는다
+    const from = offToday || todayCount >= DAILY.limit ? undefined : passed.find((p) => p.taskKey === t.key);
+    return {
+      key: t.key, icon: t.icon, title: t.title, description: t.description, proofMode: t.proofMode, required: t.required, pair: t.pair, today: todayStatus.get(t.key) ?? null,
+      from: from ? { job: from.fromJob, title: from.fromTitle } : null,
+      blocked: offToday && t.weekday ? { short: `${"일월화수목금토"[t.weekday]}요일에 해요`, long: `이 업무는 ${"일월화수목금토"[t.weekday]}요일에만 해요.` }
+        : todayCount >= DAILY.limit ? { short: "오늘은 끝!", long: `오늘 ${DAILY.limit}가지를 모두 기록했어요. 내일 또 만나요!` }
+        : first && first.key !== t.key && !todayStatus.has(first.key) ? { short: "기본 업무 다음에", long: `‘${first.title}’를 먼저 기록해 주세요. 매일 하는 기본 업무예요.` } : null,
+    };
+  });
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;
   const closed =
     voyage.phase === "before" ? "아직 출항 전이에요. 선생님이 항해를 시작하면 업무를 기록할 수 있어요." :
@@ -51,18 +64,18 @@ export default async function TodayPage() {
     open.has("bank") ? { href: "/s/bank", icon: "piggy", tone: "leaf", label: "차곡차곡 저축", value: won(student.savings), hint: open.has("my_room") ? "마이룸이 열렸어요" : `${won(roomGoal)}부터 마이룸이 열려요`, pct: open.has("my_room") ? undefined : Math.min(100, Math.round((student.savings / roomGoal) * 100)) } : null,
     open.has("housing") ? { href: "/s/home", icon: "chair", tone: "coral", label: "내 자리", value: seat?.label ?? "아직 없음", hint: seat ? `한 주 ${won(seat.rent)}` : "자리를 신청해 보세요" } : null,
   ].filter((g): g is NonNullable<typeof g> => Boolean(g));
-  const todayCount = subs.filter((s) => s.day === voyage.day).length;
   const confirmedThisWeek = subs.filter((x) => x.status === "confirmed" && weekOfDay(x.day) === voyage.week).length;
   const attendShown = attend.state === "open" || attend.state === "done";
   const confirmedToday = subs.some((s) => s.day === voyage.day && s.status === "confirmed");
   const quests = [
     { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
-    { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: `EXP +${XP_RULE.perActivity}` },
+    { icon: "✏️", title: "오늘의 업무 하나 하기", cur: Math.min(todayCount, DAILY.goal), max: DAILY.goal, href: "#tasks", show: true, reward: `EXP +${XP_RULE.perActivity}` },
+    { icon: "⭐", title: `한 가지 더! 확인받으면 +${DAILY.extraReward}꿈`, cur: todayCount >= DAILY.limit ? 1 : 0, max: 1, href: "#tasks", show: true, reward: `+${DAILY.extraReward}꿈` },
     { icon: "🤝", title: "친구 기록 확인해 주기", cur: 0, max: requests.length, href: "#friends", show: requests.length > 0, reward: "" },
     { icon: "💡", title: "이번 주 생각 남기기", cur: thought ? 1 : 0, max: 1, href: "#thought", show: voyage.phase === "sailing", reward: "" },
     { icon: "🎮", title: "업무 1개 확인받고 게임 열기", cur: confirmedToday ? 1 : 0, max: 1, href: "/s/game", show: hasGames, reward: "" },
   ].filter((q) => q.show);
-  const todayQuests = quests.filter((q) => q.icon !== "💡" && q.icon !== "🎮");
+  const todayQuests = quests.filter((q) => q.icon !== "💡" && q.icon !== "🎮" && q.icon !== "⭐");
   const todayPct = Math.round((todayQuests.reduce((n, q) => n + q.cur / q.max, 0) / Math.max(1, todayQuests.length)) * 100);
   const weekly = { title: voyage.week >= ECONOMY.salaryStartsWeek ? "업무 확인받기 (주급 조건)" : "업무 확인받기 (인턴 주간)", cur: Math.min(1, confirmedThisWeek), max: 1 };
   const path = voyage.phase === "sailing" ? weekPath(addDays(voyage.date, 1 - voyage.rawDay), voyage.week, voyage.date, attended) : null;
@@ -191,19 +204,8 @@ export default async function TodayPage() {
 
       <div className="grid-2">
         <section className="card" id="tasks">
-          <div className="card-title"><div><span className="eyebrow"><Icon name="pencil" size={16} /> {student.jobTitle}의 기본업무</span><h2>오늘 한 일을 골라 기록해요</h2><p className="muted">업무를 누르면 기록 칸이 열려요. 선생님이 확인하면 역량이 쌓여요.</p></div></div>
-          <div className="task-list">
-            {tasks.map((task, i) => (
-              <details key={task.key} className="task-item task-pick" open={i === 0 && !doneTodayKeys.has(task.key) && !closed}>
-                <summary>
-                  <span className="task-pick-title">{task.title}</span>
-                  {doneTodayKeys.has(task.key) ? <span className="pill pill--leaf">오늘 기록함</span> : pendingKeys.has(task.key) ? <span className="pill pill--sun">확인 기다리는 중</span> : <span className="pill pill--gray">{PROOF_MODE_LABEL[task.proofMode] ?? "한 일"}</span>}
-                </summary>
-                <p className="muted">{task.description}</p>
-                <TaskForm taskKey={task.key} proofMode={task.proofMode} disabled={closed ?? (doneTodayKeys.has(task.key) ? "오늘은 이미 기록했어요. 내일 또 기록할 수 있어요." : undefined)} friends={task.proofMode === "peer" ? friends : undefined} />
-              </details>
-            ))}
-          </div>
+          <div className="card-title"><div><span className="eyebrow"><Icon name="pencil" size={16} /> {student.jobTitle}의 오늘 업무</span><h2>하나만 골라서 해요</h2><p className="muted">다른 업무를 하나 더 하고 확인받으면 {won(DAILY.extraReward)}을 받아요.</p></div></div>
+          <TaskBoard tasks={board} closed={closed} friends={mates} />
         </section>
         <section className="card">
           <div className="card-title"><div><span className="eyebrow"><Icon name="book" size={16} /> 나의 업무 기록</span><h2>최근 기록</h2></div></div>

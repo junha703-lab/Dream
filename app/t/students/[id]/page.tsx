@@ -8,7 +8,7 @@ import { myBadges } from "@/lib/server/services/growth.ts";
 import { BADGE_INFO } from "@/lib/odyssey/badges.ts";
 import { myReflections } from "@/lib/server/services/journey.ts";
 import { weeklyQuestion } from "@/lib/odyssey/journey.ts";
-import { studentAdminAction } from "../../../actions.ts";
+import { deleteStudentAction, studentAdminAction } from "../../../actions.ts";
 import { ActionForm } from "../../../_components/action-form.tsx";
 
 export default async function StudentAdminPage({ params }: { params: Promise<{ id: string }> }) {
@@ -75,6 +75,15 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
       <section className="card stack">
         <div><span className="eyebrow">이번 주 생각</span></div>
         {thoughts.length ? thoughts.map((t) => <div key={t.week} className="thought"><small className="muted">{t.week}주차 · {weeklyQuestion(t.week)}</small><p>{t.body}</p></div>) : <p className="muted">아직 쓴 생각이 없어요.</p>}
+      </section>
+      <section className="card stack">
+        <div><span className="eyebrow">계정 지우기</span><h2 style={{ fontSize: 18 }}>이 계정을 완전히 지우기</h2>
+          <p className="muted">시험용이나 잘못 만든 계정에만 써 주세요. 업무 기록, 꿈, 배지, 생각이 모두 사라지고 <b>되돌릴 수 없어요.</b> 전학이나 결석이라면 위의 ‘계정 사용 중지’를 쓰면 기록이 남아요.</p></div>
+        <ActionForm action={deleteStudentAction} inline confirm={`${student.number}번 ${student.name} 계정과 모든 기록을 지울까요? 되돌릴 수 없어요.`}>
+          <input type="hidden" name="studentId" value={id} />
+          <input className="input" name="name" required autoComplete="off" placeholder={`확인: ${student.name}`} aria-label="지울 학생 이름을 똑같이 적기" style={{ width: 220 }} />
+          <button className="btn btn--small btn--danger">완전히 지우기</button>
+        </ActionForm>
       </section>
     </>
   );

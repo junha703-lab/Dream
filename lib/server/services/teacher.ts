@@ -2,7 +2,7 @@
 import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Db } from "../db/client.ts";
-import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
+import { basicJobTasks, classJobSalaries, classrooms, competencyEvents, credentials, featureUnlocks, jobs, sessions, shopItems, shopOrders, studentProgress, students, taskSubmissions, teacherFlags, teachers, weeklySettlements } from "../db/schema.ts";
 import { firstPin, hashPin } from "../pin.ts";
 import { endAllSessions } from "./auth.ts";
 import { applyMoney } from "./money.ts";
@@ -101,6 +101,29 @@ export async function setStudentStatus(db: Db, classId: string, studentId: strin
   }
   else await db.update(credentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(credentials.userId, studentId));
   return { ok: true };
+}
+
+/**
+ * 학생 계정을 완전히 지운다(되돌릴 수 없음). 시험용 계정이나 잘못 만든 계정에만 쓴다. 전학·결석은 사용 중지로 둔다.
+ * 이름을 똑같이 적어야 지운다. 업무·돈·배지·자리 신청 같은 기록은 DB 연결(cascade)로 함께 지워지고, 앉은 자리는 비며, 아직 받지 않은 상점 물건은 진열대로 돌아간다.
+ */
+export async function deleteStudent(db: Db, classId: string, studentId: string, typedName: string): Promise<Result<{ name: string }>> {
+  const result = await db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    const [student] = await tx.select({ name: students.displayName }).from(students).where(and(eq(students.id, studentId), eq(students.classId, classId))).for("update");
+    if (!student) return { ok: false, message: "우리 반 학생이 아니에요." } as const;
+    if (typedName.trim() !== student.name) return { ok: false, message: "이름이 달라서 지우지 않았어요. 학생 이름을 똑같이 적어 주세요." } as const;
+    const waiting = await tx.select({ itemId: shopOrders.itemId, n: count() }).from(shopOrders)
+      .where(and(eq(shopOrders.studentId, studentId), eq(shopOrders.status, "waiting"))).groupBy(shopOrders.itemId);
+    for (const w of waiting) await tx.update(shopItems).set({ stock: sql`${shopItems.stock} + ${w.n}`, updatedAt: new Date() }).where(eq(shopItems.id, w.itemId));
+    // 로그인 정보는 학생 표와 연결돼 있지 않아 직접 지운다
+    await tx.delete(sessions).where(eq(sessions.userId, studentId));
+    await tx.delete(credentials).where(eq(credentials.userId, studentId));
+    await tx.delete(students).where(eq(students.id, studentId));
+    return { ok: true, name: student.name } as const;
+  });
+  if (result.ok) await refreshGoal(db, classId); // 남은 학생이 모두 참여했다면 공동체 목표가 이뤄진다
+  return result;
 }
 
 /** 예외용: 기능 강제 해금 / 다시 잠금. 다시 잠근 기능은 자동 규칙이 열지 않는다. */

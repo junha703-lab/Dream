@@ -10,7 +10,7 @@ import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
 import { donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
-  bulkCreateStudents, changeStudentJob, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
+  bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
 } from "@/lib/server/services/teacher.ts";
 import { clearSessionCookie, requireStudent, requireTeacher, sessionToken, setSessionCookie } from "@/lib/server/session.ts";
@@ -255,6 +255,15 @@ export async function studentAdminAction(_prev: FormState, form: FormData): Prom
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: "반영했어요." };
+}
+
+/** 학생 계정 완전히 지우기. 지우면 이 학생 화면이 없어지므로 학생 계정 목록으로 보낸다 */
+export async function deleteStudentAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const result = await deleteStudent(db, teacher.classId, text(form, "studentId"), text(form, "name"));
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  redirect("/t/accounts");
 }
 
 export async function reviewAction(_prev: FormState, form: FormData): Promise<FormState> {

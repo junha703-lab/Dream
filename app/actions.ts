@@ -19,7 +19,7 @@ import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
   reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, randomSeating,
 } from "@/lib/server/services/life.ts";
-import { createFirstClass } from "@/lib/server/services/setup.ts";
+import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
@@ -48,6 +48,11 @@ export async function firstSetupAction(_prev: FormState, form: FormData): Promis
   });
   if (!result.ok) return { ok: false, message: result.message };
   redirect("/");
+}
+
+export async function resetTeacherPinAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const result = await resetTeacherPin(await getDb(), { teacherId: text(form, "teacherId"), pin: text(form, "pin"), confirm: text(form, "confirm") });
+  return result.ok ? { ok: true, message: "새 PIN으로 바꿨어요." } : { ok: false, message: result.message };
 }
 
 export async function logoutAction(): Promise<void> {

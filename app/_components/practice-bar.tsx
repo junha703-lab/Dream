@@ -2,7 +2,7 @@
 import { PROGRAM_WEEKS } from "../../lib/odyssey/config.ts";
 import { addDays, isSchoolDay, voyageLabel, type VoyageDay } from "../../lib/odyssey/calendar.ts";
 import { PRACTICE, practiceDate } from "../../lib/server/practice-clock.ts";
-import { practiceDateAction } from "../practice-actions.ts";
+import { practiceDateAction, replayLevelUpAction } from "../practice-actions.ts";
 
 function nextSchoolDay(date: string): string {
   let d = addDays(date, 1);
@@ -10,7 +10,7 @@ function nextSchoolDay(date: string): string {
   return d;
 }
 
-export function PracticeBar({ voyage }: { voyage: VoyageDay }) {
+export function PracticeBar({ voyage, level }: { voyage: VoyageDay; level?: number }) {
   if (!PRACTICE) return null;
   const start = voyage.rawDay ? addDays(voyage.date, 1 - voyage.rawDay) : null;
   return (
@@ -21,6 +21,7 @@ export function PracticeBar({ voyage }: { voyage: VoyageDay }) {
         <button key={w} name="date" value={addDays(start, (w - 1) * 7)} aria-pressed={w === voyage.week}>{w}주차</button>
       )) : null}
       {practiceDate() ? <button name="date" value="">진짜 오늘로</button> : null}
+      {level && level > 1 ? <button formAction={replayLevelUpAction}>🎉 레벨업 다시 보기</button> : null}
     </form>
   );
 }

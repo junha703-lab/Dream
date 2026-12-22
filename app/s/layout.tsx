@@ -68,7 +68,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const streak = attended ? attendanceStreak(attended, voyage.date, addDays(voyage.date, 1 - voyage.rawDay)) : 0;
   return (
     <>
-    <PracticeBar voyage={voyage} />
+    <PracticeBar voyage={voyage} level={hero.level} />
     <div className="app-shell">
       <aside className="side-nav">
         <div className="side-brand"><b><Icon name="sail" size={22} stroke={2.2} /></b><span>미래탐험대<small>FUTURE ODYSSEY</small></span></div>

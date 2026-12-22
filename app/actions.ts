@@ -17,7 +17,7 @@ import { clearSessionCookie, requireStudent, requireTeacher, schoolNow, sessionT
 import { parseRoster } from "@/lib/roster.ts";
 import {
   applyPosting, assignSeat, cancelApplication, classSeats, cancelSeatRequest, createPosting, createSeats, deleteSeat, replaceSeatsWithLayout, requestSeat, reviewApplication,
-  reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, randomSeating,
+  reviewSeatRequest, setPostingStatus, setSeatKind, submitApplication, changeSeats,
 } from "@/lib/server/services/life.ts";
 import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
@@ -322,7 +322,7 @@ export async function settleAction(_prev: FormState, form: FormData): Promise<Fo
   const result = await settle(db, teacher, Number(text(form, "week")), today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: `정산했어요. 주급 ${result.paid}명${result.moved ? `, 자리 이동 ${result.moved}명` : ""}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
+  return { ok: true, message: `정산했어요. 주급 ${result.paid}명${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
 }
 
 export async function resolveFlagKindAction(form: FormData): Promise<void> {
@@ -358,11 +358,11 @@ export async function cancelAttendanceAction(_prev: FormState, form: FormData): 
 // ── 2단계: 자리·공고 (학생) ───────────────────────────
 
 export async function requestSeatAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, student } = await requireStudent("app");
-  const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"));
+  const { db, student, today } = await requireStudent("app");
+  const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"), today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈을 내고 옮겨 앉아요.` };
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 자리 바꾸는 날에 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈을 내고 옮겨 앉아요.` };
 }
 
 export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -420,13 +420,13 @@ export async function seatAdminAction(_prev: FormState, form: FormData): Promise
   return { ok: true, message: "반영했어요." };
 }
 
-export async function randomSeatingAction(): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
-  const result = await randomSeating(db, teacher.classId);
+export async function changeSeatsAction(): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const result = await changeSeats(db, teacher.classId, teacher.startDate, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   revalidatePath("/s", "layout");
-  return { ok: true, message: `무작위로 ${result.placed}명을 앉혔어요.${result.kept ? ` 선점한 ${result.kept}명은 그대로예요.` : ""}${result.unseated ? ` 자리가 모자라 ${result.unseated}명은 자리가 없어요.` : ""}` };
+  return { ok: true, message: `자리를 바꿨어요.${result.moved ? ` 선점 ${result.moved}명을 옮기고,` : ""} 무작위로 ${result.placed}명을 앉혔어요.${result.returned ? ` 선점비가 모자라거나 자리가 차서 못 옮긴 신청은 ${result.returned}건이에요.` : ""}${result.kept ? ` 선점한 ${result.kept}명은 그대로예요.` : ""}${result.unseated ? ` 자리가 모자라 ${result.unseated}명은 자리가 없어요.` : ""}` };
 }
 
 export async function seatRequestReviewAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -435,7 +435,7 @@ export async function seatRequestReviewAction(_prev: FormState, form: FormData):
   const result = await reviewSeatRequest(db, teacher.classId, text(form, "requestId"), approve);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: approve ? "확인했어요. 주급날 정산 때 자리를 옮겨요." : "신청을 돌려보냈어요." };
+  return { ok: true, message: approve ? "확인했어요. 자리 바꾸는 날에 옮겨요." : "신청을 돌려보냈어요." };
 }
 
 export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {

@@ -1,6 +1,7 @@
 import { requireFeature } from "@/lib/server/session.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
 import { myTimeout } from "@/lib/server/services/conduct.ts";
+import { addDays, koreanDate, nextSeatChange } from "@/lib/odyssey/calendar.ts";
 import { recentTransactions } from "@/lib/server/services/progress.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, won } from "@/lib/odyssey/config.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
@@ -18,6 +19,9 @@ export default async function HomePage() {
   const [map, recent, timeout] = await Promise.all([seatMap(db, student.id, student.classId), recentTransactions(db, student.id, 60), myTimeout(db, student.id)]);
   const rentPaid = recent.filter((r) => r.kind === "rent" || r.kind === "seat_fee");
   const rentStarted = voyage.week >= ECONOMY.rentStartsWeek;
+  // 자리 바꾸는 날: 3·5·7주차 월요일. 세 번이 끝나면 신청도 닫힌다
+  const change = nextSeatChange(voyage.rawDay ? addDays(voyage.date, 1 - voyage.rawDay) : null, voyage.date);
+  const when = change ? (change.isToday ? "오늘" : `${change.week}주차 ${koreanDate(change.date)}`) : "";
   const pending = map.seats.find((s) => s.id === map.pendingSeatId);
   return (
     <>
@@ -34,7 +38,7 @@ export default async function HomePage() {
         {timeout ? <p className="notice notice--info" style={{ margin: "12px 0 0" }}>🪑 지금은 선생님 옆자리예요. 내 자리 {timeout.original}은(는) 비워 두었고, 다음 주급날 정산 때 돌아가요.</p> : null}
         {pending ? (
           <ActionForm action={requestSeatAction} inline>
-            <p className="notice notice--info" style={{ margin: "12px 0 0" }}>{map.pendingStatus === "reserved" ? `✅ 선생님이 확인했어요. 주급날 정산 때 ${pending.label} 자리로 옮겨요.` : `⏳ ${pending.label} 자리를 신청했어요. 선생님이 확인하면 주급날 정산 때 옮겨 앉아요.`}</p>
+            <p className="notice notice--info" style={{ margin: "12px 0 0" }}>{map.pendingStatus === "reserved" ? `✅ 선생님이 확인했어요. ${when} ${pending.label} 자리로 옮겨요.` : `⏳ ${pending.label} 자리를 신청했어요. 선생님이 확인하면 ${when} 옮겨 앉아요.`}</p>
             <input type="hidden" name="op" value="cancel" />
             <button className="btn btn--ghost btn--small" style={{ marginTop: 12 }}>신청 취소</button>
           </ActionForm>
@@ -43,9 +47,10 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">자리 고르기</span><h2>우리 교실 자리</h2>
-          <p className="muted">주거비(세금)는 어느 자리든 같아요. 다른 자리로 옮기고 싶으면 자리 선점비를 한 번 내야 해요. 신청은 언제든 할 수 있고, 옮기는 건 주급날 정산 때 한꺼번에 해요. 정말 옮길 만한지 내 현금과 저축을 생각해 보세요.</p></div></div>
+          <p className="muted">주거비(세금)는 어느 자리든 같아요. 다른 자리로 옮기고 싶으면 자리 선점비를 한 번 내야 해요. {change ? "신청은 언제든 할 수 있고, 옮기는 건 자리 바꾸는 날에 한꺼번에 해요." : "자리 바꾸기 세 번이 모두 끝나서 이제 신청할 수 없어요."} 정말 옮길 만한지 내 현금과 저축을 생각해 보세요.</p></div></div>
         <div className="row" style={{ marginBottom: 12 }}>
           <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
+          {change ? <span className="pill">🔄 다음 자리 바꾸는 날 {when}</span> : null}
           <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 옮길 때 한 번</span>
         </div>
         {hasLayout(map.seats) ? (
@@ -53,8 +58,8 @@ export default async function HomePage() {
             const info = kindInfo(seat.kind);
             const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
             const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong>
-              <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? (map.pendingStatus === "reserved" ? "옮길 자리" : "신청함") : state === "taken" ? "사용 중" : pending ? "빈 자리" : "신청"}</small></>;
-            return state === "free" && !pending ? (
+              <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? (map.pendingStatus === "reserved" ? "옮길 자리" : "신청함") : state === "taken" ? "사용 중" : pending || !change ? "빈 자리" : "신청"}</small></>;
+            return state === "free" && !pending && change ? (
               <ActionForm action={requestSeatAction}>
                 <input type="hidden" name="seatId" value={seat.id} />
                 <button className={`map-seat map-seat--${seat.kind} map-seat--free`} aria-label={`${seat.label} 신청하기, 자리 선점비 ${won(ECONOMY.seatClaimFee)}`}>{body}</button>
@@ -70,12 +75,12 @@ export default async function HomePage() {
                 <div key={seat.id} className={`seat seat--${state}`}>
                   <span className="seat-icon" aria-hidden="true">{info.icon}</span>
                   <strong>{seat.label}</strong>
-                  {state === "free" ? (
+                  {state === "free" && change ? (
                     <ActionForm action={requestSeatAction}>
                       <input type="hidden" name="seatId" value={seat.id} />
                       <button className="btn btn--small btn--ghost" aria-label={`${seat.label} 신청하기`}>신청</button>
                     </ActionForm>
-                  ) : <small className="seat-state">{state === "mine" ? "내 자리" : state === "pending" ? "신청함" : "사용 중"}</small>}
+                  ) : <small className="seat-state">{state === "mine" ? "내 자리" : state === "pending" ? "신청함" : state === "free" ? "빈 자리" : "사용 중"}</small>}
                 </div>
               );
             })}

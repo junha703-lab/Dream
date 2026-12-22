@@ -35,7 +35,7 @@ export const ECONOMY = {
   weeklyInterestRate: 0.02,
   /** 주거비(세금): 자리가 있는 학생이 매주 똑같이 내는 돈. 어느 자리든 같다. 한 주 수입(주급+출석 1,250)의 약 1/3, 출석만으로는 못 낸다 */
   weeklyRent: 400,
-  /** 자리 선점비: 원하는 자리로 옮길 때 한 번 내는 돈(주급날 이동할 때). 한 주 넘게 모아야 하는 비싼 값 */
+  /** 자리 선점비: 원하는 자리로 옮길 때 한 번 내는 돈(자리 바꾸는 날에 낸다). 한 주 넘게 모아야 하는 비싼 값 */
   seatClaimFee: 1500,
   /** 1주차는 인턴 주간: 업무를 배우는 주라 주급이 없고(출석 꿈은 받음), 이 주차부터 주급을 준다 */
   salaryStartsWeek: 2,
@@ -48,6 +48,9 @@ export const ECONOMY = {
   /** '큰 꿈 저금통' 배지를 받는 저축 */
   bigSavingGoal: 2000,
 } as const;
+
+/** 자리 바꾸는 날: 이 주차들의 월요일, 모두 세 번 */
+export const SEAT_CHANGE_WEEKS = [3, 5, 7] as const;
 
 /** 새 직업 찾기: 이 주차 월요일부터 그 주 동안, 한 사람이 한 번 직접 직업을 바꿀 수 있다 */
 export const JOB_CHANGE_WEEK = 5;

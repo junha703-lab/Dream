@@ -68,7 +68,7 @@ test("선생님 옆자리: 원래 자리는 비워 두고 지키다가 주급날
 
   await setFeature(db, classId, c, "housing", true);
   await give(db, c, 2000);
-  assert.equal((await requestSeat(db, c, (await seat("1")).id)).ok, false, "비워 둔 자리는 신청 못 함");
+  assert.equal((await requestSeat(db, c, (await seat("1")).id, day(3))).ok, false, "비워 둔 자리는 신청 못 함");
   assert.equal((await seatMap(db, c, classId)).seats.find((s) => s.label === "1")?.taken, true);
   assert.equal((await assignSeat(db, classId, (await seat("1")).id, c)).ok, false, "선생님도 먼저 돌려보내야 배정");
   const shuffled = await randomSeating(db, classId, () => 0.5);

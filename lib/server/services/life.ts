@@ -2,12 +2,13 @@
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 다른 학생의 이름·금액을 싣지 않는다.
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions } from "../db/schema.ts";
+import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions } from "../db/schema.ts";
 import { ECONOMY, SEAT_KINDS, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
 import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
 import { randomInt } from "node:crypto";
+import { koreanDate, nextSeatChange } from "../../odyssey/calendar.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -36,10 +37,10 @@ export async function claimedSeatIds(db: Db, classId: string): Promise<Set<strin
   return new Set(rows.map((r) => r.seatId));
 }
 
-/** 교사용 무작위 배치: 선점한 학생은 그대로, 나머지 학생은 남은 자리에 무작위로. 주급날 이동이 남아 있으면 하지 않는다 */
+/** 교사용 무작위 배치: 선점한 학생은 그대로, 나머지 학생은 남은 자리에 무작위로. 예약한 이동이 남아 있으면 하지 않는다 */
 export async function randomSeating(db: Db, classId: string, random: () => number = () => randomInt(0, 2 ** 32) / 2 ** 32): Promise<Result<{ placed: number; kept: number; unseated: number }>> {
   const [waiting] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved")));
-  if (waiting) return { ok: false, message: "주급날에 옮길 자리 예약이 남아 있어요. 정산으로 선점 자리를 먼저 옮긴 뒤 섞어 주세요." };
+  if (waiting) return { ok: false, message: "옮기기로 한 자리 예약이 남아 있어요. 선점 자리를 먼저 옮긴 뒤 섞어 주세요." };
   const list = await db.select({ id: seats.id, occupantId: seats.occupantId }).from(seats).where(eq(seats.classId, classId));
   if (!list.length) return { ok: false, message: "먼저 자리를 만들어 주세요." };
   const claimed = await claimedSeatIds(db, classId);
@@ -62,6 +63,19 @@ export async function randomSeating(db: Db, classId: string, random: () => numbe
   return { ok: true, placed: plan.length, kept: keptStudents.size, unseated: movers.length - plan.length };
 }
 
+/** 자리 바꾸는 날(3·5·7주차 월요일)에만: 선점한 학생을 먼저 옮기고, 나머지 학생을 무작위로 앉힌다 */
+export async function changeSeats(db: Db, classId: string, startDate: string | null, today: string, random?: () => number): Promise<Result<{ moved: number; returned: number; placed: number; kept: number; unseated: number }>> {
+  const next = nextSeatChange(startDate, today);
+  if (!next?.isToday) return { ok: false, message: next ? `오늘은 자리를 바꾸는 날이 아니에요. 다음은 ${next.week}주차 ${koreanDate(next.date)}이에요.` : "자리 바꾸기 세 번이 모두 끝났어요." };
+  return db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    const moves = await applySeatMoves(tx, classId);
+    const mixed = await randomSeating(tx, classId, random);
+    if (!mixed.ok && !moves.moved) return mixed;
+    return { ok: true as const, ...moves, placed: mixed.ok ? mixed.placed : 0, kept: mixed.ok ? mixed.kept : moves.moved, unseated: mixed.ok ? mixed.unseated : 0 };
+  });
+}
+
 /** 학생용: 누가 앉았는지는 숨기고 "사용 중"만 */
 export async function seatMap(db: Db, studentId: string, classId: string) {
   const [rows, open, held] = await Promise.all([db.select({ id: seats.id, label: seats.label, kind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, occupantId: seats.occupantId, sortOrder: seats.sortOrder })
@@ -75,7 +89,7 @@ export async function seatMap(db: Db, studentId: string, classId: string) {
     seats: rows.map((s) => ({ id: s.id, label: s.label, kind: s.kind, rent: s.rent, sortOrder: s.sortOrder, taken: Boolean(s.occupantId) || reservedByOthers.has(s.id), mine: s.occupantId === studentId })),
     mine: rows.find((s) => s.occupantId === studentId) ?? null,
     pendingSeatId: pending?.seatId ?? null,
-    /** reserved: 선생님이 확인해서 주급날 정산 때 옮김 */
+    /** reserved: 선생님이 확인해서 자리 바꾸는 날에 옮김 */
     pendingStatus: (pending?.status ?? null) as "pending" | "reserved" | null,
   };
 }
@@ -140,16 +154,18 @@ export async function assignSeat(db: Db, classId: string, seatId: string, studen
   return { ok: true };
 }
 
-export async function requestSeat(db: Db, studentId: string, seatId: string): Promise<Result> {
+export async function requestSeat(db: Db, studentId: string, seatId: string, today: string): Promise<Result> {
   if (!(await hasFeature(db, studentId, "housing"))) return { ok: false, message: "아직 집·자리 메뉴가 열리지 않았어요." };
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
+  const [room] = await db.select({ startDate: classrooms.startDate }).from(classrooms).where(eq(classrooms.id, student.classId));
+  if (!nextSeatChange(room.startDate, today)) return { ok: false, message: "자리 바꾸기 세 번이 모두 끝나서 이제 신청할 수 없어요." };
   const [seat] = await db.select().from(seats).where(and(eq(seats.id, seatId), eq(seats.classId, student.classId)));
   if (!seat) return { ok: false, message: "자리를 다시 골라 주세요." };
   if (seat.occupantId === studentId) return { ok: false, message: "이미 내 자리예요." };
   if (seat.occupantId) return { ok: false, message: "다른 친구가 쓰고 있는 자리예요." };
   const [reserved] = await db.select({ id: seatRequests.id }).from(seatRequests).where(and(eq(seatRequests.seatId, seatId), eq(seatRequests.status, "reserved"), ne(seatRequests.studentId, studentId)));
-  if (reserved) return { ok: false, message: "다른 친구가 이번 정산 때 옮겨 오기로 한 자리예요." };
+  if (reserved) return { ok: false, message: "다른 친구가 옮겨 오기로 한 자리예요." };
   const heldBy = (await heldSeats(db, student.classId)).get(seatId);
   if (heldBy && heldBy !== studentId) return { ok: false, message: "친구가 잠시 비워 둔 자리예요. 주급날에 그 친구가 돌아와요." };
   if (student.cash < ECONOMY.seatClaimFee) return { ok: false, message: `자리 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈이 필요해요. 지금 현금은 ${student.cash.toLocaleString("ko-KR")}꿈이에요.` };
@@ -171,7 +187,7 @@ export async function pendingSeatRequests(db: Db, classId: string, status: "pend
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, status))).orderBy(asc(seatRequests.createdAt));
 }
 
-/** 자리 신청 확인. 자리 이동은 주급날 정산 때만 하므로, 승인하면 "예약"해 두고 정산 때 옮긴다 */
+/** 자리 신청 확인. 자리 이동은 자리 바꾸는 날에만 하므로, 승인하면 "예약"해 두고 그날 옮긴다 */
 export async function reviewSeatRequest(db: Db, classId: string, requestId: string, approve: boolean): Promise<Result> {
   const [req] = await db.select().from(seatRequests).where(and(eq(seatRequests.id, requestId), eq(seatRequests.classId, classId)));
   if (!req || (req.status !== "pending" && !(req.status === "reserved" && !approve))) return { ok: false, message: "이미 처리한 신청이에요." };
@@ -200,7 +216,7 @@ export async function reviewSeatRequest(db: Db, classId: string, requestId: stri
   return { ok: true };
 }
 
-/** 주급날 정산 때: 예약된 자리 이동을 한꺼번에 하고 자리 선점비를 받는다. 선점비를 낼 현금이 없거나, 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
+/** 자리 바꾸는 날: 예약된 자리 이동을 한꺼번에 하고 자리 선점비를 받는다. 선점비를 낼 현금이 없거나, 옮길 자리에 다른 친구가 그대로 앉아 있으면 그 예약은 돌려보낸다 */
 export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: number; returned: number }> {
   const reserved = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, seatId: seatRequests.seatId, occupantId: seats.occupantId, cash: students.cash, label: seats.label })
     .from(seatRequests).innerJoin(seats, eq(seats.id, seatRequests.seatId)).innerJoin(students, eq(students.id, seatRequests.studentId))

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { classAttendance } from "@/lib/server/services/attendance.ts";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { classCounts, notChangedJob, openFlagGroups, pendingSubmissions, settleableWeeks } from "@/lib/server/services/teacher.ts";
-import { dayLabel, koreanDate, weekDates } from "@/lib/odyssey/calendar.ts";
+import { dayLabel, koreanDate, weekDates, nextSeatChange } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
 import { flagSummary } from "@/lib/odyssey/flags.ts";
@@ -33,7 +33,8 @@ export default async function TeacherToday() {
   const actions = [
     counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
     pending.length + apps.length ? { href: "/t/review", icon: "check", title: `업무 확인 ${pending.length + apps.length}건`, desc: "확인하면 진행도·역량이 쌓이고, 공고 보수는 바로 들어가요", tone: "coral" } : null,
-    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 주급날 정산 때 자리를 옮겨요", tone: "sun" } : null,
+    nextSeatChange(teacher.startDate, voyage.date)?.isToday ? { href: "/t/seats", icon: "chair", title: "오늘은 자리 바꾸는 날", desc: "자리 신청을 확인한 뒤 자리를 바꿔요", tone: "sun" } : null,
+    seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 자리 바꾸는 날에 옮겨요", tone: "sun" } : null,
     weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
     flagCount ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flagCount}건`, desc: flagSummary(flagGroups), tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));

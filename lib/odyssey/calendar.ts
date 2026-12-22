@@ -1,5 +1,5 @@
 // 항해 달력. 날짜는 모두 한국 학교 날짜("YYYY-MM-DD") 문자열로 다룬다.
-import { PROGRAM_DAYS, PROGRAM_WEEKS, SCHOOL_HOLIDAYS, SCHOOL_UTC_OFFSET_HOURS } from "./config.ts";
+import { PROGRAM_DAYS, PROGRAM_WEEKS, SCHOOL_HOLIDAYS, SEAT_CHANGE_WEEKS, SCHOOL_UTC_OFFSET_HOURS } from "./config.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -87,6 +87,16 @@ export function paydayOfWeek(monday: string): string {
 export function weekDates(startDate: string, week: number): { monday: string; friday: string; payday: string; sunday: string } {
   const monday = addDays(startDate, (week - 1) * 7);
   return { monday, friday: addDays(monday, 4), payday: paydayOfWeek(monday), sunday: addDays(monday, 6) };
+}
+
+/** 다음 자리 바꾸는 날(오늘이 그날이면 오늘). 세 번이 모두 지났거나 시작일이 없으면 null */
+export function nextSeatChange(startDate: string | null, today: string): { week: number; date: string; isToday: boolean } | null {
+  if (!startDate) return null;
+  for (const week of SEAT_CHANGE_WEEKS) {
+    const date = addDays(startDate, (week - 1) * 7);
+    if (date >= today) return { week, date, isToday: date === today };
+  }
+  return null;
 }
 
 export function voyageLabel(v: VoyageDay): string {

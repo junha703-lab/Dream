@@ -1,8 +1,9 @@
 // 오늘의 게임. 학생 함수는 로그인한 학생 ID만 받고, 조건을 채우기 전에는 게임 주소와 이름을 돌려주지 않는다.
 import { and, asc, count, eq, ne } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, gameLinks, students, taskSubmissions } from "../db/schema.ts";
-import { checkGame, gameState, pickGame, type GameInput, type GameState } from "../../odyssey/game.ts";
+import { classrooms, gameLinks, postingApplications, students, taskSubmissions } from "../db/schema.ts";
+import { checkGame, gameClock, gameState, gameSteps, pickGame, type GameInput, type GameState, type GameSteps } from "../../odyssey/game.ts";
+import { isSchoolDay } from "../../odyssey/calendar.ts";
 import { classVoyage } from "./progress.ts";
 import type { Result } from "./student.ts";
 
@@ -38,27 +39,42 @@ export async function chooseTodayGame(db: Db, classId: string, gameId: string, t
   });
 }
 
-export async function studentGame(db: Db, studentId: string, classId: string, today: string): Promise<{ state: GameState; game: { title: string; description: string; url: string } | null }> {
+/** 이 학생이 오늘 게임을 열 조건 세 가지를 어디까지 했는지 */
+export async function todayGameSteps(db: Db, studentId: string, day: number): Promise<GameSteps> {
+  const [tasks, posted] = await Promise.all([
+    db.select({ taskKey: taskSubmissions.taskKey, status: taskSubmissions.status }).from(taskSubmissions).where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, day))),
+    db.select({ status: postingApplications.status }).from(postingApplications).where(and(eq(postingApplications.studentId, studentId), eq(postingApplications.day, day))),
+  ]);
+  return gameSteps(tasks, posted.map((p) => p.status));
+}
+
+/** now는 진짜 시각이다(연습 날짜를 쓰는 중에도 시계는 실제로 간다) */
+export async function studentGame(db: Db, studentId: string, classId: string, today: string, now: Date = new Date()): Promise<{ state: GameState; steps: GameSteps; refreshIn: number | null; game: { title: string; description: string; url: string } | null }> {
   const voyage = await classVoyage(db, classId, today);
-  const rows = await db.select({ status: taskSubmissions.status }).from(taskSubmissions).where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.day, voyage.day)));
-  const state = gameState(voyage.phase === "sailing" && !voyage.weekend, rows.map((r) => r.status));
-  if (state !== "open") return { state, game: null };
+  const schoolDay = voyage.phase === "sailing" && isSchoolDay(today);
+  const clock = gameClock(now);
+  const steps = await todayGameSteps(db, studentId, voyage.day);
+  const state = gameState(schoolDay && clock.inHours, steps);
+  const base = { state, steps, refreshIn: schoolDay ? clock.nextMs : null };
+  if (state !== "open") return { ...base, game: null };
   const game = await todayGame(db, classId, today);
-  return { state, game: game && { title: game.title, description: game.description, url: game.url } };
+  return { ...base, game: game && { title: game.title, description: game.description, url: game.url } };
 }
 
 export async function gameBoard(db: Db, classId: string, today: string) {
   const voyage = await classVoyage(db, classId, today);
-  const schoolDay = voyage.phase === "sailing" && !voyage.weekend;
+  const schoolDay = voyage.phase === "sailing" && isSchoolDay(today);
   const picked = schoolDay ? await todayGame(db, classId, today) : null;
   const games = await db.select().from(gameLinks).where(eq(gameLinks.classId, classId)).orderBy(asc(gameLinks.createdAt));
   const people = await db.select({ id: students.id, name: students.displayName, number: students.studentNumber }).from(students)
     .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
-  const subs = await db.select({ studentId: taskSubmissions.studentId, status: taskSubmissions.status }).from(taskSubmissions)
+  const subs = await db.select({ studentId: taskSubmissions.studentId, taskKey: taskSubmissions.taskKey, status: taskSubmissions.status }).from(taskSubmissions)
     .innerJoin(students, eq(students.id, taskSubmissions.studentId)).where(and(eq(students.classId, classId), eq(taskSubmissions.day, voyage.day)));
+  const posted = await db.select({ studentId: postingApplications.studentId, status: postingApplications.status }).from(postingApplications)
+    .innerJoin(students, eq(students.id, postingApplications.studentId)).where(and(eq(students.classId, classId), eq(postingApplications.day, voyage.day)));
   return {
     schoolDay, games, todayId: picked?.id ?? null,
-    people: people.map((p) => ({ ...p, state: gameState(schoolDay, subs.filter((s) => s.studentId === p.id).map((s) => s.status)) })),
+    people: people.map((p) => ({ ...p, state: gameState(schoolDay, gameSteps(subs.filter((s) => s.studentId === p.id), posted.filter((s) => s.studentId === p.id).map((s) => s.status))) })),
   };
 }
 

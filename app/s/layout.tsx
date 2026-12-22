@@ -45,7 +45,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   ];
   // 꿈 상점은 지갑이 열리고, 선생님이 간식을 하나 이상 진열했을 때 메뉴에 생긴다
   if (hasShop) items.splice(items.findIndex((i) => i.href === "/s/wallet") + 1, 0, { href: "/s/shop", label: "꿈 상점", icon: "🌙" });
-  // 오늘의 게임은 선생님이 게임을 하나 이상 올렸을 때 메뉴에 생긴다(업무를 확인받기 전에는 잠긴 화면)
+  // 오늘의 게임은 선생님이 게임을 하나 이상 올렸을 때 메뉴에 생긴다(조건을 채우고 게임 시간이 되기 전에는 잠긴 화면)
   if (hasGames) items.push({ href: "/s/game", label: "오늘의 게임", icon: "🎮" });
   items.push({ href: "/s/character", label: "내 캐릭터", icon: "🧑" });
   if (student.jobCode === "banker" && open.has("bank")) items.splice(items.findIndex((i) => i.href === "/s/bank") + 1, 0, { href: "/s/bank-desk", label: "은행원 창구", icon: "🧾" });

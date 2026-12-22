@@ -4,6 +4,7 @@ import { attendanceToday } from "@/lib/server/services/attendance.ts";
 import { weekPath } from "@/lib/odyssey/streak.ts";
 import { WeekPath } from "../_components/week-path.tsx";
 import { DAILY } from "@/lib/odyssey/tasks.ts";
+import { todayGameSteps } from "@/lib/server/services/game.ts";
 import { passedToMe } from "@/lib/server/services/tasks.ts";
 import { classmates, jobChangeState, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { growthStage, XP_RULE } from "@/lib/odyssey/hero.ts";
@@ -29,10 +30,10 @@ export default async function TodayPage() {
   const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
   const tasksNow = tasksForJob(db, student.jobCode, student.classId);
-  const [tasks, passed, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames, jobChange] = await Promise.all([
+  const [tasks, passed, subs, mates, requests, reflections, hero, seatInfo, attend, attended, gameDone, jobChange] = await Promise.all([
     tasksNow, tasksNow.then((list) => passedToMe(db, student, list.map((t) => t.key), voyage)), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
     pageHeroSheet(db, student.id, stage, progress), open.has("housing") ? seatMap(db, student.id, student.classId) : null,
-    attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId), jobChangeState(db, student.id, voyage),
+    attendanceToday(db, student.id, student.classId, schoolNow()), pageAttendedDates(db, student.id), pageHasGames(db, student.classId).then(async (has) => (has ? Object.values(await todayGameSteps(db, student.id, voyage.day)).filter((s) => s === "done").length : null)), jobChangeState(db, student.id, voyage),
   ]);
   const thought = reflections.find((r) => r.week === voyage.week)?.body ?? "";
   // 같은 업무는 하루에 한 번: 오늘 기록한(돌려받지 않은) 업무만 막는다. 어제 것이 확인 전이어도 오늘은 기록할 수 있다
@@ -66,14 +67,13 @@ export default async function TodayPage() {
   ].filter((g): g is NonNullable<typeof g> => Boolean(g));
   const confirmedThisWeek = subs.filter((x) => x.status === "confirmed" && weekOfDay(x.day) === voyage.week).length;
   const attendShown = attend.state === "open" || attend.state === "done";
-  const confirmedToday = subs.some((s) => s.day === voyage.day && s.status === "confirmed");
   const quests = [
     { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
     { icon: "✏️", title: "오늘의 업무 하나 하기", cur: Math.min(todayCount, DAILY.goal), max: DAILY.goal, href: "#tasks", show: true, reward: `EXP +${XP_RULE.perActivity}` },
     { icon: "⭐", title: `한 가지 더! 확인받으면 +${DAILY.extraReward}꿈`, cur: todayCount >= DAILY.limit ? 1 : 0, max: 1, href: "#tasks", show: true, reward: `+${DAILY.extraReward}꿈` },
     { icon: "🤝", title: "친구 기록 확인해 주기", cur: 0, max: requests.length, href: "#friends", show: requests.length > 0, reward: "" },
     { icon: "💡", title: "이번 주 생각 남기기", cur: thought ? 1 : 0, max: 1, href: "#thought", show: voyage.phase === "sailing", reward: "" },
-    { icon: "🎮", title: "업무 1개 확인받고 게임 열기", cur: confirmedToday ? 1 : 0, max: 1, href: "/s/game", show: hasGames, reward: "" },
+    { icon: "🎮", title: "업무 2개·공고 1개 확인받고 게임 열기", cur: gameDone ?? 0, max: 3, href: "/s/game", show: gameDone !== null, reward: "" },
   ].filter((q) => q.show);
   const todayQuests = quests.filter((q) => q.icon !== "💡" && q.icon !== "🎮" && q.icon !== "⭐");
   const todayPct = Math.round((todayQuests.reduce((n, q) => n + q.cur / q.max, 0) / Math.max(1, todayQuests.length)) * 100);

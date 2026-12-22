@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { gameBoard } from "@/lib/server/services/game.ts";
+import { GAME_HOURS } from "@/lib/odyssey/game.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { chooseGameAction, toggleGameAction } from "../../actions.ts";
 import { GameForm } from "./game-form.tsx";
 
 const GROUPS = [
-  { state: "open", title: "게임할 수 있어요", tone: "pill--leaf" },
+  { state: "open", title: "세 가지를 다 했어요", tone: "pill--leaf" },
   { state: "waiting", title: "확인을 기다려요", tone: "pill--sun" },
-  { state: "locked", title: "아직 기록이 없어요", tone: "pill--gray" },
+  { state: "locked", title: "아직 할 일이 남았어요", tone: "pill--gray" },
 ] as const;
 
 export default async function TeacherGamePage() {
@@ -19,7 +20,7 @@ export default async function TeacherGamePage() {
     <>
       <section className="card stack">
         <div><span className="eyebrow">오늘의 게임</span><h1>{picked ? picked.title : board.schoolDay ? "아직 올린 게임이 없어요" : "오늘은 게임이 쉬어요"}</h1></div>
-        <p className="muted">오늘 기본업무를 하나 이상 확인받은 학생만 열 수 있어요. 게임은 하루에 하나가 랜덤으로 뽑히고, 반 전체가 같은 게임을 해요.</p>
+        <p className="muted">오늘의 업무, 한 가지 더, 공고 한 개를 모두 확인받은 학생만 {GAME_HOURS.map((h) => `${h.label}(${h.from}~${h.to})`).join("와 ")}에 열 수 있어요. 게임은 하루에 하나가 랜덤으로 뽑히고, 반 전체가 같은 게임을 해요.</p>
         {board.schoolDay && picked ? (
           <div className="game-people">
             {GROUPS.map((g) => {

@@ -27,6 +27,7 @@ export const JOBS: JobSeed[] = [
 type TaskSeed = { key: string; jobCode: string; title: string; description: string; proofMode: string };
 export const BASIC_TASKS: TaskSeed[] = [
   {key: "bank_review",jobCode: "banker",title: "은행 창구 장부 확인",description: "쉬는 시간에 은행원 창구를 열고 오늘 들어온 저축·출금 기록이 맞는지 하나씩 확인해요. (첫 주급이 나오는 2주차부터)",proofMode: "checklist"},
+  {key: "bank_interest",jobCode: "banker",title: "이자 주는 날 준비",description: "주급날 전에 은행원 창구에서 이번 주 이자 합계를 확인하고, 저축 500·1,000·2,000꿈이면 이자가 얼마인지 직접 계산해 칠판에 알려요. 이자는 주급날 앱이 넣어 줘요. 친구가 얼마를 저축했는지는 묻거나 적지 않아요.",proofMode: "checklist"},
   {key: "bank_guide",jobCode: "banker",title: "저축 상담하기",description: "저축을 처음 하는 친구에게 이자가 언제, 얼마나 붙는지 예를 들어 설명해 줘요.",proofMode: "peer"},
   {key: "bank_board",jobCode: "banker",title: "금융 알림판 쓰기",description: "칠판 한쪽에 이번 주 주급날 정산·이자율·저축 팁을 적어 반 친구들에게 알려요.",proofMode: "photo"},
   {key: "bank_count",jobCode: "banker",title: "주급·세금 계산 돕기",description: "친구가 이번 주에 받을 주급과 낼 주거비(세금)를 함께 계산해 보고, 남는 꿈으로 무엇을 할지 이야기해요.",proofMode: "peer"},

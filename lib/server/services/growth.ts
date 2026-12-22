@@ -21,14 +21,14 @@ export async function worldCounts(db: Db, studentId: string): Promise<{ tasks: R
 
 export async function badgeStats(db: Db, studentId: string): Promise<BadgeStats> {
   const [row] = await db.select({
-    postingsCompleted: studentProgress.postingsCompleted, firstSavingDone: studentProgress.firstSavingDone,
+    basicTasksConfirmed: studentProgress.basicTasksConfirmed, postingsCompleted: studentProgress.postingsCompleted, firstSavingDone: studentProgress.firstSavingDone,
     savingGoalReached: studentProgress.savingGoalReached, donations: studentProgress.donationCount, savings: students.savings,
   }).from(students).innerJoin(studentProgress, eq(studentProgress.studentId, students.id)).where(eq(students.id, studentId));
   const [points] = await db.select({ total: sql<number>`coalesce(sum(${competencyEvents.points}), 0)::int` }).from(competencyEvents)
     .where(and(eq(competencyEvents.studentId, studentId), eq(competencyEvents.competencyKey, "collaborative_communication")));
   const worlds = await worldCounts(db, studentId);
   return {
-    postingsCompleted: row?.postingsCompleted ?? 0, firstSavingDone: row?.firstSavingDone ?? false, savingGoalReached: row?.savingGoalReached ?? false,
+    basicTasksConfirmed: row?.basicTasksConfirmed ?? 0, postingsCompleted: row?.postingsCompleted ?? 0, firstSavingDone: row?.firstSavingDone ?? false, savingGoalReached: row?.savingGoalReached ?? false,
     donations: row?.donations ?? 0, savings: row?.savings ?? 0, communicationPoints: points?.total ?? 0,
     postingsByWorld: worlds.postings, worldsExperienced: new Set([...Object.keys(worlds.tasks), ...Object.keys(worlds.postings)]).size,
   };

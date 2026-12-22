@@ -2,13 +2,15 @@
 import { ECONOMY } from "./config.ts";
 import type { Requirement } from "./unlocks.ts";
 
-export const BADGES = ["first_job", "finance", "maker", "design", "communication", "explorer", "saving", "community"] as const;
+export const BADGES = ["steady", "first_job", "finance", "maker", "design", "communication", "explorer", "saving", "community"] as const;
 export type BadgeKey = (typeof BADGES)[number];
 export function isBadgeKey(value: string): value is BadgeKey {
   return (BADGES as readonly string[]).includes(value);
 }
 
 export type BadgeStats = {
+  /** 확인받은 기본업무 수 */
+  basicTasksConfirmed: number;
   /** 확인받은 공고 업무 수 */
   postingsCompleted: number;
   /** 직업 세계별로 확인받은 공고 업무 수 */
@@ -28,6 +30,8 @@ type BadgeInfo = { name: string; icon: string; description: string; howTo: strin
 const upTo = (label: string, current: number, target: number): Requirement => ({ label, current: Math.min(target, Math.max(0, current)), target });
 
 export const BADGE_INFO: Record<BadgeKey, BadgeInfo> = {
+  steady: { name: "꾸준한 일꾼", icon: "🌟", description: "맡은 기본업무를 열 번이나 해냈어요.", howTo: "내 직업의 기본업무를 10번 확인받아요.",
+    requirement: (s) => upTo("기본업무 확인받기", s.basicTasksConfirmed, 10) },
   first_job: { name: "첫 공고 경험", icon: "🚀", description: "첫 공고 업무를 끝까지 해냈어요.", howTo: "공고 업무를 하나 끝내고 확인받아요.",
     requirement: (s) => upTo("공고 업무", s.postingsCompleted, 1) },
   finance: { name: "금융 경험", icon: "🏦", description: "번 돈의 일부를 직접 저축해 봤어요.", howTo: "은행에서 처음으로 저축해요.",

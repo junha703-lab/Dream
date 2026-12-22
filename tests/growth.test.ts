@@ -12,11 +12,12 @@ import { applyPosting, createPosting, jobBoard, pendingApplications, reviewAppli
 import { openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
 import { badgeStats, competencyStory, markBadgesSeen, myBadges, setDisplayedBadge, unseenBadges, worldCounts } from "../lib/server/services/growth.ts";
 
-const none: BadgeStats = { postingsCompleted: 0, postingsByWorld: {}, worldsExperienced: 0, firstSavingDone: false, savings: 0, savingGoalReached: false, communicationPoints: 0, donations: 0 };
+const none: BadgeStats = { basicTasksConfirmed: 0, postingsCompleted: 0, postingsByWorld: {}, worldsExperienced: 0, firstSavingDone: false, savings: 0, savingGoalReached: false, communicationPoints: 0, donations: 0 };
 
 test("배지 규칙: 조건 바로 앞에서는 받지 않고, 채우면 받고, 받은 배지는 다시 주지 않는다", () => {
   assert.deepEqual(dueBadges(none, new Set()), []);
   const cases: [Partial<BadgeStats>, Partial<BadgeStats>, string][] = [
+    [{ basicTasksConfirmed: 9 }, { basicTasksConfirmed: 10 }, "steady"],
     [{ postingsCompleted: 0 }, { postingsCompleted: 1 }, "first_job"],
     [{ firstSavingDone: false }, { firstSavingDone: true }, "finance"],
     [{ postingsByWorld: { express: 1 } }, { postingsByWorld: { make: 1 } }, "maker"],
@@ -111,4 +112,15 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
   assert.deepEqual(await myBadges(db, b), [], "다른 학생은 그대로");
   assert.deepEqual(await competencyStory(db, b), {});
   assert.equal((await badgeStats(db, b)).worldsExperienced, 0);
+
+  // 꾸준한 일꾼: 기본업무를 확인받은 횟수로만 센다(열 번째에 한 번)
+  const schoolDays = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12];
+  for (const [i, d] of schoolDays.entries()) {
+    assert.ok((await submitTask(db, b, { taskKey: task.key, summary: "학급 소식을 썼어요" }, day(d))).ok);
+    const steady = async () => (await myBadges(db, b)).filter((x) => x.key === "steady");
+    assert.deepEqual(await steady(), [], `${i + 1}번째 확인 전`);
+    const [mine] = await pendingSubmissions(db, classId);
+    assert.ok((await reviewSubmission(db, teacher, mine.id, "confirm", "", day(d))).ok);
+    assert.deepEqual(await steady(), i === 9 ? [{ key: "steady", day: 12 }] : [], `${i + 1}번째 확인 뒤`);
+  }
 });

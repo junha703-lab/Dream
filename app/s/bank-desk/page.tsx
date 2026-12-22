@@ -5,6 +5,7 @@ import { requireFeature } from "@/lib/server/session.ts";
 import { bankDesk } from "@/lib/server/services/life.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { won } from "@/lib/odyssey/config.ts";
+import { weeklyInterest } from "@/lib/odyssey/economy.ts";
 
 export default async function BankDeskPage() {
   const gate = await requireFeature("bank");
@@ -32,9 +33,17 @@ export default async function BankDeskPage() {
           <span className="eyebrow">저축하는 친구</span>
           <div className="row" style={{ justifyContent: "space-between" }}><span>{desk.students}명 중</span><strong>{desk.savers}명</strong></div>
           <div className="progress"><i style={{ width: `${saverPct}%` }} /></div>
-          <p className="muted">아직 저축하지 않은 친구에게 은행 이용법을 알려 주면 &lsquo;저축 안내하기&rsquo; 업무가 돼요.</p>
+          <p className="muted">아직 저축하지 않은 친구에게 은행 이용법을 알려 주면 &lsquo;저축 상담하기&rsquo; 업무가 돼요.</p>
         </section>
       </div>
+      <section className="card stack">
+        <span className="eyebrow">이자 주는 날 준비</span>
+        <p>이자 = 저축한 꿈 × {Math.round(desk.interestRate * 100)} ÷ 100 <span className="muted">(1꿈보다 작은 수는 버려요)</span></p>
+        {[500, 1000, 2000].map((amount) => (
+          <div key={amount} className="row" style={{ justifyContent: "space-between" }}><span>{won(amount)}을 저축했다면</span><strong>일주일 이자 {won(weeklyInterest(amount))}</strong></div>
+        ))}
+        <p className="muted">먼저 스스로 계산한 뒤 맞춰 보고, 칠판에 적어 친구들에게 알려요. 이자는 주급날 앱이 자동으로 넣어 줘요.</p>
+      </section>
       <section className="card stack">
         <span className="eyebrow">은행원 체크리스트</span>
         <ul className="checklist">
@@ -42,7 +51,7 @@ export default async function BankDeskPage() {
           <li>저축 합계가 어제보다 줄었다면, 찾는 친구가 많았던 까닭을 생각해 봐요.</li>
           <li>주급날에는 이자가 붙어요. 예상 이자를 친구들에게 알려 줄 수 있어요.</li>
         </ul>
-        <p className="muted">살펴본 내용은 <Link href="/s">오늘의 항해</Link>에서 &lsquo;은행 장부 확인&rsquo; 업무로 기록해요.</p>
+        <p className="muted">살펴본 내용은 <Link href="/s">오늘의 항해</Link>에서 &lsquo;은행 창구 장부 확인&rsquo; 업무로 기록해요.</p>
       </section>
     </>
   );

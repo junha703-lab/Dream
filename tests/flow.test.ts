@@ -259,7 +259,7 @@ test("직업 목록: 행사기획자 대신 경찰관, 고를 수 있는 직업�
   assert.equal(list.length, 13);
   assert.ok(!list.some((j) => j.code === "planner"), "행사기획자는 새로 고를 수 없음");
   const police = list.find((j) => j.code === "police");
-  assert.deepEqual(police?.tasks.map((t) => t.title), ["복도·교실 안전 지킴", "이번 주 안전 규칙 알리기", "위험한 장난 말리기", "하교 전 안전 순찰"]);
+  assert.deepEqual(police?.tasks.map((t) => t.title), ["복도·교실 안전 지킴", "이번 주 안전 규칙 알리기", "위험한 장난 말리기", "태블릿 바른 사용 지킴", "하교 전 안전 순찰"]);
   assert.equal((await chooseJob(db, created.issued[0].studentId, "planner")).ok, false);
   assert.ok((await chooseJob(db, created.issued[0].studentId, "police")).ok);
 });

@@ -69,6 +69,7 @@ export const BASIC_TASKS: TaskSeed[] = [
   {key: "police_safety",jobCode: "police",title: "복도·교실 안전 지킴",description: "쉬는 시간에 복도와 교실을 살피고, 뛰는 친구에게 '걸어가자'라고 부드럽게 말해 줘요.",proofMode: "checklist"},
   {key: "police_rule",jobCode: "police",title: "이번 주 안전 규칙 알리기",description: "이번 주에 지킬 안전 규칙 하나를 정해 칠판에 적고, 아침에 친구들에게 알려요.",proofMode: "photo"},
   {key: "police_stop",jobCode: "police",title: "위험한 장난 말리기",description: "위험한 장난이나 놀림을 보면 그만하자고 말리고, 해결이 안 되면 선생님께 알려요. 친구 이름은 선생님께만 말하고 기록에는 적지 않아요.",proofMode: "result"},
+  {key: "police_tablet",jobCode: "police",title: "태블릿 바른 사용 지킴",description: "태블릿으로 유튜브를 보거나 딴짓하는 친구에게 '지금 할 일로 돌아가자'라고 한 번 말해 줘요. 계속하면 선생님께만 알려요. 태블릿을 빼앗거나 만지지 않고, 기록에 친구 이름을 적지 않아요.",proofMode: "checklist"},
   {key: "police_patrol",jobCode: "police",title: "하교 전 안전 순찰",description: "하교 전에 교실과 복도에 떨어진 물건, 미끄러운 곳, 위험한 것이 없는지 살펴요.",proofMode: "checklist"},
   {key: "environment_recycle",jobCode: "environment",title: "1인1역 검사표 확인(비서)",description: "매일 12시 45분까지 1인1역 검사표로 친구들이 맡은 역할을 했는지 확인하고 선생님께 제출해요. 빠진 친구에게는 부드럽게 알려 줘요.",proofMode: "checklist"},
   {key: "environment_improve",jobCode: "environment",title: "교실 쓰레기 줍기",description: "쉬는 시간이나 하교 전에 교실 바닥과 사물함 주변의 쓰레기를 줍고, 어디에 쓰레기가 많았는지 적어요.",proofMode: "checklist"},

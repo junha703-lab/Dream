@@ -16,6 +16,7 @@ import { ActionForm } from "../_components/action-form.tsx";
 import { checkInAction, friendReviewAction, reflectionAction } from "../actions.ts";
 import { myReflections, peerQueue } from "@/lib/server/services/journey.ts";
 import { REFLECTION, weeklyQuestion } from "@/lib/odyssey/journey.ts";
+import { classHasGames } from "@/lib/server/services/game.ts";
 import { TaskForm } from "../_components/task-form.tsx";
 import { Icon } from "../_components/icon.tsx";
 
@@ -53,13 +54,16 @@ export default async function TodayPage() {
   const attended = await attendedDates(db, student.id);
   const confirmedThisWeek = subs.filter((x) => x.status === "confirmed" && weekOfDay(x.day) === voyage.week).length;
   const attendShown = attend.state === "open" || attend.state === "done";
+  const confirmedToday = subs.some((s) => s.day === voyage.day && s.status === "confirmed");
+  const hasGames = await classHasGames(db, student.classId);
   const quests = [
     { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
     { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: "EXP" },
     { icon: "🤝", title: "친구 기록 확인해 주기", cur: 0, max: requests.length, href: "#friends", show: requests.length > 0, reward: "" },
     { icon: "💡", title: "이번 주 생각 남기기", cur: thought ? 1 : 0, max: 1, href: "#thought", show: voyage.phase === "sailing", reward: "" },
+    { icon: "🎮", title: "업무 1개 확인받고 게임 열기", cur: confirmedToday ? 1 : 0, max: 1, href: "/s/game", show: hasGames, reward: "" },
   ].filter((q) => q.show);
-  const todayQuests = quests.filter((q) => q.icon !== "💡");
+  const todayQuests = quests.filter((q) => q.icon !== "💡" && q.icon !== "🎮");
   const todayPct = Math.round((todayQuests.reduce((n, q) => n + q.cur / q.max, 0) / Math.max(1, todayQuests.length)) * 100);
   const weekly = { title: voyage.week >= ECONOMY.salaryStartsWeek ? "업무 확인받기 (주급 조건)" : "업무 확인받기 (인턴 주간)", cur: Math.min(1, confirmedThisWeek), max: 1 };
   const path = voyage.phase === "sailing" ? weekPath(addDays(voyage.date, 1 - voyage.rawDay), voyage.week, voyage.date, attended) : null;

@@ -4,7 +4,7 @@ export const CONDUCT = {
   fineOptions: [100, 200] as const,
   /** 한 주 동안 위험한 일이 없을 때 반 전체에 주는 보너스(꿈) */
   safeWeekBonus: 100,
-  behaviors: ["복도에서 뛰기", "친구 놀리기", "위험한 장난", "수업 방해", "기타"] as const,
+  behaviors: ["복도에서 뛰기", "친구 놀리기", "위험한 장난", "수업 방해", "태블릿으로 딴짓", "기타"] as const,
 };
 
 export type ConductAction = "note" | "fine" | "seat";

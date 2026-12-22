@@ -23,6 +23,7 @@ import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.t
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
+import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
@@ -519,4 +520,37 @@ export async function refundShopOrderAction(_prev: FormState, form: FormData): P
   revalidatePath("/t/shop");
   revalidatePath("/s", "layout");
   return { ok: true, message: `${result.name} 구매를 취소하고 꿈을 돌려줬어요.` };
+}
+
+// ── 오늘의 게임 ─────────────────────────────────────
+
+function refreshGames() {
+  revalidatePath("/t/game");
+  revalidatePath("/s", "layout");
+}
+
+export async function saveGameAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const gameId = text(form, "gameId") || null;
+  const result = await saveGame(db, teacher.classId, gameId, { title: text(form, "title"), url: text(form, "url"), description: text(form, "description") });
+  if (!result.ok) return { ok: false, message: result.message };
+  refreshGames();
+  return { ok: true, message: gameId ? "게임을 고쳤어요." : "게임을 올렸어요." };
+}
+
+export async function toggleGameAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const active = text(form, "active") === "1";
+  const result = await setGameActive(db, teacher.classId, text(form, "gameId"), active);
+  if (!result.ok) return { ok: false, message: result.message };
+  refreshGames();
+  return { ok: true, message: active ? "다시 뽑기에 넣었어요." : "이 게임은 쉬어요." };
+}
+
+export async function chooseGameAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher, today } = await requireTeacher();
+  const result = await chooseTodayGame(db, teacher.classId, text(form, "gameId"), today);
+  if (!result.ok) return { ok: false, message: result.message };
+  refreshGames();
+  return { ok: true, message: "오늘의 게임으로 정했어요." };
 }

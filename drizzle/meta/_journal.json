@@ -15,6 +15,13 @@
       "when": 1797891491574,
       "tag": "0001_dream_shop",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797929196584,
+      "tag": "0002_today_game",
+      "breakpoints": true
     }
   ]
 }

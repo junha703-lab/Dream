@@ -1219,3 +1219,14 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .flag-done { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 50%; background: var(--green, #4cc419); color: #fff; font-weight: 900; cursor: pointer; }
 .flag-done:hover { filter: brightness(1.05); }
 .flag-done:focus-visible { outline: 3px solid var(--sea-line); outline-offset: 2px; }
+
+/* 오늘의 게임 */
+.game-stage { display: grid; justify-items: center; gap: 12px; padding: 40px 20px; text-align: center; }
+.game-stage h2, .game-stage p { margin: 0; }
+.game-stage p { max-width: 460px; line-height: 1.6; }
+.game-stage--open { background: linear-gradient(180deg, #fffbea, #fff); border-color: #ffe08a; }
+.game-orb { display: grid; place-items: center; width: 112px; height: 112px; border-radius: 50%; background: #eef6fb; font-size: 56px; }
+.game-stage--open .game-orb { background: #ffe08a; }
+.game-people { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.game-people p { margin: 0 0 6px; line-height: 1.6; }
+.game-url { font-size: 14px; overflow-wrap: anywhere; }

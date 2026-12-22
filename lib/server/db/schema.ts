@@ -363,3 +363,17 @@ export const shopOrders = odyssey.table("shop_orders", {
   createdAt: createdAt(),
   handledAt: timestamp("handled_at", { withTimezone: true }),
 }, (t) => [index("shop_orders_class_status_idx").on(t.classId, t.status), index("shop_orders_student_idx").on(t.studentId, t.week)]);
+
+/** 오늘의 게임: 선생님이 올린 교육용 게임 링크. 업무를 확인받은 학생에게만 주소를 보낸다 */
+export const gameLinks = odyssey.table("game_links", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  classId: uuid("class_id").notNull().references(() => classrooms.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  description: text("description").notNull().default(""),
+  active: boolean("active").notNull().default(true),
+  /** 마지막으로 '오늘의 게임'이 된 날. 오늘 날짜면 오늘의 게임이다 */
+  pickedOn: date("picked_on", { mode: "string" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [index("game_links_class_idx").on(t.classId)]);

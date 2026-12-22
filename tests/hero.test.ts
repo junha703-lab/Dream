@@ -1,19 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HERO_GEAR, MAX_LEVEL, STAT_MAX, radarScale, heroLevel, heroRank, heroXp, xpForLevel } from "../lib/odyssey/hero.ts";
+import { HERO_GEAR, MAX_LEVEL, growthStage, levelForStage, stageForLevel, STAT_MAX, radarScale, heroLevel, heroRank, heroXp, xpForLevel } from "../lib/odyssey/hero.ts";
 
-test("경험치는 확인받은 역량 점수·배지·서로 다른 일로 쌓인다", () => {
-  assert.equal(heroXp({ competencyPoints: 0, badges: 0, distinctActivities: 0 }), 0);
-  assert.equal(heroXp({ competencyPoints: 3, badges: 1, distinctActivities: 2 }), 30 + 30 + 30);
-  assert.equal(heroXp({ competencyPoints: -5, badges: Number.NaN, distinctActivities: 1.7 }), 15);
+test("경험치는 번 꿈 20꿈마다 1, 확인받은 활동 1번마다 20", () => {
+  const src = { earned: 0, basicTasksConfirmed: 0, postingsCompleted: 0, workDays: 5 };
+  assert.equal(heroXp(src), 0);
+  assert.equal(heroXp({ ...src, earned: 1250, basicTasksConfirmed: 5, postingsCompleted: 1 }), 62 + 120);
+  assert.equal(heroXp({ ...src, earned: -50, basicTasksConfirmed: Number.NaN }), 0);
 });
 
-test("레벨 문턱은 0, 40, 120, 240 …", () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(xpForLevel), [0, 40, 120, 240, 400]);
-  assert.deepEqual(heroLevel(0), { level: 1, current: 0, need: 40, pct: 0 });
-  assert.deepEqual(heroLevel(39), { level: 1, current: 39, need: 40, pct: 98 });
-  assert.deepEqual(heroLevel(40), { level: 2, current: 0, need: 80, pct: 0 });
-  assert.equal(heroLevel(250).level, 4);
+test("레벨 문턱은 16, 18, 20 …씩 늘고, 5레벨마다 한 단계 오른다", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 10, 25, 30].map(xpForLevel), [0, 16, 34, 54, 76, 216, 936, 1276]);
+  assert.deepEqual(heroLevel(15), { level: 1, current: 15, need: 16, pct: 94 });
+  assert.deepEqual(heroLevel(16), { level: 2, current: 0, need: 18, pct: 0 });
+  assert.deepEqual([1, 4, 5, 9, 10, 15, 20, 24, 25, 30].map(stageForLevel), [1, 1, 2, 2, 3, 4, 5, 5, 6, 6]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(levelForStage), [1, 5, 10, 15, 20, 25]);
+});
+
+test("하루 만에는 2단계가 되지 않는다", () => {
+  const firstDay = { earned: 50, basicTasksConfirmed: 2, postingsCompleted: 0, workDays: 1 };
+  assert.equal(heroLevel(heroXp(firstDay)).level, 3, "첫날에도 레벨은 오른다");
+  assert.equal(growthStage({ ...firstDay, earned: 5000, postingsCompleted: 3 }), 1, "주급날에 처음 와도");
+  assert.equal(growthStage({ ...firstDay, earned: 100, basicTasksConfirmed: 4, workDays: 2 }), 2);
 });
 
 test("최고 레벨에서 멈춘다", () => {

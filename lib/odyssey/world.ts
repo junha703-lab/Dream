@@ -1,5 +1,6 @@
 // 4단계 규칙: 마이룸 소품, 캐릭터 모습, 공동체기금. 순수 함수라 DB 없이 테스트한다.
 import type { Check } from "./life.ts";
+import { levelForStage } from "./hero.ts";
 
 // ── 마이룸 ────────────────────────────────────────────
 
@@ -141,8 +142,8 @@ export const backgroundStage = (key: string): number => (isBackground(key) ? AVA
 /** 아직 열리지 않은 소품·배경을 새로 고르면 막는다. 이미 저장해 쓰던 것은 그대로 둘 수 있다 */
 export function checkLookStage(next: { hair: string; background: string }, saved: { hair: string; background: string }, stage: number): { ok: true } | { ok: false; message: string } {
   const ac = parseLook(next.hair).ac;
-  if (ac !== parseLook(saved.hair).ac && accessoryStage(ac) > stage) return { ok: false, message: `이 소품은 성장 ${accessoryStage(ac)}단계가 되면 쓸 수 있어요.` };
-  if (next.background !== saved.background && backgroundStage(next.background) > stage) return { ok: false, message: `이 배경은 성장 ${backgroundStage(next.background)}단계가 되면 쓸 수 있어요.` };
+  if (ac !== parseLook(saved.hair).ac && accessoryStage(ac) > stage) return { ok: false, message: `이 소품은 레벨 ${levelForStage(accessoryStage(ac))}이 되면 쓸 수 있어요.` };
+  if (next.background !== saved.background && backgroundStage(next.background) > stage) return { ok: false, message: `이 배경은 레벨 ${levelForStage(backgroundStage(next.background))}이 되면 쓸 수 있어요.` };
   return { ok: true };
 }
 

@@ -4,6 +4,7 @@
 import { useActionState, useState } from "react";
 import { avatarAction, type FormState } from "../actions.ts";
 import { AVATAR_BACKGROUND, AVATAR_HAIR, AVATAR_PARTS, accessoryStage, backgroundStage, encodeLook, parseLook, type AvatarLook, type AvatarPart } from "../../lib/odyssey/world.ts";
+import { levelForStage } from "../../lib/odyssey/hero.ts";
 import { Avatar } from "./avatar.tsx";
 
 type Tab = "hair" | AvatarPart | "bg";
@@ -49,7 +50,7 @@ export function AvatarEditor({ hair: savedHair, background: savedBackground, ico
         <button type="button" className="btn btn--ghost btn--small" onClick={randomize}>🎲 무작위로</button>
       </div>
       <div className="avatar-controls">
-        <div><span className="eyebrow">나의 모습</span><h2>캐릭터 꾸미기</h2><p className="muted">지금 {stage}단계예요. 성장단계가 오르면 장비는 저절로 생기고, 새 소품과 배경이 열려요.</p></div>
+        <div><span className="eyebrow">나의 모습</span><h2>캐릭터 꾸미기</h2><p className="muted">지금 {stage}단계예요. 5레벨마다 단계가 오르고, 그때마다 장비는 저절로 생기고, 새 소품과 배경이 열려요.</p></div>
         <input type="hidden" name="hair" value={encoded} /><input type="hidden" name="background" value={background} />
         <div className="avatar-tabs" role="tablist" aria-label="꾸밀 곳">
           {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="avatar-tab" onClick={() => setTab(t.key)}>{t.label}</button>)}
@@ -58,7 +59,7 @@ export function AvatarEditor({ hair: savedHair, background: savedBackground, ico
           {options.map((o) => (
             <button key={o.key} type="button" className="avatar-option" aria-pressed={o.on} disabled={Boolean(o.lockedAt)} onClick={o.choose}>
               {o.thumb ? <span className="avatar-thumb"><Avatar hair={o.thumb.hair} background={o.thumb.background} stage={stage} size={68} />{o.lockedAt ? <b className="avatar-lock">🔒</b> : null}</span> : null}
-              {o.color ? <i className="swatch" style={{ background: o.color }} /> : null}{o.lockedAt ? <span>{o.label}<small>{o.lockedAt}단계에 열려요</small></span> : o.label}
+              {o.color ? <i className="swatch" style={{ background: o.color }} /> : null}{o.lockedAt ? <span>{o.label}<small>Lv.{levelForStage(o.lockedAt)}에 열려요</small></span> : o.label}
             </button>
           ))}
         </div>

@@ -1,5 +1,6 @@
 // 기능 해금 규칙. 활동 조건을 채우거나, 핵심 기능은 "늦어도 이 날까지(바닥일)"가 되면 열린다.
-import { ECONOMY, FEATURES, FEATURE_INFO, GROWTH_STAGES, type FeatureKey, LAST_WEEK_DAY } from "./config.ts";
+import { ECONOMY, FEATURES, FEATURE_INFO, type FeatureKey, LAST_WEEK_DAY } from "./config.ts";
+import { heroRank } from "./hero.ts";
 
 export type ProgressSnapshot = {
   /** 확인받은 기본직업 업무 수 */
@@ -14,6 +15,10 @@ export type ProgressSnapshot = {
   /** 한 번이라도 저축 목표를 넘었는지 (나중에 출금해도 마이룸은 유지) */
   savingGoalReached: boolean;
   badgesEarned: number;
+  /** 지금까지 번 꿈(쓴 돈은 빼지 않음) */
+  earned: number;
+  /** 업무를 확인받은 서로 다른 날 수 */
+  workDays: number;
   donations: number;
   /** 항해 몇째 날인지(1~40, 시작 전 0) */
   day: number;
@@ -113,23 +118,9 @@ export function menuFor(unlocked: ReadonlySet<string>, progress: ProgressSnapsho
   return [...open, ...next].sort((a, b) => FEATURES.indexOf(a.feature) - FEATURES.indexOf(b.feature));
 }
 
-/** 배지를 이만큼 모으면 마이룸이 없어도 5단계 */
-export const STAGE5_BADGES = 3;
-
-/** 성장단계(1~6). 순위가 아니라 어디까지 경험했는지를 나타낸다. */
-export function growthStage(unlocked: ReadonlySet<string>, donations: number, badgesEarned = 0): number {
-  let stage = 1;
-  if (unlocked.has("wallet")) stage = 2;
-  if (unlocked.has("job_board")) stage = 3;
-  if (unlocked.has("competencies")) stage = 4;
-  // 첫 배지는 첫 저축만 해도 받으므로, 배지로 5단계가 되려면 여러 경험이 쌓여야 한다
-  if (stage >= 4 && (unlocked.has("my_room") || badgesEarned >= STAGE5_BADGES)) stage = 5;
-  if (stage >= 4 && unlocked.has("community_fund") && donations >= 1) stage = 6;
-  return stage;
-}
-
+/** 단계 이름은 캐릭터 칭호와 같다. 단계는 레벨로 정하고(hero.ts), 메뉴 해금과는 따로 움직인다 */
 export function stageName(stage: number): string {
-  return GROWTH_STAGES[Math.min(GROWTH_STAGES.length, Math.max(1, stage)) - 1];
+  return heroRank(stage).title;
 }
 
 export function featureLabel(feature: FeatureKey): string {

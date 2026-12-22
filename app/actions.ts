@@ -25,7 +25,7 @@ import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
 import { CONDUCT } from "@/lib/odyssey/conduct.ts";
-import { growthStage } from "@/lib/odyssey/unlocks.ts";
+import { growthStage } from "@/lib/odyssey/hero.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
@@ -130,8 +130,8 @@ export async function roomAction(_prev: FormState, form: FormData): Promise<Form
 }
 
 export async function avatarAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, student, open, progress } = await studentGate();
-  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const { db, student, progress } = await studentGate();
+  const stage = student.stageOverride ?? growthStage(progress);
   const result = await updateAvatar(db, student.id, { hair: text(form, "hair"), background: text(form, "background") }, stage);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");

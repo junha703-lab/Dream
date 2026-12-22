@@ -6,7 +6,8 @@ import { WeekPath } from "../_components/week-path.tsx";
 import { DAILY_SUBMISSION_LIMIT } from "@/lib/server/services/student.ts";
 import { classmates, mySubmissions, tasksForJob } from "@/lib/server/services/student.ts";
 import { PROOF_MODE_LABEL } from "@/lib/server/db/catalog.ts";
-import { growthStage, menuFor } from "@/lib/odyssey/unlocks.ts";
+import { growthStage, XP_RULE } from "@/lib/odyssey/hero.ts";
+import { menuFor } from "@/lib/odyssey/unlocks.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
 import { addDays, koreanDate, weekOfDay } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, FEATURE_INFO, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
@@ -25,7 +26,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 
 export default async function TodayPage() {
   const { db, student, voyage, open, progress } = await studentGate();
-  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
   const [tasks, subs, mates, requests, reflections, hero, seatInfo, attend, attended, hasGames] = await Promise.all([
     tasksForJob(db, student.jobCode), mySubmissions(db, student.id, 30), classmates(db, student.id, student.classId), peerQueue(db, student.id), myReflections(db, student.id),
@@ -56,7 +57,7 @@ export default async function TodayPage() {
   const confirmedToday = subs.some((s) => s.day === voyage.day && s.status === "confirmed");
   const quests = [
     { icon: "🔔", title: "아침 출석하기", cur: attend.state === "done" ? 1 : 0, max: 1, href: "#attend", show: attendShown, reward: `+${won(attend.reward)}` },
-    { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: "EXP" },
+    { icon: "✏️", title: "기본업무 기록하기", cur: Math.min(todayCount, DAILY_SUBMISSION_LIMIT), max: DAILY_SUBMISSION_LIMIT, href: "#tasks", show: true, reward: `EXP +${XP_RULE.perActivity}` },
     { icon: "🤝", title: "친구 기록 확인해 주기", cur: 0, max: requests.length, href: "#friends", show: requests.length > 0, reward: "" },
     { icon: "💡", title: "이번 주 생각 남기기", cur: thought ? 1 : 0, max: 1, href: "#thought", show: voyage.phase === "sailing", reward: "" },
     { icon: "🎮", title: "업무 1개 확인받고 게임 열기", cur: confirmedToday ? 1 : 0, max: 1, href: "/s/game", show: hasGames, reward: "" },

@@ -8,8 +8,7 @@ import { competencyTotals } from "./progress.ts";
 export async function heroSheet(db: Db, studentId: string, stage: number, progress: ProgressSnapshot) {
   const totals = await competencyTotals(db, studentId);
   const stats = COMPETENCIES.map((c) => ({ key: c.key, name: c.name, stat: HERO_STATS[c.key]?.stat ?? c.name, code: HERO_STATS[c.key]?.code ?? "", description: c.description, color: c.color, value: totals[c.key] ?? 0 }));
-  const points = stats.reduce((sum, s) => sum + s.value, 0);
-  const xp = heroXp({ competencyPoints: points, badges: progress.badgesEarned, distinctActivities: progress.distinctActivities });
+  const xp = heroXp(progress);
   return { stage, rank: heroRank(stage), xp, ...heroLevel(xp), stats };
 }
 export type HeroSheet = Awaited<ReturnType<typeof heroSheet>>;

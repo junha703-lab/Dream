@@ -1,20 +1,29 @@
 // 캐릭터 성장(RPG 느낌) 규칙. 순위가 아니라 "내가 얼마나 해 봤는지"를 레벨·경험치로 보여 준다.
 // 순수 함수라 DB 없이 테스트한다.
 
-/** 경험치: 확인받은 역량 점수 1점 = 10, 배지 1개 = 30, 서로 다른 일 경험 1개 = 15 */
-export const XP_RULE = { perCompetencyPoint: 10, perBadge: 30, perDistinctActivity: 15 } as const;
+/**
+ * 경험치 = 지금까지 번 꿈(출석·주급·공고 보수·이자·안전 보너스) 20꿈마다 1 + 확인받은 업무·공고 1번마다 20.
+ * 번 꿈만 세므로 돈을 쓰거나 벌금을 내도 레벨이 내려가지 않는다.
+ */
+export const XP_RULE = { dreamsPerXp: 20, perActivity: 20 } as const;
 
-export function heroXp(input: { competencyPoints: number; badges: number; distinctActivities: number }): number {
-  const n = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
-  return n(input.competencyPoints) * XP_RULE.perCompetencyPoint + n(input.badges) * XP_RULE.perBadge + n(input.distinctActivities) * XP_RULE.perDistinctActivity;
-}
+export type XpSource = { earned: number; basicTasksConfirmed: number; postingsCompleted: number; workDays: number };
 
-export const MAX_LEVEL = 20;
+export const MAX_LEVEL = 30;
+/** 5레벨마다 한 단계: Lv.5 → 2단계, Lv.10 → 3단계 … Lv.25 → 6단계 */
+export const LEVELS_PER_STAGE = 5;
 
-/** 레벨 L에 닿는 데 필요한 누적 경험치: 40 × (L-1)L/2  → 0, 40, 120, 240, 400, 600 … */
+/** 레벨 L에 닿는 데 필요한 누적 경험치. 다음 레벨까지 16, 18, 20 … 으로 조금씩 늘어 초반에 자주 오른다 */
 export function xpForLevel(level: number): number {
   const l = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
-  return (40 * (l - 1) * l) / 2;
+  return 16 * (l - 1) + (l - 1) * (l - 2);
+}
+
+export function heroXp(input: XpSource): number {
+  const n = (v: number) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+  const xp = Math.floor(n(input.earned) / XP_RULE.dreamsPerXp) + (n(input.basicTasksConfirmed) + n(input.postingsCompleted)) * XP_RULE.perActivity;
+  // 서로 다른 날 이틀은 일해야 2단계가 된다(전학 온 날이 주급날이어도 하루 만에 오르지 않게)
+  return n(input.workDays) < 2 ? Math.min(xp, xpForLevel(LEVELS_PER_STAGE) - 1) : xp;
 }
 
 export function heroLevel(xp: number): { level: number; current: number; need: number; pct: number } {
@@ -25,6 +34,17 @@ export function heroLevel(xp: number): { level: number; current: number; need: n
   const need = xpForLevel(level + 1) - base;
   const current = Math.max(0, xp - base);
   return { level, current, need, pct: Math.min(100, Math.round((current / need) * 100)) };
+}
+
+/** 레벨에 따른 성장단계(1~6) */
+export function stageForLevel(level: number): number {
+  return Math.min(6, Math.max(1, Math.floor(level / LEVELS_PER_STAGE) + 1));
+}
+/** 이 단계가 되는 레벨 */
+export const levelForStage = (stage: number): number => (stage <= 1 ? 1 : (stage - 1) * LEVELS_PER_STAGE);
+
+export function growthStage(progress: XpSource): number {
+  return stageForLevel(heroLevel(heroXp(progress)).level);
 }
 
 /** 성장단계(1~6)에 따른 칭호와 테두리 등급 */

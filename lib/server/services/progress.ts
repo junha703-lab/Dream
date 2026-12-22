@@ -1,9 +1,10 @@
 // 학생 진행도를 모아 해금 규칙을 적용한다. 페이지를 열 때마다 불러도 안전하다(이미 열린 기능은 건너뜀).
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { classrooms, competencyEvents, featureUnlocks, studentBadges, studentProgress, students, taskSubmissions, transactions } from "../db/schema.ts";
 import { voyageDay, type VoyageDay } from "../../odyssey/calendar.ts";
-import { dueUnlocks, growthStage, type ProgressSnapshot } from "../../odyssey/unlocks.ts";
+import { growthStage } from "../../odyssey/hero.ts";
+import { dueUnlocks, type ProgressSnapshot } from "../../odyssey/unlocks.ts";
 import { isFeatureKey, type FeatureKey } from "../../odyssey/config.ts";
 import { awardBadges } from "./growth.ts";
 
@@ -16,14 +17,19 @@ export async function progressSnapshot(db: Db, studentId: string, day: number): 
   return (await loadProgress(db, studentId, day)).snapshot;
 }
 
+/** 경험치로 세는 '번 꿈'. 저축한 돈 찾기나 상점 환불은 번 돈이 아니다. 출석 취소는 음수라 저절로 빠진다 */
+const EARNED_KINDS = ["attendance", "salary", "first_salary", "job_reward", "interest", "safety_bonus"];
+
 /** 진행도와 저장된 성장단계. 서로 기다릴 필요가 없는 조회라 한꺼번에 보낸다 */
 async function loadProgress(db: Db, studentId: string, day: number): Promise<{ snapshot: ProgressSnapshot; savedStage: number | null }> {
-  const [[p], [s], [distinct], [badges]] = await Promise.all([
+  const [[p], [s], [distinct], [badges], [earned]] = await Promise.all([
     db.select().from(studentProgress).where(eq(studentProgress.studentId, studentId)),
     db.select({ savings: students.savings }).from(students).where(eq(students.id, studentId)),
-    db.select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int` }).from(taskSubmissions)
+    db.select({ n: sql<number>`count(distinct ${taskSubmissions.taskKey})::int`, days: sql<number>`count(distinct ${taskSubmissions.day})::int` }).from(taskSubmissions)
       .where(and(eq(taskSubmissions.studentId, studentId), eq(taskSubmissions.status, "confirmed"))),
     db.select({ n: sql<number>`count(*)::int` }).from(studentBadges).where(eq(studentBadges.studentId, studentId)),
+    db.select({ total: sql<number>`coalesce(sum(${transactions.cashDelta} + ${transactions.savingsDelta}), 0)::int` }).from(transactions)
+      .where(and(eq(transactions.studentId, studentId), inArray(transactions.kind, EARNED_KINDS))),
   ]);
   const snapshot: ProgressSnapshot = {
     basicTasksConfirmed: p?.basicTasksConfirmed ?? 0,
@@ -35,6 +41,8 @@ async function loadProgress(db: Db, studentId: string, day: number): Promise<{ s
     savings: s?.savings ?? 0,
     savingGoalReached: p?.savingGoalReached ?? false,
     badgesEarned: badges?.n ?? 0,
+    earned: earned?.total ?? 0,
+    workDays: distinct?.days ?? 0,
     donations: p?.donationCount ?? 0,
     day,
   };
@@ -69,7 +77,7 @@ export async function syncProgress(db: Db, studentId: string, day: number): Prom
       .onConflictDoNothing();
   }
   const open = openFeatures([...rows, ...due.map((d) => ({ featureKey: d.feature, teacherLocked: false }))]);
-  const stage = growthStage(open, snapshot.donations, snapshot.badgesEarned);
+  const stage = growthStage(snapshot);
   if (savedStage !== stage) await db.update(studentProgress).set({ growthStage: stage, updatedAt: new Date() }).where(eq(studentProgress.studentId, studentId));
   return { unlocked: due.map((d) => d.feature), open, progress: snapshot };
 }

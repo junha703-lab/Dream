@@ -128,8 +128,6 @@ export const FEATURE_INFO: Record<FeatureKey, FeatureInfo> = {
   },
 };
 
-export const GROWTH_STAGES = ["첫걸음", "생활 시작", "직업 탐험", "성장 발견", "나의 세계", "함께하는 사회"] as const;
-
 export const COMPETENCIES = [
   { key: "self_management", name: "자기관리", color: "#d75d88", description: "내 삶과 진로를 스스로 계획하고 꾸준히 해 나가는 힘" },
   { key: "knowledge_information", name: "지식정보처리", color: "#8b6cc7", description: "정보를 찾아 정확히 이해하고 문제를 푸는 데 쓰는 힘" },

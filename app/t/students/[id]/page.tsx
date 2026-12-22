@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { roster } from "@/lib/server/services/teacher.ts";
 import { jobChoices, mySubmissions } from "@/lib/server/services/student.ts";
-import { FEATURES, FEATURE_INFO, GROWTH_STAGES, won } from "@/lib/odyssey/config.ts";
+import { FEATURES, FEATURE_INFO, won } from "@/lib/odyssey/config.ts";
+import { HERO_RANKS } from "@/lib/odyssey/hero.ts";
+import { stageName } from "@/lib/odyssey/unlocks.ts";
 import { myBadges } from "@/lib/server/services/growth.ts";
 import { BADGE_INFO } from "@/lib/odyssey/badges.ts";
 import { myReflections } from "@/lib/server/services/journey.ts";
@@ -43,12 +45,12 @@ export default async function StudentAdminPage({ params }: { params: Promise<{ i
           </div>
         </section>
         <section className="card stack">
-          <div><span className="eyebrow">성장단계</span><h2 style={{ fontSize: 18 }}>지금 {student.stageShown}. {GROWTH_STAGES[student.stageShown - 1]}</h2></div>
+          <div><span className="eyebrow">성장단계</span><h2 style={{ fontSize: 18 }}>지금 {student.stageShown}. {stageName(student.stageShown)}</h2></div>
           <ActionForm action={studentAdminAction} inline>
             <input type="hidden" name="studentId" value={id} /><input type="hidden" name="op" value="stage" />
             <select className="select" name="value" defaultValue={student.stageOverride ?? ""} style={{ width: 220 }}>
-              <option value="">자동 ({student.stage}. {GROWTH_STAGES[(student.stage ?? 1) - 1]})</option>
-              {GROWTH_STAGES.map((name, i) => <option key={name} value={i + 1}>{i + 1}. {name}</option>)}
+              <option value="">자동 ({student.stage}. {stageName(student.stage ?? 1)})</option>
+              {HERO_RANKS.map(({ title: name }, i) => <option key={name} value={i + 1}>{i + 1}. {name}</option>)}
             </select>
             <button className="btn btn--small">적용</button>
           </ActionForm>

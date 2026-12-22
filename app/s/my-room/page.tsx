@@ -1,5 +1,5 @@
 import { requireFeature } from "@/lib/server/session.ts";
-import { growthStage } from "@/lib/odyssey/unlocks.ts";
+import { growthStage } from "@/lib/odyssey/hero.ts";
 import { myRoom } from "@/lib/server/services/world.ts";
 import { ROOM_ITEMS, ROOM_SLOTS, nextRoomItem, roomItem, type RoomSlot } from "@/lib/odyssey/world.ts";
 import { josa, won } from "@/lib/odyssey/config.ts";
@@ -13,7 +13,7 @@ export default async function MyRoomPage() {
   const gate = await requireFeature("my_room");
   if (gate.locked) return <LockedView feature="my_room" requirement={gate.requirement} />;
   const { db, student, open } = gate;
-  const stage = student.stageOverride ?? growthStage(gate.open, gate.progress.donations, gate.progress.badgesEarned);
+  const stage = student.stageOverride ?? growthStage(gate.progress);
   const { look, best } = await myRoom(db, student.id);
   const next = nextRoomItem(best);
   const badge = open.has("badges") ? badgeFor(student.displayedBadgeKey) : null;

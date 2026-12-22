@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addDays, isMonday, paydayOfWeek, programDay, schoolDate, voyageDay, voyageLabel, weekDates, isSchoolDay } from "../lib/odyssey/calendar.ts";
 import { checkSaving, checkWithdrawal, settleWeek } from "../lib/odyssey/economy.ts";
-import { dueUnlocks, growthStage, menuFor, type ProgressSnapshot } from "../lib/odyssey/unlocks.ts";
+import { dueUnlocks, menuFor, type ProgressSnapshot } from "../lib/odyssey/unlocks.ts";
 import { ECONOMY, PROGRAM_DAYS } from "../lib/odyssey/config.ts";
 
 const START = "2027-03-08"; // 월요일
 
 const fresh = (over: Partial<ProgressSnapshot> = {}): ProgressSnapshot => ({
   basicTasksConfirmed: 0, postingsCompleted: 0, distinctActivities: 0, firstSalaryReceived: false, firstSavingDone: false,
-  savings: 0, savingGoalReached: false, badgesEarned: 0, donations: 0, day: 1, ...over,
+  savings: 0, savingGoalReached: false, badgesEarned: 0, donations: 0, earned: 0, workDays: 0, day: 1, ...over,
 });
 
 test("항해 달력: 월요일 시작, 7주차 금요일이 D47", () => {
@@ -92,17 +92,6 @@ test("할 일은 다 했는데 날을 기다리는 기능은 '열리는 날'과 
 test("조건을 채웠는데 선생님이 닫은 기능은 다음 기능으로 안내하지 않는다", () => {
   const menu = menuFor(new Set(["wallet", "bank"]), fresh({ basicTasksConfirmed: 4, firstSalaryReceived: true, badgesEarned: 2, day: 14 }));
   assert.ok(!menu.some((m) => m.feature === "badges" || m.feature === "job_board"));
-});
-
-test("성장단계는 해금 범위를 따른다", () => {
-  assert.equal(growthStage(new Set(), 0), 1);
-  assert.equal(growthStage(new Set(["wallet", "bank"]), 0), 2);
-  assert.equal(growthStage(new Set(["wallet", "bank", "job_board"]), 0), 3);
-  const found = new Set(["wallet", "job_board", "competencies", "badges"]);
-  assert.equal(growthStage(found, 0, 1), 4, "첫 배지만으로는 5단계가 되지 않음");
-  assert.equal(growthStage(found, 0, 3), 5);
-  assert.equal(growthStage(new Set([...found, "my_room"]), 0, 1), 5);
-  assert.equal(growthStage(new Set(["wallet", "job_board", "competencies", "community_fund"]), 1), 6);
 });
 
 test("저축·출금 검사", () => {

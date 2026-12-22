@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { studentGate } from "@/lib/server/session.ts";
 import { unseenUnlocks } from "@/lib/server/services/progress.ts";
-import { menuFor, growthStage } from "@/lib/odyssey/unlocks.ts";
+import { growthStage } from "@/lib/odyssey/hero.ts";
+import { menuFor } from "@/lib/odyssey/unlocks.ts";
 import { pageAttendedDates, pageHasGames, pageHeroSheet } from "@/lib/server/page-data.ts";
 import { Avatar } from "../_components/avatar.tsx";
 import { FEATURE_INFO, josa } from "@/lib/odyssey/config.ts";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export default async function StudentLayout({ children }: { children: ReactNode }) {
   const { db, student, voyage, open, progress } = await studentGate();
-  const stage = student.stageOverride ?? growthStage(open, progress.donations, progress.badgesEarned);
+  const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
   const [hasShop, hasGames, newBadges, newUnlocks, hero, attended] = await Promise.all([
     open.has("wallet") ? shopHasItems(db, student.classId) : false,

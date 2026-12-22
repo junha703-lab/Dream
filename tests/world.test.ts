@@ -110,7 +110,7 @@ test("공동체기금: 기부 → 원장·배지·성장단계, 모두 참여해
   assert.equal(ledger.filter((t) => t.kind === "donation" && t.cashDelta === -500).length, 2);
   assert.ok((await myBadges(db, a)).some((x) => x.key === "community"), "두 번 참여 → 공동체 기여 배지");
   const [p] = await db.select().from(studentProgress).where(eq(studentProgress.studentId, a));
-  assert.deepEqual([p.donationCount, p.totalDonation, p.growthStage], [2, 1000, 6]);
+  assert.deepEqual([p.donationCount, p.totalDonation, p.growthStage], [2, 1000, 1], "단계는 기부가 아니라 레벨로 오른다");
 
   const view = await communityView(db, b, classId);
   assert.deepEqual([view.goal?.total, view.goal?.joined, view.goal?.members, view.myTimes], [1000, 1, 3, 0]);

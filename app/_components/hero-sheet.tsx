@@ -1,7 +1,6 @@
 // 오늘의 항해 맨 위 '캐릭터 시트'. 레벨·경험치·능력치(6역량)·성장 단계 길을 한 장에 보여 준다.
 // 친구와 비교하는 순위가 아니라, 내가 해 본 만큼 자라는 모습이다.
-import { GROWTH_STAGES } from "../../lib/odyssey/config.ts";
-import { HERO_GEAR, STAT_MAX } from "../../lib/odyssey/hero.ts";
+import { HERO_GEAR, HERO_RANKS, STAT_MAX, XP_RULE, levelForStage } from "../../lib/odyssey/hero.ts";
 import { josa } from "../../lib/odyssey/config.ts";
 import type { HeroSheet as Sheet } from "../../lib/server/services/hero.ts";
 import { Avatar, TIER_COLOR } from "./avatar.tsx";
@@ -30,7 +29,7 @@ export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, backgrou
         <div className="xp" aria-label={`경험치 ${sheet.current} / ${sheet.need}`}>
           <div className="xp-head"><b>EXP</b><span>{sheet.need ? `${sheet.current} / ${sheet.need}` : "MAX"}</span></div>
           <div className="xp-bar"><i style={{ width: `${sheet.pct}%` }} /></div>
-          <small>{sheet.need ? `다음 레벨까지 ${sheet.need - sheet.current} · 업무를 확인받으면 경험치가 쌓여요` : "최고 레벨이에요!"}</small>
+          <small>{sheet.need ? `다음 레벨까지 ${sheet.need - sheet.current} · 업무 확인 +${XP_RULE.perActivity}, ${XP_RULE.dreamsPerXp}꿈 벌 때마다 +1` : "최고 레벨이에요!"}</small>
         </div>
       </div>
 
@@ -47,18 +46,18 @@ export function HeroSheet({ sheet, name, date, jobTitle, jobIcon, hair, backgrou
         <p className="hero-stat-key">{sheet.stats.map((s) => `${s.stat}=${s.name}`).join(" · ")}</p>
       </div>
 
-      <ol className="hero-path" aria-label={`성장 ${GROWTH_STAGES.length}단계 중 ${sheet.stage}단계`}>
-        {GROWTH_STAGES.map((stageName, i) => {
+      <ol className="hero-path" aria-label={`성장 ${HERO_RANKS.length}단계 중 ${sheet.stage}단계`}>
+        {HERO_RANKS.map(({ title }, i) => {
           const n = i + 1;
           return (
-            <li key={stageName} className={n < sheet.stage ? "done" : n === sheet.stage ? "now" : ""}>
+            <li key={title} className={n < sheet.stage ? "done" : n === sheet.stage ? "now" : ""}>
               <span className="hero-node">{n}</span>
-              <small>{stageName}</small>
+              <small>{title}<em>Lv.{levelForStage(n)}</em></small>
             </li>
           );
         })}
       </ol>
-      {nextGear ? <p className="hero-next">다음 단계에 오르면 <b>{nextGear.name}</b>{josa(nextGear.name, "을", "를").slice(nextGear.name.length)} 얻어요</p> : <p className="hero-next">모든 장비를 갖췄어요. 멋진 선장님!</p>}
+      {nextGear ? <p className="hero-next">Lv.{levelForStage(nextGear.stage)}이 되면 {nextGear.stage}단계! <b>{nextGear.name}</b>{josa(nextGear.name, "을", "를").slice(nextGear.name.length)} 얻어요</p> : <p className="hero-next">모든 장비를 갖췄어요. 멋진 선장님!</p>}
     </section>
   );
 }

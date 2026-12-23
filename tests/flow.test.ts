@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite, type Db } from "../lib/server/db/client.ts";
 import { credentials, students } from "../lib/server/db/schema.ts";
 import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
-import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions } from "../lib/server/services/teacher.ts";
+import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { openFeatures, syncUnlocks, unlockRows, unseenUnlocks } from "../lib/server/services/progress.ts";
@@ -59,20 +59,21 @@ test("시나리오 A·B·C: 계정 생성 → 임시 PIN 로그인 → 새 PIN �
   assert.ok((await loginTeacher(db, { classCode: "603", name: "담임", pin: "1357" })).ok);
 });
 
-test("학생은 PIN을 여러 번 틀려도 잠기지 않는다. 예전에 잠긴 계정도 바로 들어온다", async () => {
+test("PIN 5회 실패 → 10분 보안 대기 → 대기 후 다시 로그인", async () => {
   const { db, classId } = await setup();
   const created = await bulkCreateStudents(db, classId, [{ name: "이지우", number: 3 }]);
   assert.ok(created.ok);
   const { pin } = created.issued[0];
   const wrong = pin === "0000" ? "1111" : "0000";
   const t0 = new Date("2027-03-08T00:00:00Z");
-  for (let i = 0; i < MAX_FAILED * 3; i += 1) {
-    const miss = await loginStudent(db, { classCode: "603", name: "이지우", pin: wrong }, t0);
-    assert.equal(!miss.ok && miss.code, "INVALID");
-  }
-  assert.ok((await loginStudent(db, { classCode: "603", name: "이지우", pin }, t0)).ok);
-  await db.update(credentials).set({ failedAttempts: 5, lockedUntil: new Date(t0.getTime() + 10 * 60_000) }).where(eq(credentials.userId, created.issued[0].studentId));
-  assert.ok((await loginStudent(db, { classCode: "603", name: "이지우", pin }, t0)).ok);
+  for (let i = 0; i < MAX_FAILED; i += 1) await loginStudent(db, { classCode: "603", name: "이지우", pin: wrong }, t0);
+  const locked = await loginStudent(db, { classCode: "603", name: "이지우", pin }, t0);
+  assert.equal(locked.ok, false);
+  assert.equal(!locked.ok && locked.code, "LOCKED", "맞는 PIN이어도 대기 중에는 안 됨");
+  const later = new Date(t0.getTime() + 11 * 60_000);
+  assert.ok((await loginStudent(db, { classCode: "603", name: "이지우", pin }, later)).ok);
+  const rows = await roster(db, classId);
+  assert.equal(rows[0].securityWait, false);
 });
 
 test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저축 → 집 → 공고 → 역량, 학생별로 따로", async () => {

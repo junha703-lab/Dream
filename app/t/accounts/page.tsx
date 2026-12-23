@@ -5,8 +5,9 @@ import { stageName } from "@/lib/odyssey/unlocks.ts";
 import { won } from "@/lib/odyssey/config.ts";
 import { AccountTools } from "./account-tools.tsx";
 
-function loginState(r: { status: string; firstLogin: boolean }) {
+function loginState(r: { status: string; securityWait: boolean; firstLogin: boolean }) {
   if (r.status === "disabled") return <span className="pill pill--coral">사용 중지</span>;
+  if (r.securityWait) return <span className="pill pill--sun">보안 대기</span>;
   if (r.firstLogin) return <span className="pill pill--gray">미접속</span>;
   return <span className="pill pill--leaf">정상</span>;
 }

@@ -185,6 +185,7 @@ export async function roster(db: Db, classId: string) {
     id: students.id, name: students.displayName, number: students.studentNumber, status: students.accountStatus, tester: students.tester, firstLogin: students.firstLogin,
     cash: students.cash, savings: students.savings, jobCode: students.jobCode, jobTitle: jobs.title,
     stage: studentProgress.growthStage, stageOverride: studentProgress.stageOverride, tasks: studentProgress.basicTasksConfirmed, postings: studentProgress.postingsCompleted,
+    lockedUntil: credentials.lockedUntil,
   }).from(students)
     .leftJoin(jobs, eq(jobs.code, students.jobCode))
     .leftJoin(studentProgress, eq(studentProgress.studentId, students.id))
@@ -192,8 +193,10 @@ export async function roster(db: Db, classId: string) {
     .where(eq(students.classId, classId)).orderBy(asc(students.studentNumber));
   const ids = rows.map((r) => r.id);
   const unlocks = ids.length ? await db.select({ studentId: featureUnlocks.studentId, featureKey: featureUnlocks.featureKey, teacherLocked: featureUnlocks.teacherLocked }).from(featureUnlocks).where(inArray(featureUnlocks.studentId, ids)) : [];
+  const now = new Date();
   return rows.map((r) => ({
     ...r,
+    securityWait: Boolean(r.lockedUntil && r.lockedUntil > now),
     stageShown: r.stageOverride ?? r.stage ?? 1,
     open: unlocks.filter((u) => u.studentId === r.id && !u.teacherLocked).map((u) => u.featureKey),
     teacherLocked: unlocks.filter((u) => u.studentId === r.id && u.teacherLocked).map((u) => u.featureKey),

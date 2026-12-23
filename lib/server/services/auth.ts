@@ -5,6 +5,7 @@ import { classrooms, credentials, sessions, students, teachers } from "../db/sch
 import { hashPin, hashToken, isFourDigitPin, newSessionToken, verifyPin } from "../pin.ts";
 
 export const SESSION_HOURS = 8;
+/** 여러 번 틀리면 기다리게 하는 것은 선생님 계정뿐이다. 학생은 몇 번 틀려도 바로 다시 해 볼 수 있다(선생님 결정) */
 export const MAX_FAILED = 5;
 export const LOCK_MINUTES = 10;
 
@@ -24,6 +25,7 @@ type Candidate = { id: string; status: string; firstLogin: boolean; pinHash: str
 async function attempt(db: Db, role: Role, candidates: Candidate[], pin: string, now: Date): Promise<LoginResult> {
   let sawLock = false;
   for (const c of candidates) {
+    if (role === "student") c.lockedUntil = null;
     // 대기 시간이 지났으면 실패 횟수를 처음부터 센다
     if (c.lockedUntil && c.lockedUntil <= now) {
       await db.update(credentials).set({ failedAttempts: 0, lockedUntil: null }).where(eq(credentials.userId, c.id));
@@ -37,6 +39,7 @@ async function attempt(db: Db, role: Role, candidates: Candidate[], pin: string,
       return { ok: true, role, userId: c.id, token, firstLogin: c.firstLogin };
     }
   }
+  if (role === "student") return INVALID;
   for (const c of candidates) {
     if (c.lockedUntil) continue;
     const failed = c.failed + 1;

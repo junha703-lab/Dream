@@ -56,7 +56,7 @@
   - 로컬·테스트: `@electric-sql/pglite`(설치만으로 되는 Postgres)로 같은 스키마를 띄워 **DB 없이도 한 판 끝까지** 시험.
   - 새 표는 모두 `odyssey` 스키마에 둔다. 예전 앱의 `public` 표(같은 이름 12개)는 건드리지 않아 전환 전까지 예전 사이트가 계속 돌아간다.
   - Supabase의 모든 테이블은 RLS를 켜고 정책을 두지 않아 공개 키로는 아무것도 읽을 수 없다.
-- **인증**: 학급코드+이름+PIN. PIN은 Node 내장 `scrypt` 해시, 세션은 무작위 토큰의 SHA-256만 저장, `HttpOnly; SameSite=Strict` 쿠키 8시간. 5회 실패 → 10분 보안 대기(대기 끝나면 실패 횟수 초기화). 로그아웃 시 서버 세션 삭제 + `Cache-Control: no-store`로 뒤로가기 노출 방지.
+- **인증**: 학급코드+이름+PIN. PIN은 Node 내장 `scrypt` 해시, 세션은 무작위 토큰의 SHA-256만 저장, `HttpOnly; SameSite=Strict` 쿠키 8시간. 선생님 계정만 5회 실패 → 10분 보안 대기, 학생은 잠그지 않음(대기 끝나면 실패 횟수 초기화). 로그아웃 시 서버 세션 삭제 + `Cache-Control: no-store`로 뒤로가기 노출 방지.
 - **규칙은 순수 함수**: `lib/odyssey/{calendar,unlocks,economy,growth}.ts` — 렌더링과 분리, `node --test`로 테스트.
 - 새 의존성: `postgres`(운영 DB 드라이버), `@electric-sql/pglite`(개발용). 모두 무료 오픈소스.
 - OpenAI Sites용 빌드(`vinext`, `worker/`, `chatgpt-auth.ts`)는 Vercel만 쓰면 정리한다(확인 후).

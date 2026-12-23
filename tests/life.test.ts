@@ -132,8 +132,9 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   const postingId = (await jobBoard(db, a, classId)).open[0].id;
 
   assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "공고 메뉴가 열리기 전");
-  // D12(바닥일)가 되면 모두에게 열린다
   for (const id of ids) await confirmTask(db, teacher, id, 12);
+  assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "2주차가 되어도 기본업무 1번으로는 열리지 않는다");
+  for (const id of ids) await setFeature(db, classId, id, "job_board", true);
   assert.equal((await applyPosting(db, a, postingId, day(13))).ok, false, "주말(토)에는 지원 쉼");
   assert.ok((await applyPosting(db, a, postingId, day(12))).ok);
   assert.equal((await applyPosting(db, b, postingId, day(12))).ok, false, "1명 모집");

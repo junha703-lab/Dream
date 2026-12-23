@@ -59,15 +59,15 @@ test("기본업무 횟수가 모자라면 날이 되어도 바닥일까지 기�
   assert.deepEqual(dueUnlocks(fresh({ basicTasksConfirmed: 2, firstSalaryReceived: true, day: 3 }), opened).map((d) => d.feature), ["bank"]);
 });
 
-test("핵심 기능은 바닥일에 모두에게 열리고, 마이룸·배지는 열리지 않는다", () => {
+test("핵심 기능은 바닥일에 모두에게 열리고, 일자리 공고·마이룸·배지는 열리지 않는다", () => {
   const at = (day: number) => dueUnlocks(fresh({ day }), BASE).map((d) => d.feature);
   assert.deepEqual(at(3), ["wallet"]);
   assert.deepEqual(at(4), ["wallet", "bank"]);
-  assert.deepEqual(at(15), ["wallet", "bank", "housing", "job_board", "community_fund"]);
+  assert.deepEqual(at(15), ["wallet", "bank", "housing", "community_fund"]);
   assert.ok(dueUnlocks(fresh({ day: 15 }), BASE).every((d) => d.byFloor));
   assert.ok(!at(42).includes("voyage_log"));
   assert.ok(at(43).includes("voyage_log"), "마지막 주 월요일");
-  assert.ok(!at(47).some((f) => f === "my_room" || f === "badges"));
+  assert.ok(!at(47).some((f) => f === "my_room" || f === "badges" || f === "job_board"));
 });
 
 test("메뉴: 첫 주에는 다음 목표 1개, 그 뒤로는 2개, 사다리 순서대로", () => {

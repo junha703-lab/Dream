@@ -124,7 +124,7 @@ test("시나리오 D: 기본업무 → 첫 월급 → 지갑·은행 → 첫 저
 
   // 바닥일: 2주차 목요일이 되면 박서윤도 핵심 기능이 열린다
   await syncUnlocks(db, b, 11);
-  assert.deepEqual(await open(db, b), ["bank", "competencies", "housing", "job_board", "wallet"]);
+  assert.deepEqual(await open(db, b), ["bank", "competencies", "housing", "wallet"], "일자리 공고는 날짜로 열리지 않는다");
 });
 
 test("시나리오 E 준비: 교사가 다시 잠근 기능은 자동 규칙이 다시 열지 않는다", async () => {
@@ -133,10 +133,10 @@ test("시나리오 E 준비: 교사가 다시 잠근 기능은 자동 규칙이 
   assert.ok(created.ok);
   const id = created.issued[0].studentId;
   await syncUnlocks(db, id, 12);
-  assert.ok((await open(db, id)).includes("job_board"));
-  await setFeature(db, classId, id, "job_board", false);
+  assert.ok((await open(db, id)).includes("housing"));
+  await setFeature(db, classId, id, "housing", false);
   await syncUnlocks(db, id, 14);
-  assert.ok(!(await open(db, id)).includes("job_board"));
+  assert.ok(!(await open(db, id)).includes("housing"));
   await setFeature(db, classId, id, "my_room", true);
   assert.ok((await open(db, id)).includes("my_room"), "교사 강제 해금");
 });

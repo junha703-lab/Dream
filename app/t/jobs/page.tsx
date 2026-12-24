@@ -16,8 +16,26 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
   const [board, list, templates] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId), postingTemplateList(db, teacher.classId)]);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
   const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
+  const opened = list.filter((p) => p.status === "open").sort((a, b) => Number(b.left > 0) - Number(a.left > 0));
+  const seatsLeft = opened.reduce((sum, p) => sum + p.left, 0);
   return (
     <>
+      {opened.length ? (
+        <section className="card stack" id="seats-left">
+          <div className="card-title"><div><span className="eyebrow">지금 모집 중 · 공고 {opened.length}개</span><h1 style={{ fontSize: 22 }}>{seatsLeft ? `${seatsLeft}자리 남았어요` : "모든 자리가 찼어요"}</h1></div></div>
+          <ul className="slot-list">
+            {opened.map((p) => (
+              <li key={p.id} className={p.left ? "" : "is-full"}>
+                <span className="slot-icon" aria-hidden="true">{p.icon}</span>
+                <span className="slot-name"><strong>{p.title}</strong><small>{p.applicants.length ? p.applicants.map((a) => a.tester ? `${a.name} 🧪` : a.name).join(", ") : "아직 맡은 사람이 없어요"}</small></span>
+                <span className="slot-dots" aria-hidden="true">{Array.from({ length: p.capacity }, (_, i) => <i key={i} className={i < p.capacity - p.left ? "on" : ""} />)}</span>
+                <b className="slot-count">{p.left ? `${p.left}자리` : "다 참"}</b>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section className="card stack" id="drafts">
         <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 오늘의 공고</span><h1 style={{ fontSize: 22 }}>{board.sentToday ? `오늘 공고 ${board.sentToday}개를 보냈어요` : "이 공고를 보낼까요?"}</h1>
           <p className="muted">직업마다 업무 하나씩 무작위로 뽑았어요. 보내기 전에는 학생에게 보이지 않아요. 보내면 지난번에 뽑아 보낸 공고는 마감돼요.</p></div>

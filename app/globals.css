@@ -1481,3 +1481,17 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
   .work-bar { position: sticky; top: 0; z-index: 2; background: #fff; }
   .work-body { overflow: visible; }
 }
+/* ── 선생님 공고 화면: 남은 자리 ── */
+.slot-list { margin: 0; padding: 0; list-style: none; }
+.slot-list li { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-top: 1px solid #e8ebee; }
+.slot-list li:first-child { border-top: 0; }
+.slot-icon { flex: none; font-size: 24px; }
+.slot-name { display: grid; flex: 1; min-width: 0; }
+.slot-name small { color: #6d7278; overflow-wrap: anywhere; }
+.slot-dots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; max-width: 90px; }
+.slot-dots i { width: 13px; height: 13px; border: 2px solid #46a302; border-radius: 50%; }
+.slot-dots i.on { border-color: #c5cace; background: #c5cace; }
+.slot-count { flex: none; min-width: 58px; text-align: right; color: #3b7d0a; }
+.slot-list .is-full .slot-count { color: #6d7278; }
+.slot-list .is-full .slot-icon { opacity: .5; }
+@media (max-width: 520px) { .slot-dots { display: none; } .slot-list li { gap: 10px; } }

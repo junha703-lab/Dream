@@ -15,15 +15,16 @@ const STATUS = { working: { label: "수행 중", pill: "pill--sun" }, submitted:
 export default async function JobsPage() {
   const gate = await requireFeature("job_board");
   if (gate.locked) return <LockedView feature="job_board" requirement={gate.requirement} />;
-  const { db, student, voyage } = gate;
-  const board = await jobBoard(db, student.id, student.classId);
+  const { db, student, voyage, today } = gate;
+  const board = await jobBoard(db, student.id, student.classId, today);
+  const tookToday = board.tookToday && !student.tester;
   const closedDay = voyage.weekend ? "주말은 정박일이라 지원과 제출을 쉬어요." : voyage.phase !== "sailing" ? "항해 기간에만 지원할 수 있어요." : "";
   return (
     <>
       <WordHelp words={["reward"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">다른 직업의 일에도 도전해 보세요</h2>
-          <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 한 번에 {POSTING.maxActivePerStudent}개까지 맡을 수 있어요.</p></div></div>
+          <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 공고는 하루에 하나만 맡아요. 맡은 공고를 그만두면 다른 공고를 고를 수 있어요.</p></div></div>
         {closedDay ? <p className="notice notice--info">{closedDay}</p> : null}
       </section>
 
@@ -69,8 +70,8 @@ export default async function JobsPage() {
                 <ActionForm action={postingAction}>
                   <input type="hidden" name="op" value="apply" />
                   <input type="hidden" name="postingId" value={p.id} />
-                  <button className="btn btn--wide" disabled={Boolean(closedDay) || p.left <= 0 || board.activeCount >= POSTING.maxActivePerStudent}>
-                    {p.left <= 0 ? "모집 끝" : board.activeCount >= POSTING.maxActivePerStudent ? "맡은 일을 먼저 끝내요" : "지원하기"}
+                  <button className="btn btn--wide" disabled={Boolean(closedDay) || p.left <= 0 || tookToday || board.activeCount >= POSTING.maxActivePerStudent}>
+                    {p.left <= 0 ? "모집 끝" : tookToday ? "오늘은 하나 맡았어요" : board.activeCount >= POSTING.maxActivePerStudent ? "맡은 일을 먼저 끝내요" : "지원하기"}
                   </button>
                 </ActionForm>
               </article>

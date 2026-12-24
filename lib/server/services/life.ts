@@ -8,7 +8,7 @@ import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../od
 import { weeklyInterest } from "../../odyssey/economy.ts";
 import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
 import { randomInt } from "node:crypto";
-import { koreanDate, nextSeatChange } from "../../odyssey/calendar.ts";
+import { koreanDate, nextSeatChange, schoolDate } from "../../odyssey/calendar.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
 import { getStudent, type Result } from "./student.ts";
@@ -272,6 +272,10 @@ export async function rentByStudent(db: Db, classId: string): Promise<{ rents: M
 const ACTIVE = ["working", "submitted"] as const;
 const TAKEN = ["working", "submitted", "confirmed"] as const;
 
+/** 공고를 맡은 때. 하루 하나 규칙이 화면의 날짜와 같은 날로 세도록, 연습 날짜로 볼 때는 그날 아침으로 적는다 */
+const takenAt = (today: string) => { const now = new Date(); return schoolDate(now) === today ? now : new Date(`${today}T09:00:00+09:00`); };
+const tookOn = (apps: { status: string; appliedAt: Date }[], today: string) => apps.some((a) => a.status !== "cancelled" && schoolDate(a.appliedAt) === today);
+
 async function takenCounts(db: Db, postingIds: string[]) {
   if (!postingIds.length) return new Map<string, number>();
   const rows = await db.select({ postingId: postingApplications.postingId, n: count() }).from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
@@ -307,7 +311,7 @@ export async function classPostings(db: Db, classId: string) {
 }
 
 /** 학생용 공고 게시판: 열린 공고 + 내가 맡은 공고. 다른 지원자 이름은 싣지 않는다 */
-export async function jobBoard(db: Db, studentId: string, classId: string) {
+export async function jobBoard(db: Db, studentId: string, classId: string, today = schoolDate()) {
   const list = await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt));
   const taken = await takenCounts(db, list.map((p) => p.id));
   const mine = (await db.select({ app: postingApplications, photoId: workPhotos.id }).from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id))
@@ -321,6 +325,7 @@ export async function jobBoard(db: Db, studentId: string, classId: string) {
     open: items.filter((p) => p.open && (!p.application || p.application.status === "cancelled")),
     mine: items.filter((p) => p.application && p.application.status !== "cancelled"),
     activeCount: mine.filter((a) => (ACTIVE as readonly string[]).includes(a.status)).length,
+    tookToday: tookOn(mine, today),
   };
 }
 
@@ -332,18 +337,21 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
   if (!posting) return { ok: false, message: "공고를 다시 골라 주세요." };
   const voyage = await classVoyage(db, student.classId, today);
   return db.transaction(async (tx) => {
+    // 두 공고를 동시에 눌러도 하루 하나를 넘지 않도록 학생 줄을 잠근다
+    await tx.select({ id: students.id }).from(students).where(eq(students.id, studentId)).for("no key update");
     // 같은 공고에 동시에 지원해도 인원을 넘지 않도록 공고 줄을 잠근다
     await tx.select({ id: postings.id }).from(postings).where(eq(postings.id, postingId)).for("update");
     const [existing] = await tx.select().from(postingApplications).where(and(eq(postingApplications.postingId, postingId), eq(postingApplications.studentId, studentId)));
     const [{ n: taken }] = await tx.select({ n: count() }).from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId)).where(and(eq(students.tester, false), eq(postingApplications.postingId, postingId), inArray(postingApplications.status, [...TAKEN])));
-    const [{ n: active }] = await tx.select({ n: count() }).from(postingApplications).where(and(eq(postingApplications.studentId, studentId), inArray(postingApplications.status, [...ACTIVE])));
-    const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: student.tester ? 1 : slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, phase: voyage.phase, weekend: voyage.weekend });
+    const own = await tx.select({ status: postingApplications.status, appliedAt: postingApplications.appliedAt }).from(postingApplications).where(eq(postingApplications.studentId, studentId));
+    const active = own.filter((a) => (ACTIVE as readonly string[]).includes(a.status)).length;
+    const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: student.tester ? 1 : slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, tookToday: !student.tester && tookOn(own, today), phase: voyage.phase, weekend: voyage.weekend });
     if (!check.ok) return check;
     if (existing) {
       await tx.delete(workPhotos).where(eq(workPhotos.applicationId, existing.id));
-      await tx.update(postingApplications).set({ status: "working", summary: null, evidenceUrl: null, feedback: null, day: voyage.day, week: voyage.week, appliedAt: new Date(), submittedAt: null, reviewedAt: null }).where(eq(postingApplications.id, existing.id));
+      await tx.update(postingApplications).set({ status: "working", summary: null, evidenceUrl: null, feedback: null, day: voyage.day, week: voyage.week, appliedAt: takenAt(today), submittedAt: null, reviewedAt: null }).where(eq(postingApplications.id, existing.id));
     } else {
-      await tx.insert(postingApplications).values({ postingId, studentId, day: voyage.day, week: voyage.week });
+      await tx.insert(postingApplications).values({ postingId, studentId, day: voyage.day, week: voyage.week, appliedAt: takenAt(today) });
     }
     return { ok: true } as const;
   });

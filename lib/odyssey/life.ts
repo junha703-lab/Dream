@@ -71,6 +71,8 @@ export type ApplyContext = {
   slotsLeft: number;
   alreadyApplied: boolean;
   activeCount: number;
+  /** 오늘 새로 맡은 공고가 있다(그만둔 것은 세지 않는다) */
+  tookToday: boolean;
   phase: "before" | "sailing" | "finished";
   weekend: boolean;
 };
@@ -82,6 +84,7 @@ export function checkApply(ctx: ApplyContext): Check {
   if (!ctx.postingOpen) return { ok: false, message: "마감된 공고예요." };
   if (ctx.alreadyApplied) return { ok: false, message: "이미 지원한 공고예요." };
   if (ctx.slotsLeft <= 0) return { ok: false, message: "모집 인원이 다 찼어요." };
+  if (ctx.tookToday) return { ok: false, message: "공고는 하루에 하나만 맡아요. 맡은 공고를 그만두면 다른 공고를 고를 수 있어요." };
   if (ctx.activeCount >= POSTING.maxActivePerStudent) return { ok: false, message: `공고는 한 번에 ${POSTING.maxActivePerStudent}개까지 맡을 수 있어요. 맡은 일을 먼저 끝내 주세요.` };
   return { ok: true };
 }

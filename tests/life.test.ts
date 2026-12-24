@@ -32,11 +32,12 @@ test("공고 입력 검사와 지원 조건", () => {
   assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 200, capacity: 1, worldKey: "space", competencies: {} }).ok, false, "역량 필요");
   assert.equal(checkPosting({ title: "청소", description: "교실 청소하기", reward: 200, capacity: 1, worldKey: "", competencies: { community: 1 } }).ok, false, "직업 세계 필요");
   assert.equal(slotsLeft(2, 3), 0);
-  const base = { postingOpen: true, slotsLeft: 1, alreadyApplied: false, activeCount: 0, phase: "sailing" as const, weekend: false };
+  const base = { postingOpen: true, slotsLeft: 1, alreadyApplied: false, activeCount: 0, tookToday: false, phase: "sailing" as const, weekend: false };
   assert.ok(checkApply(base).ok);
   assert.equal(checkApply({ ...base, weekend: true }).ok, false);
   assert.equal(checkApply({ ...base, slotsLeft: 0 }).ok, false);
   assert.equal(checkApply({ ...base, activeCount: 2 }).ok, false);
+  assert.equal(checkApply({ ...base, tookToday: true }).ok, false);
 });
 
 test("정산: 자리를 쓰는 학급에서 자리가 없으면 교사 확인 목록", () => {
@@ -166,6 +167,29 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   const desk = await bankDesk(db, classId, day(12));
   assert.equal(desk.students, 3);
   assert.equal("names" in desk, false);
+});
+
+test("공고는 하루에 하나: 그만두면 다른 공고를 고르고, 끝내도 그날은 더 맡지 못하며, 다음 날 다시 맡는다", async () => {
+  const { db, classId, ids: [a], teacher } = await classWithStudents(1);
+  await setFeature(db, classId, a, "job_board", true);
+  for (const title of ["첫째 공고", "둘째 공고", "셋째 공고"]) {
+    assert.ok((await createPosting(db, teacher, { title, description: "교실에서 하는 일이에요", reward: 200, capacity: 2, worldKey: "express", competencies: { aesthetic_emotion: 1 } })).ok);
+  }
+  const open = (await jobBoard(db, a, classId, day(1))).open;
+  const [one, two, three] = ["첫째 공고", "둘째 공고", "셋째 공고"].map((t) => open.find((p) => p.title === t)!.id);
+  const raced = await Promise.all([applyPosting(db, a, one, day(1)), applyPosting(db, a, two, day(1))]);
+  assert.equal(raced.filter((r) => r.ok).length, 1, "한꺼번에 눌러도 하나만");
+  const board = await jobBoard(db, a, classId, day(1));
+  assert.equal(board.tookToday, true);
+  assert.equal((await applyPosting(db, a, three, day(1))).ok, false, "하루에 하나");
+  assert.ok((await cancelApplication(db, a, board.mine[0].application!.id)).ok);
+  assert.equal((await jobBoard(db, a, classId, day(1))).tookToday, false);
+  assert.ok((await applyPosting(db, a, three, day(1))).ok, "그만두면 하나 더");
+  const app = (await jobBoard(db, a, classId, day(1))).mine[0].application!;
+  assert.ok((await submitApplication(db, a, app.id, { summary: "맡은 일을 끝냈어요" }, day(1))).ok);
+  assert.ok((await reviewApplication(db, teacher, app.id, "confirm", "", day(1))).ok);
+  assert.equal((await applyPosting(db, a, one, day(1))).ok, false, "끝내도 그날은 더 맡지 못함");
+  assert.ok((await applyPosting(db, a, one, day(2))).ok, "다음 날에는 다시 하나");
 });
 
 test("교실 배치도: 위치 읽기·이름 붙이기·잘못된 배치 거르기", async () => {

@@ -41,7 +41,7 @@ export default async function TeacherToday() {
     nextSeatChange(teacher.startDate, voyage.date)?.isToday ? { href: "/t/seats", icon: "chair", title: "오늘은 자리 바꾸는 날", desc: "자리 신청을 확인한 뒤 자리를 바꿔요", tone: "sun" } : null,
     draft.schoolDay && draft.readers && !draft.sentToday ? { href: "/t/jobs", icon: "compass", title: "오늘의 공고 확인하기", desc: "뽑아 둔 공고를 보고 학생에게 보내요", tone: "leaf" } : null,
     seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 자리 바꾸는 날에 옮겨요", tone: "sun" } : null,
-    weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: `${weeks.join(", ")}주차 정산을 기다려요`, tone: "sun" } : null,
+    weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: weeks.some(paysSalary) ? `${weeks.join(", ")}주차 정산을 기다려요` : "1주차 저축 이자를 넣어 주세요", tone: "sun" } : null,
     flagCount ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flagCount}건`, desc: flagSummary(flagGroups), tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
   return (
@@ -117,13 +117,13 @@ export default async function TeacherToday() {
 
       {weeks.length ? (
         <section className="card stack" id="settle">
-          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>{weeks.some(paysSalary) ? "주급·주거비·저축 이자를 정산할 주가 있어요" : "인턴 주간을 마무리해요"}</h2></div>
-          {weeks.some((week) => !paysSalary(week)) ? <p className="muted">1주차는 인턴 주간이라 주급과 주거비가 없어요. 저축한 돈에 이자만 붙어요.</p> : null}
+          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>{weeks.some(paysSalary) ? "주급·주거비·저축 이자를 정산할 주가 있어요" : "1주차는 저축 이자만 나가요"}</h2></div>
+          {weeks.some((week) => !paysSalary(week)) ? <p className="muted">1주차는 인턴 주간이라 주급과 주거비가 없어요. 저축한 돈의 {Math.round(ECONOMY.weeklyInterestRate * 100)}%만 이자로 나가요.</p> : null}
           {weeks.some(paysSalary) ? <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요.</p> : null}
           {weeks.map((week) => (
-            <ActionForm key={week} action={settleAction} inline confirm={`${week}주차를 정산할까요? 한 번만 할 수 있어요.`}>
+            <ActionForm key={week} action={settleAction} inline confirm={paysSalary(week) ? `${week}주차를 정산할까요? 한 번만 할 수 있어요.` : `${week}주차 저축 이자를 넣을까요? 주급은 나가지 않고, 한 번만 할 수 있어요.`}>
               <input type="hidden" name="week" value={week} />
-              <button className="btn btn--sun">{week}주차 정산하기 ({koreanDate(weekDates(teacher.startDate!, week).payday)})</button>
+              <button className="btn btn--sun">{week}주차 {paysSalary(week) ? "정산하기" : "저축 이자 넣기"} ({koreanDate(weekDates(teacher.startDate!, week).payday)})</button>
             </ActionForm>
           ))}
         </section>

@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { eq } from "drizzle-orm";
 import { openPglite, type Db } from "../lib/server/db/client.ts";
-import { credentials, students } from "../lib/server/db/schema.ts";
+import { credentials, students, transactions } from "../lib/server/db/schema.ts";
 import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
 import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
+import { randomSeating, replaceSeatsWithLayout } from "../lib/server/services/life.ts";
+import { CLASSROOM_PRESET } from "../lib/odyssey/seat-layout.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
 import { chooseJob, finishOnboarding, getStudent, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { openFeatures, syncUnlocks, unlockRows, unseenUnlocks } from "../lib/server/services/progress.ts";
@@ -176,6 +178,29 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   assert.equal((await settle(db, teacher, 2, day(12))).ok, false, "같은 주는 한 번만");
   const [s] = await db.select().from(students).where(eq(students.id, a));
   assert.equal(s.savings, 0);
+});
+
+test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자만 나간다", async () => {
+  const { db, classId, teacher } = await setup();
+  const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "박서윤", number: 2 }]);
+  assert.ok(created.ok);
+  const [a, b] = created.issued.map((x) => x.studentId);
+  await chooseJob(db, a, "reporter");
+  assert.ok((await replaceSeatsWithLayout(db, classId, CLASSROOM_PRESET)).ok);
+  assert.ok((await randomSeating(db, classId)).ok);
+  const [task] = await tasksForJob(db, "reporter");
+  await submitTask(db, a, { taskKey: task.key, summary: "학급 뉴스를 썼어요" }, day(1));
+  const [p] = await pendingSubmissions(db, classId);
+  await reviewSubmission(db, teacher, p.id, "confirm", "", day(1));
+  await applyMoney(db, { studentId: a, kind: "adjustment", cashDelta: 500, savingsDelta: 500, memo: "준비", idempotencyKey: "seed:a" });
+  await applyMoney(db, { studentId: b, kind: "adjustment", cashDelta: 500, memo: "준비", idempotencyKey: "seed:b" });
+
+  const r = await settle(db, teacher, 1, day(5));
+  assert.ok(r.ok && r.paid === 0 && r.flagged === 0);
+  const rows = (await db.select().from(transactions)).filter((t) => !t.idempotencyKey?.startsWith("seed:"));
+  assert.deepEqual(rows.map((t) => [t.studentId, t.kind, t.cashDelta, t.savingsDelta]), [[a, "interest", 0, 10]], "저축한 학생의 이자 한 건뿐");
+  assert.equal((await getStudent(db, a))?.cash, 500);
+  assert.equal((await getStudent(db, b))?.cash, 500);
 });
 
 test("교사 예외: 성장단계 조정은 학생 화면 값에도 반영, 직업을 비우면 직업 고르기부터 다시", async () => {

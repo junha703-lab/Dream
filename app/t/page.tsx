@@ -21,6 +21,9 @@ const WEEK_GUIDE = [
   "항해 일지 · 돌아보기 · 공동체 행사 · 수료 카드(마지막 등교일)",
 ];
 
+/** 주급이 나가는 주차인지(1주차는 인턴 주간) */
+const paysSalary = (week: number) => week >= ECONOMY.salaryStartsWeek;
+
 export default async function TeacherToday() {
   const { db, teacher, voyage, today } = await requireTeacher();
   const [counts, pending, flagGroups, weeks, apps, seatReqs] = await Promise.all([
@@ -114,12 +117,13 @@ export default async function TeacherToday() {
 
       {weeks.length ? (
         <section className="card stack" id="settle">
-          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>주급·저축 이자를 정산할 주가 있어요</h2></div>
-          <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요.</p>
+          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>{weeks.some(paysSalary) ? "주급·주거비·저축 이자를 정산할 주가 있어요" : "인턴 주간을 마무리해요"}</h2></div>
+          {weeks.some((week) => !paysSalary(week)) ? <p className="muted">1주차는 인턴 주간이라 주급과 주거비가 없어요. 저축한 돈에 이자만 붙어요.</p> : null}
+          {weeks.some(paysSalary) ? <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요.</p> : null}
           {weeks.map((week) => (
             <ActionForm key={week} action={settleAction} inline confirm={`${week}주차를 정산할까요? 한 번만 할 수 있어요.`}>
               <input type="hidden" name="week" value={week} />
-              <button className="btn btn--sun">{week}주차 정산하기 ({koreanDate(weekDates(teacher.startDate!, week).friday)})</button>
+              <button className="btn btn--sun">{week}주차 정산하기 ({koreanDate(weekDates(teacher.startDate!, week).payday)})</button>
             </ActionForm>
           ))}
         </section>

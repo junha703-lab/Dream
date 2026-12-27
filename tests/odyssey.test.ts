@@ -94,10 +94,10 @@ test("저축·출금 검사", () => {
 
 test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금 부족이면 주거비를 받지 않고 표시", () => {
   assert.deepEqual(settleWeek({ week: 1, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
-    { salary: 0, rent: 0, interest: 20, cashAfter: 100, savingsAfter: 1020, flags: [] }, "1주차는 인턴 주간: 주급 없음");
+    { salary: 0, rent: 0, interest: 50, cashAfter: 100, savingsAfter: 1050, flags: [] }, "1주차는 인턴 주간: 주급 없음");
   assert.deepEqual(settleWeek({ week: 1, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 0 }).flags, [], "인턴 주간엔 업무 없음 표시도 없음");
   assert.deepEqual(settleWeek({ week: 2, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
-    { salary: 1000, rent: 300, interest: 20, cashAfter: 800, savingsAfter: 1020, flags: [] });
+    { salary: 1000, rent: 300, interest: 50, cashAfter: 800, savingsAfter: 1050, flags: [] });
   assert.deepEqual(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 300 }).flags, ["no_task", "rent_shortage"]);
   assert.equal(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 1, rent: 300 }).cashAfter, 700);
 });

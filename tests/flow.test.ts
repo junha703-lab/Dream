@@ -180,7 +180,7 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   assert.equal(s.savings, 0);
 });
 
-test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자만 나간다", async () => {
+test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자만 적립된다", async () => {
   const { db, classId, teacher } = await setup();
   const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "박서윤", number: 2 }]);
   assert.ok(created.ok);
@@ -198,7 +198,7 @@ test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자�
   const r = await settle(db, teacher, 1, day(5));
   assert.ok(r.ok && r.paid === 0 && r.flagged === 0);
   const rows = (await db.select().from(transactions)).filter((t) => !t.idempotencyKey?.startsWith("seed:"));
-  assert.deepEqual(rows.map((t) => [t.studentId, t.kind, t.cashDelta, t.savingsDelta]), [[a, "interest", 0, 10]], "저축한 학생의 이자 한 건뿐");
+  assert.deepEqual(rows.map((t) => [t.studentId, t.kind, t.cashDelta, t.savingsDelta]), [[a, "interest", 0, 25]], "저축한 학생의 이자 한 건뿐");
   assert.equal((await getStudent(db, a))?.cash, 500);
   assert.equal((await getStudent(db, b))?.cash, 500);
 });

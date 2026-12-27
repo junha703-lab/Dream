@@ -340,7 +340,7 @@ export async function settleAction(_prev: FormState, form: FormData): Promise<Fo
   const result = await settle(db, teacher, week, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
-  return { ok: true, message: `정산했어요. ${week < ECONOMY.salaryStartsWeek ? "인턴 주간이라 주급 없이 저축 이자만 넣었어요" : `주급 ${result.paid}명`}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
+  return { ok: true, message: `정산했어요. ${week < ECONOMY.salaryStartsWeek ? "인턴 주간이라 주급 없이 저축 이자만 적립했어요" : `주급 ${result.paid}명`}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
 }
 
 export async function resolveFlagKindAction(form: FormData): Promise<void> {

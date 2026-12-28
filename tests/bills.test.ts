@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite, type Db } from "../lib/server/db/client.ts";
 import { seatRequests, transactions } from "../lib/server/db/schema.ts";
 import { bulkCreateStudents, createClassWithTeacher, openFlags, setFeature, settle } from "../lib/server/services/teacher.ts";
-import { applySeatMoves, assignSeat, classSeats, createSeats, pendingSeatRequests, requestSeat, reviewSeatRequest } from "../lib/server/services/life.ts";
+import { applySeatMoves, assignSeat, classSeats, createSeats, pendingSeatRequests, changeSeats, requestSeat, reviewSeatRequest, seatMap } from "../lib/server/services/life.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
 import { getStudent } from "../lib/server/services/student.ts";
 import { myBills, payBill } from "../lib/server/services/bills.ts";
@@ -82,6 +82,28 @@ test("선점비 미리 내기: 한 번만, 돌려받기, 자리를 옮길 때 �
   assert.deepEqual(await applySeatMoves(db, classId), { moved: 1, returned: 0 });
   assert.equal(await money(b), 100);
   assert.equal((await payBill(db, b, "fee", day(16))).ok, false, "현금이 모자라면 못 냄");
+});
+
+test("앉은 자리 신청: 앉은 친구는 무작위로 옮기고, 선점비를 내고 앉은 자리는 지켜 준다", async () => {
+  const { db, classId, a, b, seats } = await setup(1500);
+  assert.ok((await assignSeat(db, classId, seats[2].id, null)).ok);
+  assert.ok((await requestSeat(db, a, seats[1].id, day(8))).ok, "친구가 앉은 자리도 신청");
+  assert.equal((await seatMap(db, a, classId)).pendingSeatId, seats[1].id);
+  const [request] = await pendingSeatRequests(db, classId);
+  assert.ok((await reviewSeatRequest(db, classId, request.id, true)).ok);
+  assert.equal((await classSeats(db, classId))[1].occupantId, b, "자리 바꾸는 날 전에는 그대로");
+  const r = await changeSeats(db, classId, START, day(15));
+  assert.ok(r.ok && r.moved === 1 && r.returned === 0 && r.placed === 1 && r.unseated === 0);
+  const after = await classSeats(db, classId);
+  assert.equal(after[1].occupantId, a);
+  assert.ok([after[0].occupantId, after[2].occupantId].includes(b), "앉아 있던 친구도 새 자리가 생김");
+
+  assert.equal((await seatMap(db, b, classId)).seats[1].claimable, false);
+  assert.match((await requestSeat(db, b, seats[1].id, day(16)) as { message: string }).message, /선점비를 내고 앉은/);
+  // 확인을 거치지 않은 예약이 있어도 선점한 친구를 밀어내지 않는다
+  await db.insert(seatRequests).values({ classId, studentId: b, seatId: seats[1].id, status: "reserved" });
+  assert.deepEqual(await applySeatMoves(db, classId), { moved: 0, returned: 1 });
+  assert.equal((await classSeats(db, classId))[1].occupantId, a);
 });
 
 test("미리 내기: 메뉴가 잠겼거나 자리가 없으면 내지 못하고, 자리 바꾸기가 끝나면 돌려받기만 된다", async () => {

@@ -45,7 +45,7 @@ export default async function SeatsPage() {
           <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2><p className="muted">확인해 두면 자리 바꾸는 날에 한꺼번에 옮겨져요.</p></div>
           {requests.map((r) => (
             <div key={r.id} className="submission">
-              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (지금 현금 {won(r.cash)}{r.prepaid ? " · 선점비 미리 냄" : r.cash < ECONOMY.seatClaimFee ? " · 선점비 부족" : ""}){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (지금 현금 {won(r.cash)}{r.prepaid ? " · 선점비 미리 냄" : r.cash < ECONOMY.seatClaimFee ? " · 선점비 부족" : ""}){r.taken && r.taken !== r.studentId ? " · 지금 앉은 친구는 무작위로 옮겨요" : ""}</span>
               <ActionForm action={seatRequestReviewAction} inline>
                 <input type="hidden" name="requestId" value={r.id} />
                 <button className="btn btn--small" name="decision" value="approve">자리 바꾸는 날에 옮기기</button>

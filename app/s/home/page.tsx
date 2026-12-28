@@ -51,7 +51,7 @@ export default async function HomePage() {
 
       <section className="card">
         <div className="card-title"><div><span className="eyebrow">자리 고르기</span><h2>우리 교실 자리</h2>
-          <p className="muted">주거비(세금)는 어느 자리든 같아요. 다른 자리로 옮기고 싶으면 자리 선점비를 한 번 내야 해요. {change ? "신청은 언제든 할 수 있고, 옮기는 건 자리 바꾸는 날에 한꺼번에 해요." : "자리 바꾸기 세 번이 모두 끝나서 이제 신청할 수 없어요."} 정말 옮길 만한지 내 현금과 저축을 생각해 보세요.</p></div></div>
+          <p className="muted">주거비(세금)는 어느 자리든 같아요. 다른 자리로 옮기고 싶으면 자리 선점비를 한 번 내야 해요. {change ? "친구가 앉은 자리도 신청할 수 있고, 그 친구는 자리 바꾸는 날 무작위로 새 자리에 앉아요." : "자리 바꾸기 세 번이 모두 끝나서 이제 신청할 수 없어요."} 정말 옮길 만한지 내 현금과 저축을 생각해 보세요.</p></div></div>
         <div className="row" style={{ marginBottom: 12 }}>
           <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
           {change ? <span className="pill">🔄 다음 자리 바꾸는 날 {when}</span> : null}
@@ -61,11 +61,11 @@ export default async function HomePage() {
         {hasLayout(classSeats) ? (
           <ClassroomMap seats={classSeats} label="우리 교실 자리 배치도" teacherSeat={teacherSeat ? <div className={`map-seat map-seat--teacher${teacherSeat.mine ? " map-seat--mine" : ""}`}><strong>{teacherSeat.label}</strong>{teacherSeat.mine ? <small className="map-seat-state">지금 내 자리</small> : null}</div> : null} render={(seat) => {
             const info = kindInfo(seat.kind);
-            const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
+            const state = seat.mine ? "mine" : seat.id === map.pendingSeatId ? "pending" : seat.claimable ? "free" : "taken";
             const body = <><span aria-hidden="true">{info.icon}</span><strong>{seat.label}</strong>
-              <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? (map.pendingStatus === "reserved" ? "옮길 자리" : "신청함") : state === "taken" ? "사용 중" : pending || !change ? "빈 자리" : "신청"}</small></>;
+              <small className="map-seat-state">{state === "mine" ? "내 자리" : state === "pending" ? (map.pendingStatus === "reserved" ? "옮길 자리" : "신청함") : state === "taken" ? "선점됨" : pending || !change ? (seat.taken ? "사용 중" : "빈 자리") : seat.taken ? "사용 중 · 신청" : "신청"}</small></>;
             return state === "free" && !pending && change ? (
-              <ActionForm action={requestSeatAction}>
+              <ActionForm action={requestSeatAction} confirm={`${seat.label} 자리를 신청할까요? 선점비는 ${won(ECONOMY.seatClaimFee)}이에요.`}>
                 <input type="hidden" name="seatId" value={seat.id} />
                 <button className={`map-seat map-seat--${seat.kind} map-seat--free`} aria-label={`${seat.label} 신청하기, 자리 선점비 ${won(ECONOMY.seatClaimFee)}`}>{body}</button>
               </ActionForm>
@@ -75,17 +75,17 @@ export default async function HomePage() {
           <div className="seat-grid">
             {classSeats.map((seat) => {
               const info = kindInfo(seat.kind);
-              const state = seat.mine ? "mine" : seat.taken ? "taken" : seat.id === map.pendingSeatId ? "pending" : "free";
+              const state = seat.mine ? "mine" : seat.id === map.pendingSeatId ? "pending" : seat.claimable ? "free" : "taken";
               return (
                 <div key={seat.id} className={`seat seat--${state}`}>
                   <span className="seat-icon" aria-hidden="true">{info.icon}</span>
                   <strong>{seat.label}</strong>
                   {state === "free" && change ? (
-                    <ActionForm action={requestSeatAction}>
+                    <ActionForm action={requestSeatAction} confirm={`${seat.label} 자리를 신청할까요? 선점비는 ${won(ECONOMY.seatClaimFee)}이에요.`}>
                       <input type="hidden" name="seatId" value={seat.id} />
                       <button className="btn btn--small btn--ghost" aria-label={`${seat.label} 신청하기`}>신청</button>
                     </ActionForm>
-                  ) : <small className="seat-state">{state === "mine" ? "내 자리" : state === "pending" ? "신청함" : state === "free" ? "빈 자리" : "사용 중"}</small>}
+                  ) : <small className="seat-state">{state === "mine" ? "내 자리" : state === "pending" ? "신청함" : state === "free" ? (seat.taken ? "사용 중" : "빈 자리") : "선점됨"}</small>}
                 </div>
               );
             })}

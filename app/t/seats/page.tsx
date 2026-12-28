@@ -45,7 +45,7 @@ export default async function SeatsPage() {
           <div><span className="eyebrow">자리 신청</span><h2>확인 기다리는 신청 {requests.length}건</h2><p className="muted">확인해 두면 자리 바꾸는 날에 한꺼번에 옮겨져요.</p></div>
           {requests.map((r) => (
             <div key={r.id} className="submission">
-              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (지금 현금 {won(r.cash)}{r.cash < ECONOMY.seatClaimFee ? " · 선점비 부족" : ""}){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (지금 현금 {won(r.cash)}{r.prepaid ? " · 선점비 미리 냄" : r.cash < ECONOMY.seatClaimFee ? " · 선점비 부족" : ""}){r.taken && r.taken !== r.studentId ? " · 이미 누가 앉음" : ""}</span>
               <ActionForm action={seatRequestReviewAction} inline>
                 <input type="hidden" name="requestId" value={r.id} />
                 <button className="btn btn--small" name="decision" value="approve">자리 바꾸는 날에 옮기기</button>
@@ -61,7 +61,7 @@ export default async function SeatsPage() {
           <div><span className="eyebrow">다음 자리 바꾸는 날에 이동</span><h2>옮기기로 한 학생 {reserved.length}명</h2><p className="muted">자리를 바꿀 때 선점비 {won(ECONOMY.seatClaimFee)}을 받고 새 자리로 먼저 옮겨요. 그때 현금이 모자라면 이동은 취소돼요.</p></div>
           {reserved.map((r) => (
             <div key={r.id} className="submission">
-              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (선점비 {won(ECONOMY.seatClaimFee)})</span>
+              <span><strong>{r.studentNumber}. {r.studentName}</strong> → {r.seatLabel} (선점비 {r.prepaid ? "미리 냄" : won(ECONOMY.seatClaimFee)})</span>
               <ActionForm action={seatRequestReviewAction} inline confirm={`${r.studentName} 학생의 자리 이동 예약을 취소할까요?`}>
                 <input type="hidden" name="requestId" value={r.id} />
                 <button className="btn btn--small btn--ghost" name="decision" value="reject">이동 취소</button>

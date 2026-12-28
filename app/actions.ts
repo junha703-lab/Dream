@@ -21,6 +21,7 @@ import {
 } from "@/lib/server/services/life.ts";
 import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
+import { isBillOp, payBill } from "@/lib/server/services/bills.ts";
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
@@ -380,7 +381,18 @@ export async function requestSeatAction(_prev: FormState, form: FormData): Promi
   const result = text(form, "op") === "cancel" ? await cancelSeatRequest(db, student.id) : await requestSeat(db, student.id, text(form, "seatId"), today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
-  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 자리 바꾸는 날에 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈을 내고 옮겨 앉아요.` };
+  return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 자리 바꾸는 날에 옮겨 앉아요. 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈은 그날 나가고, 미리 냈으면 또 나가지 않아요.` };
+}
+
+/** 주거비·선점비를 학생이 직접 낸다 */
+export async function payBillAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, student, today } = await requireStudent("app");
+  const op = text(form, "op");
+  if (!isBillOp(op)) return { ok: false, message: "지원하지 않는 요청이에요." };
+  const result = await payBill(db, student.id, op, today);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/s", "layout");
+  return { ok: true, message: op === "fee_back" ? "선점비를 돌려받았어요." : "냈어요!" };
 }
 
 export async function postingAction(_prev: FormState, form: FormData): Promise<FormState> {

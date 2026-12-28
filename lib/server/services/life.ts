@@ -11,6 +11,7 @@ import { randomInt } from "node:crypto";
 import { koreanDate, nextSeatChange, schoolDate } from "../../odyssey/calendar.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
+import { seatFeeHolders } from "./bills.ts";
 import { getStudent, type Result } from "./student.ts";
 import { heldSeats } from "./conduct.ts";
 import { checkPhoto, savePhoto } from "./photos.ts";
@@ -176,7 +177,7 @@ export async function requestSeat(db: Db, studentId: string, seatId: string, tod
   if (reserved) return { ok: false, message: "다른 친구가 옮겨 오기로 한 자리예요." };
   const heldBy = (await heldSeats(db, student.classId)).get(seatId);
   if (heldBy && heldBy !== studentId) return { ok: false, message: "친구가 잠시 비워 둔 자리예요. 주급날에 그 친구가 돌아와요." };
-  if (student.cash < ECONOMY.seatClaimFee) return { ok: false, message: `자리 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈이 필요해요. 지금 현금은 ${student.cash.toLocaleString("ko-KR")}꿈이에요.` };
+  if (student.cash < ECONOMY.seatClaimFee && !(await seatFeeHolders(db, [studentId])).has(studentId)) return { ok: false, message: `자리 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈이 필요해요. 지금 현금은 ${student.cash.toLocaleString("ko-KR")}꿈이에요.` };
   await db.transaction(async (tx) => {
     await tx.update(seatRequests).set({ status: "cancelled", reviewedAt: new Date() }).where(and(eq(seatRequests.studentId, studentId), inArray(seatRequests.status, ["pending", "reserved"])));
     await tx.insert(seatRequests).values({ classId: student.classId, studentId, seatId });
@@ -190,9 +191,11 @@ export async function cancelSeatRequest(db: Db, studentId: string): Promise<Resu
 }
 
 export async function pendingSeatRequests(db: Db, classId: string, status: "pending" | "reserved" = "pending") {
-  return db.select({ id: seatRequests.id, studentId: seatRequests.studentId, studentName: students.displayName, studentNumber: students.studentNumber, seatLabel: seats.label, seatKind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, cash: students.cash, taken: seats.occupantId, createdAt: seatRequests.createdAt })
+  const rows = await db.select({ id: seatRequests.id, studentId: seatRequests.studentId, studentName: students.displayName, studentNumber: students.studentNumber, seatLabel: seats.label, seatKind: seats.kind, rent: sql<number>`${ECONOMY.weeklyRent}::int`, cash: students.cash, taken: seats.occupantId, createdAt: seatRequests.createdAt })
     .from(seatRequests).innerJoin(students, eq(students.id, seatRequests.studentId)).innerJoin(seats, eq(seats.id, seatRequests.seatId))
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, status))).orderBy(asc(seatRequests.createdAt));
+  const prepaid = await seatFeeHolders(db, rows.map((r) => r.studentId));
+  return rows.map((r) => ({ ...r, prepaid: prepaid.has(r.studentId) }));
 }
 
 /** 자리 신청 확인. 자리 이동은 자리 바꾸는 날에만 하므로, 승인하면 "예약"해 두고 그날 옮긴다 */
@@ -214,7 +217,7 @@ export async function reviewSeatRequest(db: Db, classId: string, requestId: stri
   const heldBy = (await heldSeats(db, classId)).get(req.seatId);
   if (heldBy && heldBy !== req.studentId) return { ok: false, message: "선생님 옆자리에 간 친구가 잠시 비워 둔 자리예요. 이 신청은 돌려보내 주세요." };
   const [who] = await db.select({ cash: students.cash }).from(students).where(eq(students.id, req.studentId));
-  if ((who?.cash ?? 0) < ECONOMY.seatClaimFee) return { ok: false, message: `이 학생은 지금 현금이 자리 선점비(${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈)보다 적어요. 돌려보내 주세요.` };
+  if ((who?.cash ?? 0) < ECONOMY.seatClaimFee && !(await seatFeeHolders(db, [req.studentId])).has(req.studentId)) return { ok: false, message: `이 학생은 지금 현금이 자리 선점비(${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈)보다 적어요. 돌려보내 주세요.` };
   await db.transaction(async (tx) => {
     await tx.update(seatRequests).set({ status: "reserved", reviewedAt: new Date() }).where(eq(seatRequests.id, requestId));
     // 같은 자리를 기다리던 다른 신청은 돌려보낸다
@@ -231,7 +234,8 @@ export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: 
     .where(and(eq(seatRequests.classId, classId), eq(seatRequests.status, "reserved"))).orderBy(asc(seatRequests.reviewedAt));
   // 옮길 자리가 비었거나, 앉은 친구도 이번에 옮겨 가면 이동할 수 있다(되지 않는 이동이 없어질 때까지 거른다)
   const held = await heldSeats(db, classId);
-  let valid = reserved.filter((r) => r.cash >= ECONOMY.seatClaimFee && (!held.has(r.seatId) || held.get(r.seatId) === r.studentId));
+  const prepaid = await seatFeeHolders(db, reserved.map((r) => r.studentId));
+  let valid = reserved.filter((r) => (r.cash >= ECONOMY.seatClaimFee || prepaid.has(r.studentId)) && (!held.has(r.seatId) || held.get(r.seatId) === r.studentId));
   for (;;) {
     const movers = new Set(valid.map((r) => r.studentId));
     const next = valid.filter((r) => !r.occupantId || r.occupantId === r.studentId || movers.has(r.occupantId));
@@ -244,7 +248,7 @@ export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: 
     await db.update(seats).set({ occupantId: null }).where(and(eq(seats.classId, classId), inArray(seats.occupantId, valid.map((r) => r.studentId))));
     for (const r of valid) {
       await db.update(seats).set({ occupantId: r.studentId }).where(eq(seats.id, r.seatId));
-      await applyMoney(db, { studentId: r.studentId, kind: "seat_fee", cashDelta: -ECONOMY.seatClaimFee, memo: `${r.label} 자리 선점비`, idempotencyKey: `seatfee:${r.id}` });
+      await applyMoney(db, { studentId: r.studentId, kind: "seat_fee", cashDelta: prepaid.has(r.studentId) ? 0 : -ECONOMY.seatClaimFee, memo: `${r.label} 자리 선점비${prepaid.has(r.studentId) ? "(미리 낸 돈)" : ""}`, idempotencyKey: `seatfee:${r.id}` });
     }
     await db.update(seatRequests).set({ status: "approved", reviewedAt: now }).where(inArray(seatRequests.id, [...ok]));
   }

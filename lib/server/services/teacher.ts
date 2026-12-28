@@ -10,6 +10,7 @@ import { classVoyage, syncUnlocks } from "./progress.ts";
 import { jobChoices, weekTasksConfirmed, type Result } from "./student.ts";
 import { rentByStudent } from "./life.ts";
 import { endTimeouts } from "./conduct.ts";
+import { rentKey, rentPaidStudents } from "./bills.ts";
 import { refreshGoal } from "./world.ts";
 import { DAILY } from "../../odyssey/tasks.ts";
 import { dayLabel, isMonday, weekDates } from "../../odyssey/calendar.ts";
@@ -276,11 +277,12 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
       .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode))
       .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode))).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
     const { rents, usesSeats } = await rentByStudent(t, teacher.classId);
+    const prepaid = await rentPaidStudents(t, week, list.map((s) => s.id));
     for (const s of list) {
       const tasks = await weekTasksConfirmed(t, s.id, week);
-      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary });
+      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: prepaid.has(s.id) ? 0 : rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary });
       if (r.salary) { await applyMoney(t, { studentId: s.id, kind: "salary", cashDelta: r.salary, memo: `${week}주차 주급`, idempotencyKey: `salary:${week}:${s.id}` }); paid += 1; }
-      if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: `rent:${week}:${s.id}` });
+      if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: -r.rent, memo: `${week}주차 주거비`, idempotencyKey: rentKey(week, s.id) });
       if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });
       if (r.interest) await t.update(studentProgress).set({ savingGoalReached: sql`${studentProgress.savingGoalReached} or ${r.savingsAfter >= ECONOMY.myRoomSavingGoal}` }).where(eq(studentProgress.studentId, s.id));
       for (const flag of s.tester ? [] : r.flags) {

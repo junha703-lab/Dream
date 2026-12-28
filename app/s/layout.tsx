@@ -19,6 +19,8 @@ import { LevelUp } from "../_components/level-up.tsx";
 import { RoomItemThumb } from "../_components/room-scene.tsx";
 import { roomItemsBetween } from "@/lib/odyssey/world.ts";
 import { Icon } from "../_components/icon.tsx";
+import { RentBill } from "../_components/pay-bills.tsx";
+import { myBills } from "@/lib/server/services/bills.ts";
 import { PracticeBar } from "../_components/practice-bar.tsx";
 
 export const dynamic = "force-dynamic";
@@ -27,13 +29,15 @@ export default async function StudentLayout({ children }: { children: ReactNode 
   const { db, student, voyage, open, progress } = await studentGate();
   const stage = student.stageOverride ?? growthStage(progress);
   // 서로 기다릴 필요가 없는 조회는 한꺼번에 보낸다
-  const [hasShop, hasGames, newBadges, newUnlocks, hero, attended] = await Promise.all([
+  const [hasShop, hasGames, newBadges, newUnlocks, hero, attended, bills] = await Promise.all([
     open.has("wallet") ? shopHasItems(db, student.classId) : false,
     pageHasGames(db, student.classId),
     open.has("badges") ? unseenBadges(db, student.id) : [],
     unseenUnlocks(db, student.id),
     pageHeroSheet(db, student.id, stage, progress),
     voyage.rawDay >= 1 ? pageAttendedDates(db, student.id) : null,
+    // 주거비 고지서는 주급날(금요일, 쉬는 날이면 목요일)에만 보낸다
+    voyage.payday && open.has("housing") ? myBills(db, student.id, student.classId, voyage) : null,
   ]);
   const menu = menuFor(open, progress);
   const items: NavItem[] = [
@@ -100,6 +104,8 @@ export default async function StudentLayout({ children }: { children: ReactNode 
         </StudentMain>
       </div>
       <StudentBottomNav items={items} />
+      {/* 고지서는 축하 뒤에 보이도록 먼저 깔아 둔다 */}
+      {bills?.rent.state === "due" && !bills.rent.settled ? <RentBill amount={bills.rent.amount} cash={student.cash} week={bills.week} /> : null}
       {/* 레벨업을 먼저 축하하고, 닫으면 그 뒤의 해금·배지 축하가 보인다 */}
       {levelUp ? <LevelUp key={levelUp.to} info={levelUp} hair={student.avatarHair} badgeIcon={badge?.icon ?? null} stage={stage} /> : null}
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}

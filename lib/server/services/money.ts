@@ -18,12 +18,13 @@ export class MoneyError extends Error {}
  * 현금이나 저축이 0보다 작아지면 MoneyError.
  */
 export async function applyMoney(tx: Db, input: { studentId: string; kind: MoneyKind; cashDelta?: number; savingsDelta?: number; memo?: string; idempotencyKey?: string }): Promise<boolean> {
+  // 학생 줄을 먼저 잠근 뒤에 같은 기록이 있는지 본다(정산과 미리 내기가 겹쳐도 한 번만)
+  const [s] = await tx.select({ cash: students.cash, savings: students.savings, tester: students.tester }).from(students).where(eq(students.id, input.studentId)).for("update");
+  if (!s) throw new MoneyError("학생을 찾을 수 없어요.");
   if (input.idempotencyKey) {
     const [dup] = await tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.idempotencyKey, input.idempotencyKey)).limit(1);
     if (dup) return false;
   }
-  const [s] = await tx.select({ cash: students.cash, savings: students.savings, tester: students.tester }).from(students).where(eq(students.id, input.studentId)).for("update");
-  if (!s) throw new MoneyError("학생을 찾을 수 없어요.");
   const cashAfter = s.cash + (input.cashDelta ?? 0);
   const savingsAfter = s.savings + (input.savingsDelta ?? 0);
   if (cashAfter < 0) throw new MoneyError("현금이 부족해요.");

@@ -1495,3 +1495,20 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .slot-list .is-full .slot-count { color: #6d7278; }
 .slot-list .is-full .slot-icon { opacity: .5; }
 @media (max-width: 520px) { .slot-dots { display: none; } .slot-list li { gap: 10px; } }
+
+/* 미리 내기 창과 주거비 고지서 */
+.bill-dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: inherit; box-shadow: 0 24px 70px rgba(20, 25, 30, .28); }
+.bill-dialog::backdrop { background: rgba(25, 28, 32, .42); }
+.bill-body { display: grid; gap: 14px; padding: 22px; }
+.bill-body header { display: flex; align-items: center; justify-content: space-between; }
+.bill-body h2 { font-size: 21px; }
+.bill-close { width: 44px; height: 44px; margin: -8px -10px -8px 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 18px; cursor: pointer; }
+.bill-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; min-height: 64px; border-top: 1px solid var(--line); padding-top: 14px; }
+.bill-row > span:first-child { font-size: 24px; }
+.bill-row > div { flex: 1; min-width: 110px; display: grid; }
+.bill-row small { color: var(--muted); font-size: 14px; }
+.bill-paid { display: inline-flex; align-items: center; gap: 10px; }
+.bill-done { font-weight: 800; color: #23804f; }
+.bill-lack { font-weight: 700; color: #a4462f; }
+.rent-bill .rent-bill-icon { font-size: 46px; }
+.rent-bill h2 { font-size: 30px; }

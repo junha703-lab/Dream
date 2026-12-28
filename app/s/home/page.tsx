@@ -1,5 +1,6 @@
 import { requireFeature } from "@/lib/server/session.ts";
 import { seatMap } from "@/lib/server/services/life.ts";
+import { myBills } from "@/lib/server/services/bills.ts";
 import { myTimeout } from "@/lib/server/services/conduct.ts";
 import { addDays, koreanDate, nextSeatChange } from "@/lib/odyssey/calendar.ts";
 import { recentTransactions } from "@/lib/server/services/progress.ts";
@@ -8,6 +9,7 @@ import { LockedView } from "../../_components/locked-view.tsx";
 import { WordHelp } from "../../_components/word-help.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { requestSeatAction } from "../../actions.ts";
+import { PayBills } from "../../_components/pay-bills.tsx";
 import { ClassroomMap, hasLayout } from "../../_components/classroom-map.tsx";
 
 const kindInfo = (kind: string) => (isSeatKind(kind) ? SEAT_KINDS[kind] : SEAT_KINDS.standard);
@@ -16,7 +18,7 @@ export default async function HomePage() {
   const gate = await requireFeature("housing");
   if (gate.locked) return <LockedView feature="housing" requirement={gate.requirement} />;
   const { db, student, voyage } = gate;
-  const [map, recent, timeout] = await Promise.all([seatMap(db, student.id, student.classId), recentTransactions(db, student.id, 60), myTimeout(db, student.id)]);
+  const [map, recent, timeout, bills] = await Promise.all([seatMap(db, student.id, student.classId), recentTransactions(db, student.id, 60), myTimeout(db, student.id), myBills(db, student.id, student.classId, voyage)]);
   const rentPaid = recent.filter((r) => r.kind === "rent" || r.kind === "seat_fee");
   const rentStarted = voyage.week >= ECONOMY.rentStartsWeek;
   // 자리 바꾸는 날: 3·5·7주차 월요일. 세 번이 끝나면 신청도 닫힌다
@@ -34,7 +36,7 @@ export default async function HomePage() {
           <div className="grid-2">
             <div><span className="muted">내 자리</span><p className="big-number">{kindInfo(map.mine.kind).icon} {map.mine.label}</p><p className="muted">{kindInfo(map.mine.kind).label}</p></div>
             <div><span className="muted">주거비(세금, 한 주)</span><p className="big-number">{won(map.mine.rent)}</p>
-              <p className="muted">{rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
+              <p className="muted">{bills.rent.state === "paid" ? "✓ 이번 주 주거비는 냈어요." : rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
           </div>
         ) : <p className="notice notice--info">아직 배정된 자리가 없어요. 아래에서 원하는 자리를 신청하거나 선생님께 여쭤 보세요.</p>}
         {timeout ? <p className="notice notice--info" style={{ margin: "12px 0 0" }}>🪑 지금은 선생님 옆자리예요. 내 자리 {timeout.original}은(는) 비워 두었고, 다음 주급날 정산 때 돌아가요.</p> : null}
@@ -54,6 +56,7 @@ export default async function HomePage() {
           <span className="pill pill--gray">🏛️ 주거비(세금) {won(ECONOMY.weeklyRent)}/주 · 모든 자리 같음</span>
           {change ? <span className="pill">🔄 다음 자리 바꾸는 날 {when}</span> : null}
           <span className="pill pill--sun">🎟️ 자리 선점비 {won(ECONOMY.seatClaimFee)} · 옮길 때 한 번</span>
+          <PayBills bills={bills} cash={student.cash} rentFrom={ECONOMY.rentStartsWeek} />
         </div>
         {hasLayout(classSeats) ? (
           <ClassroomMap seats={classSeats} label="우리 교실 자리 배치도" teacherSeat={teacherSeat ? <div className={`map-seat map-seat--teacher${teacherSeat.mine ? " map-seat--mine" : ""}`}><strong>{teacherSeat.label}</strong>{teacherSeat.mine ? <small className="map-seat-state">지금 내 자리</small> : null}</div> : null} render={(seat) => {
@@ -95,7 +98,7 @@ export default async function HomePage() {
         {rentPaid.length ? (
           <div className="ledger">
             {rentPaid.map((r) => (
-              <div key={r.id} className="ledger-row"><div><strong>{r.memo}</strong></div><span className="money minus">현금 {r.cashDelta.toLocaleString()}</span><small className="muted">{won(r.cashAfter)}</small></div>
+              <div key={r.id} className="ledger-row"><div><strong>{r.memo}</strong></div><span className={`money ${r.cashDelta > 0 ? "plus" : r.cashDelta < 0 ? "minus" : ""}`}>{r.cashDelta ? `현금 ${r.cashDelta > 0 ? "+" : ""}${r.cashDelta.toLocaleString("ko-KR")}` : "미리 냄"}</span><small className="muted">{won(r.cashAfter)}</small></div>
             ))}
           </div>
         ) : <p className="muted">아직 낸 세금이 없어요.</p>}

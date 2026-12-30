@@ -70,7 +70,7 @@ async function confirmTask(db: Awaited<ReturnType<typeof openPglite>>, teacher: 
   for (const p of pending) assert.ok((await reviewSubmission(db, teacher, p.id, "confirm", "", day(d))).ok);
 }
 
-test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없는 학생은 확인 목록", async () => {
+test("자리: 신청 → 승인 → 2주차 주거비 걷기, 자리 없는 학생은 확인 목록", async () => {
   const { db, classId, ids, teacher } = await classWithStudents(3);
   const [a, b, c] = ids;
   assert.ok((await createSeats(db, classId, [{ label: "창가 1", kind: "window" }, { label: "기본 1", kind: "standard" }])).ok);
@@ -115,6 +115,8 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   assert.ok((await assignSeat(db, classId, basic1.id, b)).ok);
   for (const id of ids) await confirmTask(db, teacher, id, 8);
   assert.ok((await settle(db, teacher, 2, day(12))).ok);
+  const { collectRent } = await import("../lib/server/services/bills.ts");
+  assert.deepEqual(await collectRent(db, classId, START, 2, day(12)), { ok: true, collected: 2, short: 0, already: 0 });
   const rentOf = async (id: string) => (await db.select().from(transactions).where(eq(transactions.studentId, id))).filter((t) => t.kind === "rent").map((t) => t.cashDelta);
   assert.deepEqual(await rentOf(a), [-400], "주거비(세금)는 어느 자리든 400");
   assert.deepEqual(await rentOf(b), [-400], "주거비(세금)는 어느 자리든 400");

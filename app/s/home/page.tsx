@@ -36,7 +36,7 @@ export default async function HomePage() {
           <div className="grid-2">
             <div><span className="muted">내 자리</span><p className="big-number">{kindInfo(map.mine.kind).icon} {map.mine.label}</p><p className="muted">{kindInfo(map.mine.kind).label}</p></div>
             <div><span className="muted">주거비(세금, 한 주)</span><p className="big-number">{won(map.mine.rent)}</p>
-              <p className="muted">{bills.rent.state === "paid" ? "✓ 이번 주 주거비는 냈어요." : rentStarted ? "매주 주급날 정산 때 현금에서 나가요." : `${ECONOMY.rentStartsWeek}주차 주급날 정산부터 내요.`}</p></div>
+              <p className="muted">{bills.rent.state === "paid" ? "✓ 이번 주 주거비는 냈어요." : rentStarted ? "매주 주급날 선생님이 걷어요. 미리 내도 돼요." : `${ECONOMY.rentStartsWeek}주차 주급날부터 내요.`}</p></div>
           </div>
         ) : <p className="notice notice--info">아직 배정된 자리가 없어요. 아래에서 원하는 자리를 신청하거나 선생님께 여쭤 보세요.</p>}
         {timeout ? <p className="notice notice--info" style={{ margin: "12px 0 0" }}>🪑 지금은 선생님 옆자리예요. 내 자리 {timeout.original}은(는) 비워 두었고, 다음 주급날 정산 때 돌아가요.</p> : null}

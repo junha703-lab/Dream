@@ -19,7 +19,7 @@ export default async function AccountsPage() {
     <>
       <AccountTools classCode={teacher.classCode} students={rows.map((r) => ({ id: r.id, name: r.name, number: r.number, firstLogin: r.firstLogin, disabled: r.status === "disabled" }))} />
       <section className="card">
-        <div className="card-title"><div><span className="eyebrow">학생 계정 관리</span><h2>우리 반 {rows.length}명</h2><p className="muted">학생이 정한 PIN은 선생님도 볼 수 없어요. 잊어버렸다면 PIN 초기화로 새 임시 PIN을 발급하세요.</p></div></div>
+        <div className="card-title"><div><span className="eyebrow">학생 계정 관리</span><h2>우리 반 {rows.length}명</h2><p className="muted">학생이 정한 PIN은 선생님도 볼 수 없어요. 잊어버렸다면 PIN 초기화로 새 임시 PIN을 발급하세요.</p></div><Link className="btn btn--ghost btn--small" href="/t/rent" prefetch={false}>🏛️ 주거비 걷기</Link></div>
         <div className="table-wrap">
           <div className="table-wrap"><table className="table">
             <thead><tr><th>번호·이름</th><th>기본직업</th><th>로그인 상태</th><th>첫 로그인</th><th>진행단계</th><th>현금·저축</th><th></th></tr></thead>

@@ -1514,3 +1514,12 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .bill-lack { font-weight: 700; color: #a4462f; }
 .rent-bill .rent-bill-icon { font-size: 46px; }
 .rent-bill h2 { font-size: 30px; }
+
+/* 교사: 주거비 걷기 */
+.rent-sum { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.rent-sum strong { font-size: 34px; font-variant-numeric: tabular-nums; }
+.rent-sum small { font-size: 16px; font-weight: 700; }
+.rent-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.rent-list li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: var(--r-inner); }
+.rent-list li.is-paid { background: #f1faf4; border-color: #bfe3cd; }
+.rent-list small { grid-column: 1 / -1; }

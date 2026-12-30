@@ -48,9 +48,9 @@ test("테스트 계정은 모두 열리고, 진짜 학생의 몫은 건드리지
   assert.equal((await shopView(db, t, classId, day(1))).items[0].stock, 2);
 
   // 공고 자리·직업 정원·자리 섞기·친구 목록에서 빠짐
-  assert.ok((await createPosting(db, { id: teacherId, classId }, { title: "시험 공고", description: "한 명만 하는 일", reward: 150, capacity: 1, worldKey: "help", competencies: { community: 1 } })).ok);
-  assert.ok((await applyPosting(db, t, (await jobBoard(db, t, classId)).open[0].id, day(1))).ok);
-  assert.equal((await jobBoard(db, a, classId)).open[0].left, 1);
+  assert.ok((await createPosting(db, { id: teacherId, classId }, { title: "시험 공고", description: "한 명만 하는 일", reward: 150, capacity: 1, worldKey: "help", competencies: { community: 1 } }, day(1))).ok);
+  assert.ok((await applyPosting(db, t, (await jobBoard(db, t, classId, day(1))).open[0].id, day(1))).ok);
+  assert.equal((await jobBoard(db, a, classId, day(1))).open[0].left, 1);
   assert.equal((await jobChoices(db, classId)).find((j) => j.code === "reporter")!.used, 1);
   assert.equal((await classmates(db, a, classId)).length, 0);
   assert.ok((await createSeats(db, classId, [{ label: "1", kind: "standard" }])).ok);

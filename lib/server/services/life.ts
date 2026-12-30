@@ -278,6 +278,12 @@ export async function rentByStudent(db: Db, classId: string): Promise<{ rents: M
 
 // ── 일자리 공고 ──────────────────────────────────────
 
+/** 공고를 올린 날. 예전에 직접 만든 공고는 날짜 칸이 비어 있어 만든 때로 센다 */
+const postedDay = (p: { postedOn: string | null; createdAt: Date }) => p.postedOn ?? schoolDate(p.createdAt);
+/** 공고는 올린 날에만 살아 있다. 지나면 맡은 공고까지 학생 화면에서 사라진다(기록은 지우지 않는다) */
+const isToday = (p: { postedOn: string | null; createdAt: Date }, today: string) => postedDay(p) === today;
+const GONE = "공고는 올라온 날에만 할 수 있어요. 이 공고는 지나갔어요.";
+
 const ACTIVE = ["working", "submitted"] as const;
 const TAKEN = ["working", "submitted", "confirmed"] as const;
 
@@ -292,36 +298,38 @@ async function takenCounts(db: Db, postingIds: string[]) {
   return new Map(rows.map((r) => [r.postingId, r.n]));
 }
 
-export async function createPosting(db: Db, teacher: { id: string; classId: string }, input: PostingInput & { icon?: string }): Promise<Result> {
+export async function createPosting(db: Db, teacher: { id: string; classId: string }, input: PostingInput & { icon?: string }, today: string): Promise<Result> {
   const check = checkPosting(input);
   if (!check.ok) return check;
   await db.insert(postings).values({
     classId: teacher.classId, title: input.title.trim(), description: input.description.trim(), icon: (input.icon || "🧭").slice(0, 4),
-    reward: input.reward, capacity: input.capacity, worldKey: input.worldKey, competencies: input.competencies, createdBy: teacher.id,
+    reward: input.reward, capacity: input.capacity, worldKey: input.worldKey, competencies: input.competencies, createdBy: teacher.id, postedOn: today,
   });
   return { ok: true };
 }
 
-export async function setPostingStatus(db: Db, classId: string, postingId: string, status: "open" | "closed"): Promise<Result> {
+export async function setPostingStatus(db: Db, classId: string, postingId: string, status: "open" | "closed", today: string): Promise<Result> {
+  const [p] = await db.select({ postedOn: postings.postedOn, createdAt: postings.createdAt }).from(postings).where(and(eq(postings.id, postingId), eq(postings.classId, classId)));
+  if (p && status === "open" && !isToday(p, today)) return { ok: false, message: "지난 공고는 다시 열 수 없어요. 새 공고로 올려 주세요." };
   const updated = await db.update(postings).set({ status }).where(and(eq(postings.id, postingId), eq(postings.classId, classId))).returning({ id: postings.id });
   return updated.length ? { ok: true } : { ok: false, message: "우리 반 공고가 아니에요." };
 }
 
 /** 교사용 공고 목록(지원 현황 포함) */
-export async function classPostings(db: Db, classId: string) {
+export async function classPostings(db: Db, classId: string, today: string) {
   const list = await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt));
   const apps = list.length ? await db.select({ postingId: postingApplications.postingId, status: postingApplications.status, name: students.displayName, number: students.studentNumber, tester: students.tester })
     .from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(inArray(postingApplications.postingId, list.map((p) => p.id))).orderBy(asc(students.studentNumber)) : [];
   return list.map((p) => {
     const mine = apps.filter((a) => a.postingId === p.id && a.status !== "cancelled");
-    return { ...p, applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
+    return { ...p, today: isToday(p, today), day: postedDay(p), applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
   });
 }
 
-/** 학생용 공고 게시판: 열린 공고 + 내가 맡은 공고. 다른 지원자 이름은 싣지 않는다 */
-export async function jobBoard(db: Db, studentId: string, classId: string, today = schoolDate()) {
-  const list = await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt));
+/** 학생용 공고 게시판: 오늘 열린 공고 + 오늘 공고 중 내가 맡은 것. 다른 지원자 이름은 싣지 않는다 */
+export async function jobBoard(db: Db, studentId: string, classId: string, today: string) {
+  const list = (await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt))).filter((p) => isToday(p, today));
   const taken = await takenCounts(db, list.map((p) => p.id));
   const mine = (await db.select({ app: postingApplications, photoId: workPhotos.id }).from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id))
     .where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt))).map((r) => ({ ...r.app, photoId: r.photoId }));
@@ -333,7 +341,7 @@ export async function jobBoard(db: Db, studentId: string, classId: string, today
   return {
     open: items.filter((p) => p.open && (!p.application || p.application.status === "cancelled")),
     mine: items.filter((p) => p.application && p.application.status !== "cancelled"),
-    activeCount: mine.filter((a) => (ACTIVE as readonly string[]).includes(a.status)).length,
+    activeCount: items.flatMap((p) => p.application ?? []).filter((a) => (ACTIVE as readonly string[]).includes(a.status)).length,
     tookToday: tookOn(mine, today),
   };
 }
@@ -344,6 +352,7 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const [posting] = await db.select().from(postings).where(and(eq(postings.id, postingId), eq(postings.classId, student.classId)));
   if (!posting) return { ok: false, message: "공고를 다시 골라 주세요." };
+  if (!isToday(posting, today)) return { ok: false, message: GONE };
   const voyage = await classVoyage(db, student.classId, today);
   return db.transaction(async (tx) => {
     // 두 공고를 동시에 눌러도 하루 하나를 넘지 않도록 학생 줄을 잠근다
@@ -352,8 +361,8 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
     await tx.select({ id: postings.id }).from(postings).where(eq(postings.id, postingId)).for("update");
     const [existing] = await tx.select().from(postingApplications).where(and(eq(postingApplications.postingId, postingId), eq(postingApplications.studentId, studentId)));
     const [{ n: taken }] = await tx.select({ n: count() }).from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId)).where(and(eq(students.tester, false), eq(postingApplications.postingId, postingId), inArray(postingApplications.status, [...TAKEN])));
-    const own = await tx.select({ status: postingApplications.status, appliedAt: postingApplications.appliedAt }).from(postingApplications).where(eq(postingApplications.studentId, studentId));
-    const active = own.filter((a) => (ACTIVE as readonly string[]).includes(a.status)).length;
+    const own = await tx.select({ status: postingApplications.status, appliedAt: postingApplications.appliedAt, postedOn: postings.postedOn, createdAt: postings.createdAt }).from(postingApplications).innerJoin(postings, eq(postings.id, postingApplications.postingId)).where(eq(postingApplications.studentId, studentId));
+    const active = own.filter((a) => isToday(a, today) && (ACTIVE as readonly string[]).includes(a.status)).length;
     const check = checkApply({ postingOpen: posting.status === "open", slotsLeft: student.tester ? 1 : slotsLeft(posting.capacity, taken), alreadyApplied: Boolean(existing && existing.status !== "cancelled"), activeCount: active, tookToday: !student.tester && tookOn(own, today), phase: voyage.phase, weekend: voyage.weekend });
     if (!check.ok) return check;
     if (existing) {
@@ -379,6 +388,9 @@ export async function submitApplication(db: Db, studentId: string, applicationId
   const voyage = await classVoyage(db, student.classId, today);
   if (voyage.phase !== "sailing") return { ok: false, message: "항해 기간에만 제출할 수 있어요." };
   if (voyage.weekend) return { ok: false, message: "주말은 정박일이에요. 학교에 오는 날 제출해요." };
+  const [posting] = await db.select({ postedOn: postings.postedOn, createdAt: postings.createdAt }).from(postingApplications).innerJoin(postings, eq(postings.id, postingApplications.postingId))
+    .where(and(eq(postingApplications.id, applicationId), eq(postingApplications.studentId, studentId)));
+  if (posting && !isToday(posting, today)) return { ok: false, message: GONE };
   const summary = input.summary.trim();
   if (summary.length < 5 || summary.length > 300) return { ok: false, message: "한 일을 5~300글자로 적어 주세요." };
   const photo = input.photo ?? null;

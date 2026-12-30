@@ -3,6 +3,7 @@ import { requireTeacher } from "@/lib/server/session.ts";
 import { postingTemplateList } from "@/lib/server/services/journey.ts";
 import { classPostings } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
+import { koreanDate } from "@/lib/odyssey/calendar.ts";
 import { postingDrafts } from "@/lib/server/services/drafts.ts";
 import { createPostingAction, postingStatusAction, sendPostingsAction, templateAction } from "../../actions.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
@@ -13,10 +14,12 @@ const APP_LABEL: Record<string, string> = { working: "수행 중", submitted: "�
 export default async function TeacherJobsPage({ searchParams }: { searchParams: Promise<{ draw?: string }> }) {
   const { db, teacher, today } = await requireTeacher();
   const draw = Math.max(0, Math.min(999, Math.floor(Number((await searchParams).draw)) || 0));
-  const [board, list, templates] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId), postingTemplateList(db, teacher.classId)]);
+  const [board, list, templates] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId, today), postingTemplateList(db, teacher.classId)]);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
   const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
-  const opened = list.filter((p) => p.status === "open").sort((a, b) => Number(b.left > 0) - Number(a.left > 0));
+  const opened = list.filter((p) => p.today && p.status === "open").sort((a, b) => Number(b.left > 0) - Number(a.left > 0));
+  const current = list.filter((p) => p.today);
+  const past = list.filter((p) => !p.today);
   const seatsLeft = opened.reduce((sum, p) => sum + p.left, 0);
   return (
     <>
@@ -38,7 +41,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
 
       <section className="card stack" id="drafts">
         <div className="card-title"><div><span className="eyebrow"><Icon name="compass" size={16} /> 오늘의 공고</span><h1 style={{ fontSize: 22 }}>{board.sentToday ? `오늘 공고 ${board.sentToday}개를 보냈어요` : "이 공고를 보낼까요?"}</h1>
-          <p className="muted">직업마다 업무 하나씩 무작위로 뽑았어요. 보내기 전에는 학생에게 보이지 않아요. 보내면 지난번에 뽑아 보낸 공고는 마감돼요.</p></div>
+          <p className="muted">직업마다 업무 하나씩 무작위로 뽑았어요. 보내기 전에는 학생에게 보이지 않아요. 공고는 올린 날에만 보이고, 하루가 지나면 맡은 공고까지 학생 화면에서 사라져요.</p></div>
           {board.schoolDay ? <Link className="btn btn--ghost btn--small" href={`/t/jobs?draw=${draw + 1}`} scroll={false} prefetch={false} style={{ whiteSpace: "nowrap", flex: "none" }}>🎲 다시 뽑기</Link> : null}</div>
         {!board.schoolDay ? <p className="notice notice--info">공고는 항해 기간의 학교 오는 날에 보내요.</p> : (
           <>
@@ -120,8 +123,8 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
       </section>
 
       <section className="card stack">
-        <div><span className="eyebrow">우리 반 공고</span><h2>공고 {list.length}개</h2></div>
-        {list.length ? list.map((p) => (
+        <div><span className="eyebrow">우리 반 공고</span><h2>오늘 공고 {current.length}개</h2></div>
+        {current.length ? current.map((p) => (
           <article key={p.id} className="task-item">
             <div className="row" style={{ justifyContent: "space-between" }}>
               <strong>{p.icon} {p.title} <span className={`pill ${p.status === "open" ? "pill--leaf" : "pill--gray"}`}>{p.status === "open" ? "모집 중" : "마감"}</span></strong>
@@ -136,7 +139,21 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
             </ActionForm>{" "}
             {p.worldKey && !templates.some((t) => t.title === p.title) ? <ActionForm action={templateAction} inline><input type="hidden" name="id" value={p.id} /><button className="btn btn--ghost btn--small" name="op" value="save">템플릿으로 저장</button></ActionForm> : null}
           </article>
-        )) : <p className="muted">아직 연 공고가 없어요.</p>}
+        )) : <p className="muted">오늘 올린 공고가 없어요.</p>}
+        {past.length ? (
+          <details>
+            <summary>지난 공고 {past.length}개 보기 <span className="muted">(학생에게는 보이지 않아요)</span></summary>
+            <div className="stack" style={{ marginTop: 12 }}>
+              {past.map((p) => (
+                <article key={p.id} className="task-item">
+                  <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="pill pill--gray">{koreanDate(p.day)}</span></div>
+                  {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {a.status === "working" ? "끝내지 못함" : APP_LABEL[a.status] ?? a.status}</span>)}</div> : <small className="muted">맡은 학생 없음</small>}
+                  {p.worldKey && !templates.some((t) => t.title === p.title) ? <ActionForm action={templateAction} inline><input type="hidden" name="id" value={p.id} /><button className="btn btn--ghost btn--small" name="op" value="save">템플릿으로 저장</button></ActionForm> : null}
+                </article>
+              ))}
+            </div>
+          </details>
+        ) : null}
       </section>
     </>
   );

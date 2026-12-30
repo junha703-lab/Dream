@@ -202,10 +202,10 @@ export async function savePostingAsTemplate(db: Db, classId: string, postingId: 
   return saveTemplate(db, classId, { ...p, worldKey: p.worldKey ?? "" });
 }
 
-export async function openFromTemplate(db: Db, teacher: { id: string; classId: string }, templateId: string): Promise<Result<{ title: string }>> {
+export async function openFromTemplate(db: Db, teacher: { id: string; classId: string }, templateId: string, today: string): Promise<Result<{ title: string }>> {
   const [t] = await db.select().from(postingTemplates).where(and(eq(postingTemplates.id, templateId), eq(postingTemplates.classId, teacher.classId)));
   if (!t) return { ok: false, message: "템플릿을 다시 골라 주세요." };
-  const result = await createPosting(db, teacher, t);
+  const result = await createPosting(db, teacher, t, today);
   return result.ok ? { ok: true, title: t.title } : result;
 }
 

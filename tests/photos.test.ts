@@ -50,10 +50,10 @@ test("사진과 글이 함께 저장되고, 본인·부탁받은 친구·우리 
   assert.ok((await reviewSubmission(db, teacher, wait.id, "return", "자세히 적어 주세요", day(1))).ok);
 
   // 공고: 다시 낼 때 새 사진이 없으면 먼저 낸 사진을 둔다
-  assert.ok((await createPosting(db, teacher, { title: "포스터 만들기", description: "포스터 한 장", reward: 150, capacity: 1, worldKey: "help", competencies: { community: 1 } })).ok);
+  assert.ok((await createPosting(db, teacher, { title: "포스터 만들기", description: "포스터 한 장", reward: 150, capacity: 1, worldKey: "help", competencies: { community: 1 } }, day(1))).ok);
   await setFeature(db, classId, b, "job_board", true);
-  assert.ok((await applyPosting(db, b, (await jobBoard(db, b, classId)).open[0].id, day(1))).ok);
-  const appId = (await jobBoard(db, b, classId)).mine[0].application!.id;
+  assert.ok((await applyPosting(db, b, (await jobBoard(db, b, classId, day(1))).open[0].id, day(1))).ok);
+  const appId = (await jobBoard(db, b, classId, day(1))).mine[0].application!.id;
   assert.ok((await submitApplication(db, b, appId, { summary: "포스터를 붙였어요", photo: jpeg(9) }, day(1))).ok);
   assert.ok((await reviewApplication(db, teacher, appId, "return", "한 줄 더", day(1))).ok);
   assert.ok((await submitApplication(db, b, appId, { summary: "포스터를 복도에 붙였어요" }, day(1))).ok);

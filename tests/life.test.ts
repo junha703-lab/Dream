@@ -11,7 +11,7 @@ import { createClassWithTeacher, bulkCreateStudents, reviewSubmission, pendingSu
 import { chooseJob, finishOnboarding, getStudent, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import {
   applyPosting, assignSeat, bankDesk, cancelApplication, classSeats, createPosting, createSeats, jobBoard, pendingApplications, pendingSeatRequests,
-  requestSeat, reviewApplication, reviewSeatRequest, seatMap, submitApplication, classTaxTotals,
+  requestSeat, reviewApplication, setPostingStatus, reviewSeatRequest, seatMap, submitApplication, classTaxTotals,
 } from "../lib/server/services/life.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
 import { openFeatures, unlockRows, competencyTotals } from "../lib/server/services/progress.ts";
@@ -129,8 +129,8 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
 test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·역량·공동체기금 조건) / 돌려보내기", async () => {
   const { db, classId, ids, teacher } = await classWithStudents(3);
   const [a, b, c] = ids;
-  assert.ok((await createPosting(db, teacher, { title: "행사 포스터", description: "학급 행사 포스터 만들기", reward: 250, capacity: 1, worldKey: "express", competencies: { aesthetic_emotion: 1 } })).ok);
-  const postingId = (await jobBoard(db, a, classId)).open[0].id;
+  assert.ok((await createPosting(db, teacher, { title: "행사 포스터", description: "학급 행사 포스터 만들기", reward: 250, capacity: 1, worldKey: "express", competencies: { aesthetic_emotion: 1 } }, day(12))).ok);
+  const postingId = (await jobBoard(db, a, classId, day(12))).open[0].id;
 
   assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "공고 메뉴가 열리기 전");
   for (const id of ids) await confirmTask(db, teacher, id, 12);
@@ -139,12 +139,12 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   assert.equal((await applyPosting(db, a, postingId, day(13))).ok, false, "주말(토)에는 지원 쉼");
   assert.ok((await applyPosting(db, a, postingId, day(12))).ok);
   assert.equal((await applyPosting(db, b, postingId, day(12))).ok, false, "1명 모집");
-  const appA = (await jobBoard(db, a, classId)).mine[0].application!;
+  const appA = (await jobBoard(db, a, classId, day(12))).mine[0].application!;
   assert.ok((await cancelApplication(db, a, appA.id)).ok, "그만두면 자리가 돌아감");
   assert.ok((await applyPosting(db, b, postingId, day(12))).ok);
   assert.equal((await applyPosting(db, a, postingId, day(12))).ok, false, "자리가 다시 찼음");
 
-  const appB = (await jobBoard(db, b, classId)).mine[0].application!;
+  const appB = (await jobBoard(db, b, classId, day(12))).mine[0].application!;
   assert.equal((await submitApplication(db, c, appB.id, { summary: "남의 공고 제출" }, day(12))).ok, false, "다른 학생 제출 불가");
   await setFeature(db, classId, b, "job_board", false);
   assert.equal((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(12))).ok, false, "선생님이 다시 잠그면 제출도 막힘");
@@ -152,7 +152,7 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터를 만들어 게시했어요" }, day(12))).ok);
   const [pending] = await pendingApplications(db, classId);
   assert.ok((await reviewApplication(db, teacher, pending.id, "return", "사진을 붙여 주세요", day(12))).ok);
-  assert.equal((await jobBoard(db, b, classId)).mine[0].application?.status, "working", "돌려보내면 다시 수행 중");
+  assert.equal((await jobBoard(db, b, classId, day(12))).mine[0].application?.status, "working", "돌려보내면 다시 수행 중");
   assert.ok((await submitApplication(db, b, appB.id, { summary: "포스터 사진을 붙였어요" }, day(12))).ok);
   const cashBefore = (await getStudent(db, b))!.cash;
   const [again] = await pendingApplications(db, classId);
@@ -169,11 +169,11 @@ test("일자리 공고: 지원 → 인원 제한 → 제출 → 확인(보수·�
   assert.equal("names" in desk, false);
 });
 
-test("공고는 하루에 하나: 그만두면 다른 공고를 고르고, 끝내도 그날은 더 맡지 못하며, 다음 날 다시 맡는다", async () => {
+test("공고는 하루에 하나: 그만두면 다른 공고를 고르고, 끝내도 그날은 더 맡지 못하며, 하루가 지나면 사라진다", async () => {
   const { db, classId, ids: [a], teacher } = await classWithStudents(1);
   await setFeature(db, classId, a, "job_board", true);
   for (const title of ["첫째 공고", "둘째 공고", "셋째 공고"]) {
-    assert.ok((await createPosting(db, teacher, { title, description: "교실에서 하는 일이에요", reward: 200, capacity: 2, worldKey: "express", competencies: { aesthetic_emotion: 1 } })).ok);
+    assert.ok((await createPosting(db, teacher, { title, description: "교실에서 하는 일이에요", reward: 200, capacity: 2, worldKey: "express", competencies: { aesthetic_emotion: 1 } }, day(1))).ok);
   }
   const open = (await jobBoard(db, a, classId, day(1))).open;
   const [one, two, three] = ["첫째 공고", "둘째 공고", "셋째 공고"].map((t) => open.find((p) => p.title === t)!.id);
@@ -189,7 +189,31 @@ test("공고는 하루에 하나: 그만두면 다른 공고를 고르고, 끝�
   assert.ok((await submitApplication(db, a, app.id, { summary: "맡은 일을 끝냈어요" }, day(1))).ok);
   assert.ok((await reviewApplication(db, teacher, app.id, "confirm", "", day(1))).ok);
   assert.equal((await applyPosting(db, a, one, day(1))).ok, false, "끝내도 그날은 더 맡지 못함");
-  assert.ok((await applyPosting(db, a, one, day(2))).ok, "다음 날에는 다시 하나");
+
+  // 하루가 지나면 안 맡은 공고도, 맡은 공고도 사라진다
+  assert.equal((await applyPosting(db, a, one, day(2))).ok, false, "어제 공고는 맡지 못함");
+  const next = await jobBoard(db, a, classId, day(2));
+  assert.deepEqual([next.open.length, next.mine.length, next.activeCount], [0, 0, 0]);
+  const post = async (title: string, d: number) => {
+    assert.ok((await createPosting(db, teacher, { title, description: "교실에서 하는 일이에요", reward: 200, capacity: 2, worldKey: "express", competencies: { aesthetic_emotion: 1 } }, day(d))).ok);
+    const id = (await jobBoard(db, a, classId, day(d))).open.find((p) => p.title === title)!.id;
+    assert.ok((await applyPosting(db, a, id, day(d))).ok, "새 날에는 다시 하나");
+    return { id, app: (await jobBoard(db, a, classId, day(d))).mine[0].application!.id };
+  };
+  const late = await post("못 끝낸 공고", 2);
+  assert.equal((await jobBoard(db, a, classId, day(3))).mine.length, 0, "맡았어도 사라짐");
+  assert.equal((await submitApplication(db, a, late.app, { summary: "하루 늦게 냈어요" }, day(3))).ok, false, "지난 공고는 내지 못함");
+  assert.equal((await setPostingStatus(db, classId, late.id, "open", day(3))).ok, false, "지난 공고는 다시 열지 못함");
+  // 그날 낸 것은 화면에서 사라져도 나중에 확인받으면 보수를 받는다
+  const inTime = await post("제때 낸 공고", 3);
+  assert.ok((await submitApplication(db, a, inTime.app, { summary: "그날 끝냈어요" }, day(3))).ok);
+  assert.equal((await jobBoard(db, a, classId, day(4))).mine.length, 0);
+  const cash = (await getStudent(db, a))!.cash;
+  assert.equal((await pendingApplications(db, classId)).length, 1);
+  assert.ok((await reviewApplication(db, teacher, inTime.app, "confirm", "", day(4))).ok);
+  assert.equal((await getStudent(db, a))!.cash, cash + 200);
+  // 못 끝낸 공고가 쌓여도 새 공고를 맡는 데 막히지 않는다
+  await post("또 못 끝낸 공고", 4); await post("마지막 공고", 5);
 });
 
 test("교실 배치도: 위치 읽기·이름 붙이기·잘못된 배치 거르기", async () => {

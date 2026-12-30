@@ -46,6 +46,6 @@ for (let n = 1; n <= 5; n += 1) {
 }
 for (const id of ids) must(await saveMoney(db, id, 100, last), "저축");
 must(await settle(db, teacher, 1, last), "1주차 정산");
-for (const t of POSTING_TEMPLATES.slice(0, 4)) must(await createPosting(db, teacher, { ...t, competencies: { ...t.competencies } }), "공고");
+for (const t of POSTING_TEMPLATES.slice(0, 4)) must(await createPosting(db, teacher, { ...t, competencies: { ...t.competencies } }, last), "공고");
 console.log(`연습 반(602)을 만들었어요. 1주차 마지막 등교일: ${last}`);
 process.exit(0);

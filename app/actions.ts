@@ -221,9 +221,9 @@ export async function salaryAction(_prev: FormState, form: FormData): Promise<Fo
 }
 
 export async function templateAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
+  const { db, teacher, today } = await requireTeacher();
   const op = text(form, "op"); const id = text(form, "id");
-  const result = op === "save" ? await savePostingAsTemplate(db, teacher.classId, id) : op === "delete" ? await deleteTemplate(db, teacher.classId, id) : await openFromTemplate(db, teacher, id);
+  const result = op === "save" ? await savePostingAsTemplate(db, teacher.classId, id) : op === "delete" ? await deleteTemplate(db, teacher.classId, id) : await openFromTemplate(db, teacher, id, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: op === "save" ? "템플릿으로 저장했어요." : op === "delete" ? "템플릿을 지웠어요." : "공고를 열었어요." };
@@ -489,7 +489,7 @@ export async function sendPostingsAction(_prev: FormState, form: FormData): Prom
 }
 
 export async function createPostingAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
+  const { db, teacher, today } = await requireTeacher();
   const template = text(form, "template");
   let input;
   if (template !== "") {
@@ -501,7 +501,7 @@ export async function createPostingAction(_prev: FormState, form: FormData): Pro
     input = { title: text(form, "title"), description: text(form, "description"), icon: text(form, "icon") || "🧭", reward: Number(text(form, "reward")), capacity: Number(text(form, "capacity")), worldKey: text(form, "worldKey"),
       competencies: Object.fromEntries(keys.map((k) => [k, 1])) };
   }
-  const result = await createPosting(db, teacher, input);
+  const result = await createPosting(db, teacher, input, today);
   if (!result.ok) return { ok: false, message: result.message };
   const saved = text(form, "saveTemplate") ? await saveTemplate(db, teacher.classId, input) : null;
   revalidatePath("/t", "layout");
@@ -510,9 +510,9 @@ export async function createPostingAction(_prev: FormState, form: FormData): Pro
 }
 
 export async function postingStatusAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, teacher } = await requireTeacher();
+  const { db, teacher, today } = await requireTeacher();
   const status = text(form, "status") === "open" ? "open" : "closed";
-  const result = await setPostingStatus(db, teacher.classId, text(form, "postingId"), status);
+  const result = await setPostingStatus(db, teacher.classId, text(form, "postingId"), status, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: status === "open" ? "다시 열었어요." : "마감했어요." };

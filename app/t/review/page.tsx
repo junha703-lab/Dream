@@ -44,7 +44,7 @@ export default async function ReviewPage() {
     <section className="card">
       <div className="card-title">
         <div><span className="eyebrow">일자리 공고</span><h2>확인 기다리는 공고 업무 {apps.length}건</h2>
-          <p className="muted">확인하면 공고 보수가 바로 들어가고 역량이 쌓여요. 돌려보내면 학생이 다시 해서 제출할 수 있어요.</p></div>
+          <p className="muted">확인하면 공고 보수가 바로 들어가고 역량이 쌓여요. 공고를 올린 날에 돌려보내면 학생이 다시 제출할 수 있어요. 날이 지난 공고는 돌려보내면 그대로 끝나요.</p></div>
       </div>
       {apps.length ? (
         <ActionForm action={reviewApplicationAction}>

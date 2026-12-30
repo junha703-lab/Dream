@@ -42,7 +42,7 @@ export async function postingDrafts(db: Db, classId: string, today: string, draw
   };
 }
 
-/** 선생님이 고른 초안을 공고로 보낸다. 지난번에 보낸 공고는 새로 모집하지 않는다(맡은 학생은 그대로 끝낼 수 있다) */
+/** 선생님이 고른 초안을 공고로 보낸다. 공고는 보낸 날에만 살아 있다(life.ts isToday) */
 export async function sendPostings(db: Db, teacher: { id: string; classId: string }, keys: string[], reward: number, today: string): Promise<Result<{ sent: number }>> {
   const voyage = await classVoyage(db, teacher.classId, today);
   if (voyage.phase !== "sailing" || !isSchoolDay(today)) return { ok: false, message: "공고는 항해 기간의 학교 오는 날에 보내요." };

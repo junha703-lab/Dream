@@ -319,7 +319,7 @@ export const postings = odyssey.table("postings", {
   competencies: jsonb("competencies").$type<Record<string, number>>().notNull().default(sql`'{}'::jsonb`),
   /** open | closed */
   status: text("status").notNull().default("open"),
-  /** 직업별 업무에서 뽑아 보낸 공고면 그 업무와 보낸 날. 직접 만든 공고는 비어 있다 */
+  /** 직업별 업무에서 뽑아 보낸 공고면 그 업무와 보낸 날. 직접 만든 공고는 업무가 비어 있다. 공고는 올린 날(postedOn, 없으면 createdAt)에만 보인다 */
   taskKey: text("task_key"),
   postedOn: date("posted_on", { mode: "string" }),
   createdBy: uuid("created_by"),

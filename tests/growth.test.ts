@@ -87,10 +87,10 @@ test("배지 흐름: 첫 저축·공고 → 배지와 메뉴 → 대표 배지, 
   // 서로 다른 세계의 공고 두 개 → 첫 공고·제작·탐험가
   await setFeature(db, classId, a, "job_board", true);
   for (const [title, worldKey, d] of [["불편 해결", "make", 3], ["분리수거", "space", 4]] as const) {
-    assert.ok((await createPosting(db, teacher, { title, description: "공고 설명이에요", reward: 200, capacity: 2, worldKey, competencies: { creative_thinking: 1 } })).ok);
-    const posting = (await jobBoard(db, a, classId)).open.find((p) => p.title === title)!;
+    assert.ok((await createPosting(db, teacher, { title, description: "공고 설명이에요", reward: 200, capacity: 2, worldKey, competencies: { creative_thinking: 1 } }, day(d))).ok);
+    const posting = (await jobBoard(db, a, classId, day(d))).open.find((p) => p.title === title)!;
     assert.ok((await applyPosting(db, a, posting.id, day(d))).ok);
-    const app = (await jobBoard(db, a, classId)).mine.find((p) => p.title === title)!.application!;
+    const app = (await jobBoard(db, a, classId, day(d))).mine.find((p) => p.title === title)!.application!;
     assert.ok((await submitApplication(db, a, app.id, { summary: "맡은 공고를 끝냈어요" }, day(d))).ok);
     assert.equal((await myBadges(db, a)).some((x) => x.day === d), false, "확인 전에는 배지를 받지 않음");
     const [pending] = await pendingApplications(db, classId);

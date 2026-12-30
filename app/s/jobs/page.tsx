@@ -24,7 +24,7 @@ export default async function JobsPage() {
       <WordHelp words={["reward"]} />
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">다른 직업의 일에도 도전해 보세요</h2>
-          <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 공고는 하루에 하나만 맡아요. 맡은 공고를 그만두면 다른 공고를 고를 수 있어요.</p></div></div>
+          <p className="muted">공고 일을 끝내고 선생님 확인을 받으면 보수를 받고, 새로운 역량이 쌓여요. 공고는 하루에 하나만 맡아요. 맡은 공고를 그만두면 다른 공고를 고를 수 있어요. <strong>공고는 올라온 날에만 할 수 있고, 하루가 지나면 맡은 공고도 사라져요.</strong></p></div></div>
         {closedDay ? <p className="notice notice--info">{closedDay}</p> : null}
       </section>
 
@@ -77,7 +77,7 @@ export default async function JobsPage() {
               </article>
             ))}
           </div>
-        ) : <p className="muted">지금은 열린 공고가 없어요. 선생님이 새 공고를 열면 여기에 나와요.</p>}
+        ) : <p className="muted">오늘은 열린 공고가 없어요. 선생님이 새 공고를 열면 여기에 나와요.</p>}
       </section>
     </>
   );

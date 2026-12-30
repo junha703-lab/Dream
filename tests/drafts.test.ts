@@ -45,7 +45,7 @@ test("확인하고 보내기: 보내기 전에는 안 보이고, 고른 것만 �
   assert.ok(!board.drafts.some((d) => d.key.startsWith("planner_")), "닫힌 직업은 빼고");
   assert.deepEqual((await postingDrafts(db, classId, day(8))).drafts, board.drafts, "새로 고쳐도 같은 초안");
   assert.notDeepEqual((await postingDrafts(db, classId, day(8), 1)).drafts, board.drafts, "다시 뽑기");
-  assert.equal((await jobBoard(db, a, classId)).open.length, 0, "보내기 전에는 학생에게 보이지 않음");
+  assert.equal((await jobBoard(db, a, classId, day(8))).open.length, 0, "보내기 전에는 학생에게 보이지 않음");
 
   const keys = board.drafts.slice(0, 3).map((d) => d.key);
   assert.equal((await sendPostings(db, teacher, [], 150, day(8))).ok, false);
@@ -55,14 +55,16 @@ test("확인하고 보내기: 보내기 전에는 안 보이고, 고른 것만 �
   const sent = await sendPostings(db, teacher, keys, 150, day(8));
   assert.ok(sent.ok && sent.sent === 3);
   assert.equal((await sendPostings(db, teacher, keys, 150, day(8))).ok, false, "두 번 눌러도 한 번만");
-  const open = (await jobBoard(db, a, classId)).open;
+  const open = (await jobBoard(db, a, classId, day(8))).open;
   assert.equal(open.length, 3);
   assert.ok((await applyPosting(db, a, open[0].id, day(8))).ok);
 
   const next = await postingDrafts(db, classId, day(9));
   assert.ok(!next.drafts.some((d) => keys.includes(d.key)), "방금 낸 업무는 바로 또 나오지 않음");
   assert.ok((await sendPostings(db, teacher, next.drafts.slice(0, 2).map((d) => d.key), 200, day(9))).ok);
-  assert.equal((await classPostings(db, classId)).filter((p) => p.status === "open").length, 2, "지난 공고는 마감");
-  const mine = (await jobBoard(db, a, classId)).mine[0].application!;
-  assert.ok((await submitApplication(db, a, mine.id, { summary: "맡은 일을 끝냈어요" }, day(9))).ok, "맡은 일은 끝낼 수 있음");
+  assert.equal((await classPostings(db, classId, day(9))).filter((p) => p.status === "open").length, 2, "지난 공고는 마감");
+  const mine = (await jobBoard(db, a, classId, day(8))).mine[0].application!;
+  assert.equal((await submitApplication(db, a, mine.id, { summary: "맡은 일을 끝냈어요" }, day(9))).ok, false, "지난 공고는 맡았어도 끝");
+  const today = await jobBoard(db, a, classId, day(9));
+  assert.deepEqual([today.open.length, today.mine.length], [2, 0], "오늘 공고만 보임");
 });

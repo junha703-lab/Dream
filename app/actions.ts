@@ -21,7 +21,7 @@ import {
 } from "@/lib/server/services/life.ts";
 import { createFirstClass, resetTeacherPin } from "@/lib/server/services/setup.ts";
 import { endTimeouts, giveSafeWeekBonus, recordConduct } from "@/lib/server/services/conduct.ts";
-import { collectRent, isBillOp, payBill } from "@/lib/server/services/bills.ts";
+import { isBillOp, payBill } from "@/lib/server/services/bills.ts";
 import { iconText } from "@/lib/odyssey/shop.ts";
 import { buyItem, markGiven, refundOrder, saveItem, setItemActive } from "@/lib/server/services/shop.ts";
 import { chooseTodayGame, saveGame, setGameActive } from "@/lib/server/services/game.ts";
@@ -341,6 +341,7 @@ export async function settleAction(_prev: FormState, form: FormData): Promise<Fo
   const result = await settle(db, teacher, week, today);
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
   return { ok: true, message: `정산했어요. ${week < ECONOMY.salaryStartsWeek ? "인턴 주간이라 주급 없이 저축 이자만 적립했어요" : `주급 ${result.paid}명`}${result.flagged ? `, 확인할 일 ${result.flagged}건` : ""}.` };
 }
 
@@ -382,16 +383,6 @@ export async function requestSeatAction(_prev: FormState, form: FormData): Promi
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/s", "layout");
   return { ok: true, message: text(form, "op") === "cancel" ? "신청을 취소했어요." : `자리를 신청했어요. 선생님이 확인하면 자리 바꾸는 날에 옮겨 앉아요. 선점비 ${ECONOMY.seatClaimFee.toLocaleString("ko-KR")}꿈은 그날 나가고, 미리 냈으면 또 나가지 않아요.` };
-}
-
-/** 선생님이 한 주 주거비를 한꺼번에 걷는다 */
-export async function collectRentAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const { db, teacher, today } = await requireTeacher();
-  const result = await collectRent(db, teacher.classId, teacher.startDate, Number(text(form, "week")), today);
-  if (!result.ok) return { ok: false, message: result.message };
-  revalidatePath("/t", "layout");
-  revalidatePath("/s", "layout");
-  return { ok: true, message: `${result.collected}명에게 걷었어요.${result.already ? ` 이미 낸 ${result.already}명은 걷지 않았어요.` : ""}${result.short ? ` 현금이 모자란 ${result.short}명은 남겨 두었어요.` : ""}` };
 }
 
 /** 주거비·선점비를 학생이 직접 낸다 */

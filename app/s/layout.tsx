@@ -105,7 +105,7 @@ export default async function StudentLayout({ children }: { children: ReactNode 
       </div>
       <StudentBottomNav items={items} />
       {/* 고지서는 축하 뒤에 보이도록 먼저 깔아 둔다 */}
-      {bills?.rent.state === "due" ? <RentBill amount={bills.rent.amount} cash={student.cash} week={bills.week} /> : null}
+      {bills?.rent.state === "due" && !bills.rent.settled ? <RentBill amount={bills.rent.amount} cash={student.cash} week={bills.week} /> : null}
       {/* 레벨업을 먼저 축하하고, 닫으면 그 뒤의 해금·배지 축하가 보인다 */}
       {levelUp ? <LevelUp key={levelUp.to} info={levelUp} hair={student.avatarHair} badgeIcon={badge?.icon ?? null} stage={stage} /> : null}
       {/* 새 해금이 생기면 key가 바뀌어, 앞서 닫았더라도 다시 축하한다 */}

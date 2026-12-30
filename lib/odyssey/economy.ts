@@ -38,6 +38,8 @@ export type SettlementInput = {
 export type SettlementResult = {
   salary: number;
   rent: number;
+  /** 주거비 중 현금이 모자라 저축에서 낸 몫 */
+  rentFromSavings: number;
   interest: number;
   cashAfter: number;
   savingsAfter: number;
@@ -45,8 +47,8 @@ export type SettlementResult = {
 };
 
 /**
- * 한 주의 돈 흐름: 주급(2주차부터, 그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자. 실제 정산은 주거비를 0으로 넣고, 주거비는 선생님이 따로 걷는다. 1주차는 인턴 주간.
- * 주거비를 낼 현금이 부족하면 받지 않고 교사 확인 목록에 올린다.
+ * 주급날 정산: 주급(2주차부터, 그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자. 1주차는 인턴 주간.
+ * 주거비는 현금에서 먼저 내고 모자란 만큼만 저축에서 낸다. 둘을 합쳐도 모자라면 받지 않고 교사 확인 목록에 올린다.
  */
 export function settleWeek(input: SettlementInput): SettlementResult {
   const flags: SettlementResult["flags"] = [];
@@ -54,11 +56,13 @@ export function settleWeek(input: SettlementInput): SettlementResult {
   const salary = !intern && input.tasksConfirmedThisWeek > 0 ? (input.salary ?? ECONOMY.weeklySalary) : 0;
   if (!intern && !salary) flags.push("no_task");
   let cash = input.cash + salary;
+  let savings = input.savings;
   let rent = 0;
+  let rentFromSavings = 0;
   if (input.week >= ECONOMY.rentStartsWeek && input.hasSeat === false) flags.push("no_seat");
   if (input.week >= ECONOMY.rentStartsWeek && input.rent > 0) {
-    if (cash >= input.rent) { rent = input.rent; cash -= rent; } else flags.push("rent_shortage");
+    if (cash + savings >= input.rent) { rent = input.rent; rentFromSavings = Math.max(0, rent - cash); cash -= rent - rentFromSavings; savings -= rentFromSavings; } else flags.push("rent_shortage");
   }
-  const interest = weeklyInterest(input.savings);
-  return { salary, rent, interest, cashAfter: cash, savingsAfter: input.savings + interest, flags };
+  const interest = weeklyInterest(savings);
+  return { salary, rent, rentFromSavings, interest, cashAfter: cash, savingsAfter: savings + interest, flags };
 }

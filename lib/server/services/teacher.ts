@@ -10,6 +10,7 @@ import { classVoyage, syncUnlocks } from "./progress.ts";
 import { jobChoices, weekTasksConfirmed, type Result } from "./student.ts";
 import { rentByStudent } from "./life.ts";
 import { endTimeouts } from "./conduct.ts";
+import { rentKey, rentPaidStudents, SETTLED } from "./bills.ts";
 import { refreshGoal } from "./world.ts";
 import { DAILY } from "../../odyssey/tasks.ts";
 import { dayLabel, isMonday, weekDates } from "../../odyssey/calendar.ts";
@@ -252,7 +253,7 @@ export async function decideSubmission(db: Db, sub: { id: string; studentId: str
 
 const FLAG_MESSAGE: Record<"no_task" | "rent_shortage" | "no_seat", (name: string, week: number) => string> = {
   no_task: (name, week) => `${name}: ${week}주차에 확인받은 기본업무가 없어 주급이 나가지 않았어요.`,
-  rent_shortage: (name, week) => `${name}: ${week}주차 주거비를 낼 현금이 부족해요.`,
+  rent_shortage: (name, week) => `${name}: ${week}주차 현금과 저축을 합쳐도 주거비가 모자라요.`,
   no_seat: (name, week) => `${name}: ${week}주차에 배정된 자리가 없어 주거비를 받지 않았어요. 자리를 정해 주세요.`,
 };
 
@@ -272,15 +273,18 @@ export async function settle(db: Db, teacher: { id: string; classId: string; sta
   await db.transaction(async (tx) => {
     const t = tx as unknown as Db;
     await t.insert(weeklySettlements).values({ classId: teacher.classId, week, settledBy: teacher.id });
+    // 정산하는 동안 학생이 저축하거나 미리 내도 금액이 어긋나지 않게 학생 줄을 먼저 잠근다
+    await t.select({ id: students.id }).from(students).where(eq(students.classId, teacher.classId)).orderBy(asc(students.id)).for("update");
     const list = await t.select({ id: students.id, name: students.displayName, cash: students.cash, savings: students.savings, tester: students.tester, salary: sql<number>`coalesce(${classJobSalaries.salary}, ${jobs.salary}, ${ECONOMY.weeklySalary})::int` })
       .from(students).leftJoin(jobs, eq(jobs.code, students.jobCode))
       .leftJoin(classJobSalaries, and(eq(classJobSalaries.classId, students.classId), eq(classJobSalaries.jobCode, students.jobCode))).where(and(eq(students.classId, teacher.classId), eq(students.accountStatus, "active")));
-    // 주거비는 여기서 걷지 않는다. 선생님이 '주거비 걷기'에서 직접 걷는다(bills.ts collectRent)
     const { rents, usesSeats } = await rentByStudent(t, teacher.classId);
+    const prepaid = await rentPaidStudents(t, week, list.map((s) => s.id));
     for (const s of list) {
       const tasks = await weekTasksConfirmed(t, s.id, week);
-      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary });
+      const r = settleWeek({ week, cash: s.cash, savings: s.savings, tasksConfirmedThisWeek: tasks, rent: prepaid.has(s.id) ? 0 : rents.get(s.id) ?? 0, hasSeat: usesSeats ? rents.has(s.id) : undefined, salary: s.salary });
       if (r.salary) { await applyMoney(t, { studentId: s.id, kind: "salary", cashDelta: r.salary, memo: `${week}주차 주급`, idempotencyKey: `salary:${week}:${s.id}` }); paid += 1; }
+      if (r.rent) await applyMoney(t, { studentId: s.id, kind: "rent", cashDelta: r.rentFromSavings - r.rent, savingsDelta: -r.rentFromSavings, memo: `${week}주차 주거비${SETTLED}`, idempotencyKey: rentKey(week, s.id) });
       if (r.interest) await applyMoney(t, { studentId: s.id, kind: "interest", savingsDelta: r.interest, memo: `${week}주차 저축 이자`, idempotencyKey: `interest:${week}:${s.id}` });
       if (r.interest) await t.update(studentProgress).set({ savingGoalReached: sql`${studentProgress.savingGoalReached} or ${r.savingsAfter >= ECONOMY.myRoomSavingGoal}` }).where(eq(studentProgress.studentId, s.id));
       for (const flag of s.tester ? [] : r.flags) {

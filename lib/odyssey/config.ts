@@ -39,7 +39,7 @@ export const ECONOMY = {
   seatClaimFee: 1500,
   /** 1주차는 인턴 주간: 업무를 배우는 주라 주급이 없고(출석 꿈은 받음), 이 주차부터 주급을 준다 */
   salaryStartsWeek: 2,
-  /** 주거비는 이 주차부터 낸다(주급날부터 선생님이 걷는다) */
+  /** 주거비는 이 주차의 정산부터 낸다 */
   rentStartsWeek: 2,
   savingUnit: 100,
   maxSavingPerRequest: 4000,

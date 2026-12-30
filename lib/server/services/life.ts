@@ -264,13 +264,13 @@ export async function applySeatMoves(db: Db, classId: string): Promise<{ moved: 
 
 /** 교사용: 지금까지 우리 반에 모인 세금(주거비)과 자리 선점비 */
 export async function classTaxTotals(db: Db, classId: string): Promise<{ rent: number; seatFee: number }> {
-  const rows = await db.select({ kind: transactions.kind, total: sql<number>`coalesce(sum(-${transactions.cashDelta}), 0)::int` })
+  const rows = await db.select({ kind: transactions.kind, total: sql<number>`coalesce(sum(-${transactions.cashDelta} - ${transactions.savingsDelta}), 0)::int` })
     .from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
     .where(and(eq(students.classId, classId), inArray(transactions.kind, ["rent", "seat_fee"]))).groupBy(transactions.kind);
   return { rent: rows.find((r) => r.kind === "rent")?.total ?? 0, seatFee: rows.find((r) => r.kind === "seat_fee")?.total ?? 0 };
 }
 
-/** 정산용: 자리가 있는 학생과 주거비(세금). 자리가 있는 학생은 어느 자리든 같은 값. 자리를 하나도 만들지 않은 학급은 주거비 없이 운영한다 */
+/** 정산용: 학생별 주거비(세금). 자리가 있는 학생은 어느 자리든 같은 값. 자리를 하나도 만들지 않은 학급은 주거비 없이 운영한다 */
 export async function rentByStudent(db: Db, classId: string): Promise<{ rents: Map<string, number>; usesSeats: boolean }> {
   const rows = await db.select({ occupantId: seats.occupantId, rent: seats.weeklyRent }).from(seats).where(eq(seats.classId, classId));
   return { rents: new Map(rows.filter((r) => r.occupantId).map((r) => [r.occupantId!, ECONOMY.weeklyRent])), usesSeats: rows.length > 0 };

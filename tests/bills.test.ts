@@ -8,7 +8,7 @@ import { bulkCreateStudents, createClassWithTeacher, openFlags, setFeature, sett
 import { applySeatMoves, assignSeat, classSeats, createSeats, pendingSeatRequests, changeSeats, requestSeat, reviewSeatRequest, seatMap } from "../lib/server/services/life.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
 import { getStudent } from "../lib/server/services/student.ts";
-import { collectRent, latestRentWeek, myBills, payBill, rentBoard } from "../lib/server/services/bills.ts";
+import { myBills, payBill, rentStates } from "../lib/server/services/bills.ts";
 import { addDays, voyageDay } from "../lib/odyssey/calendar.ts";
 
 const START = "2026-12-21";
@@ -32,10 +32,8 @@ async function setup(cash: number) {
   return { db, classId, teacher: { id: teacherId, classId, startDate: START }, a, b, seats, money, bills };
 }
 
-test("주거비 미리 내기: 한 주에 한 번, 선생님이 걷을 때 또 나가지 않고, 다음 주에 다시 낸다", async () => {
+test("주거비 미리 내기: 한 주에 한 번, 정산 때 또 나가지 않고, 다음 주에 다시 낸다", async () => {
   const { db, classId, teacher, a, b, money, bills } = await setup(1000);
-  const collect = (week: number, today: string) => collectRent(db, classId, START, week, today);
-  const states = async (week: number) => (await rentBoard(db, classId, week)).map((r) => r.state);
   assert.equal((await payBill(db, a, "rent", day(3))).ok, false, "1주차는 인턴 주간");
   assert.ok((await payBill(db, a, "rent", day(8))).ok);
   assert.equal(await money(a), 600);
@@ -45,35 +43,19 @@ test("주거비 미리 내기: 한 주에 한 번, 선생님이 걷을 때 또 �
 
   // 2주차 금요일(1월 1일)은 쉬는 날이라 목요일이 주급날
   assert.equal(voyageDay(START, "2026-12-31").payday, true);
-  assert.deepEqual(await states(2), ["self", "due"]);
-  assert.equal((await collect(1, "2026-12-31")).ok, false, "1주차는 걷지 않음");
-  assert.match((await collect(2, "2026-12-30") as { message: string }).message, /12월 31일/, "걷는 날 전에는 못 걷음");
-  assert.equal(latestRentWeek(START, "2026-12-30"), null);
-  assert.equal(latestRentWeek(START, "2026-12-31"), 2);
   assert.ok((await settle(db, teacher, 2, "2026-12-31")).ok);
-  assert.deepEqual([await money(a), await money(b)], [600, 1000], "정산은 주거비를 걷지 않음");
-  assert.deepEqual(await collect(2, "2026-12-31"), { ok: true, collected: 1, short: 0, already: 1 });
-  assert.deepEqual([await money(a), await money(b)], [600, 600], "미리 낸 학생은 또 나가지 않음");
-  const [once, twice] = await Promise.all([collect(2, "2026-12-31"), collect(2, "2026-12-31")]);
-  assert.deepEqual([once, twice], [{ ok: true, collected: 0, short: 0, already: 2 }, { ok: true, collected: 0, short: 0, already: 2 }], "여러 번 눌러도 한 번만");
-  assert.deepEqual([await money(a), await money(b)], [600, 600]);
-  assert.deepEqual(await states(2), ["self", "collected"]);
-  assert.equal((await payBill(db, b, "rent", "2026-12-31")).ok, false, "선생님이 걷었으면 더 내지 않음");
+  assert.equal(await money(a), 600, "미리 낸 학생은 또 나가지 않음");
+  assert.equal(await money(b), 600, "내지 않은 학생은 정산 때 나감");
+  assert.equal((await payBill(db, b, "rent", "2026-12-31")).ok, false, "정산에서 냈으면 더 내지 않음");
   assert.equal((await db.select().from(transactions).where(eq(transactions.kind, "rent"))).length, 2);
   assert.equal((await bills(a, day(15))).rent.state, "due", "다음 주는 새로");
 
+  const { teacherFlags } = await import("../lib/server/db/schema.ts");
+  await db.delete(teacherFlags);
   assert.ok((await payBill(db, a, "rent", day(15))).ok);
   assert.equal(await money(a), 200);
-  assert.equal((await collect(3, day(19))).ok, true);
-  assert.equal(await money(b), 200);
-  assert.equal(await money(a), 200);
-  // 4주차: 둘 다 200꿈뿐이라 걷지 못하고 알림에 남는다. 돈이 생겨 다시 걷으면 알림도 사라진다
-  const shortFlags = async () => (await openFlags(db, classId)).filter((f) => f.kind === "rent_shortage").length;
-  assert.deepEqual(await collect(4, day(26)), { ok: true, collected: 0, short: 2, already: 0 });
-  assert.deepEqual([await money(a), await shortFlags()], [200, 2]);
-  await applyMoney(db, { studentId: b, kind: "adjustment", cashDelta: 300 });
-  assert.deepEqual(await collect(4, day(29)), { ok: true, collected: 1, short: 1, already: 0 });
-  assert.deepEqual([await money(b), await shortFlags()], [100, 1]);
+  assert.ok((await settle(db, teacher, 3, day(19))).ok);
+  assert.ok(!(await openFlags(db, classId)).some((f) => f.kind === "rent_shortage" && f.studentId === a), "미리 냈으면 현금이 적어도 주거비 부족으로 뜨지 않음");
 });
 
 test("선점비 미리 내기: 한 번만, 돌려받기, 자리를 옮길 때 또 나가지 않음", async () => {
@@ -134,4 +116,21 @@ test("미리 내기: 메뉴가 잠겼거나 자리가 없으면 내지 못하고
   assert.equal((await bills(a, day(45))).fee.state, "paid");
   assert.ok((await payBill(db, a, "fee_back", day(45))).ok);
   assert.equal((await bills(a, day(45))).fee.state, "closed");
+});
+
+test("정산: 미리 낸 학생은 빼고, 현금에서 먼저 모자란 만큼만 저축에서 걷는다", async () => {
+  const { db, classId, teacher, a, b, seats } = await setup(1000);
+  const { classTaxTotals } = await import("../lib/server/services/life.ts");
+  assert.ok(seats.length);
+  assert.ok((await payBill(db, a, "rent", day(8))).ok);
+  await applyMoney(db, { studentId: b, kind: "saving", cashDelta: -900, savingsDelta: 900 });
+  const states = async () => { const m = await rentStates(db, classId, 2); return [m.get(a), m.get(b)]; };
+  assert.deepEqual(await states(), ["early", "unpaid"]);
+  assert.ok((await settle(db, teacher, 2, "2026-12-31")).ok);
+  assert.equal((await settle(db, teacher, 2, "2026-12-31")).ok, false, "정산은 한 번만");
+  const [sa, sb] = [(await getStudent(db, a))!, (await getStudent(db, b))!];
+  assert.deepEqual([sa.cash, sa.savings], [600, 0], "미리 낸 학생은 그대로");
+  assert.deepEqual([sb.cash, sb.savings], [0, 630], "현금 100 + 저축 300, 남은 600의 이자 30");
+  assert.deepEqual(await states(), ["early", "settled"]);
+  assert.equal((await classTaxTotals(db, classId)).rent, 800, "저축에서 낸 몫도 모인 세금에 들어감");
 });

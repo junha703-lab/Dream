@@ -58,7 +58,7 @@ export function RentBill({ amount, cash, week }: { amount: number; cash: number;
         <span className="rent-bill-icon" aria-hidden="true">🏛️</span>
         <p className="voyage">{week}주차 주거비 고지서</p>
         <h2 id="rent-bill-title">{ggum(amount)}</h2>
-        <p className="muted">{enough ? "오늘은 주급날이에요. 지금 직접 낼 수 있어요." : `지금은 ${ggum(amount - cash)} 모자라요. 주급을 받으면 낼 수 있어요.`}</p>
+        <p className="muted">{enough ? "오늘은 주급날이에요. 지금 직접 낼 수 있어요." : `지금은 ${ggum(amount - cash)} 모자라요. 오늘 정산 때 주급을 받고 나서 나가요.`}</p>
         <div className="row" style={{ justifyContent: "center" }}>
           {enough ? <Pay op="rent" label="지금 내기" /> : null}
           <button type="button" className={`btn btn--small${enough ? " btn--ghost" : ""}`} onClick={() => setHidden(true)}>{enough ? "나중에" : "알겠어요"}</button>

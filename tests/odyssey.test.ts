@@ -92,14 +92,17 @@ test("저축·출금 검사", () => {
   assert.equal(checkWithdrawal(200, 100).ok, false);
 });
 
-test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금 부족이면 주거비를 받지 않고 표시", () => {
+test("금요일 정산: 주급·주거비(2주차부터)·이자, 현금이 모자라면 저축에서, 그래도 모자라면 받지 않고 표시", () => {
   assert.deepEqual(settleWeek({ week: 1, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
-    { salary: 0, rent: 0, interest: 50, cashAfter: 100, savingsAfter: 1050, flags: [] }, "1주차는 인턴 주간: 주급 없음");
+    { salary: 0, rent: 0, rentFromSavings: 0, interest: 50, cashAfter: 100, savingsAfter: 1050, flags: [] }, "1주차는 인턴 주간: 주급 없음");
   assert.deepEqual(settleWeek({ week: 1, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 0 }).flags, [], "인턴 주간엔 업무 없음 표시도 없음");
   assert.deepEqual(settleWeek({ week: 2, cash: 100, savings: 1000, tasksConfirmedThisWeek: 2, rent: 300 }),
-    { salary: 1000, rent: 300, interest: 50, cashAfter: 800, savingsAfter: 1050, flags: [] });
+    { salary: 1000, rent: 300, rentFromSavings: 0, interest: 50, cashAfter: 800, savingsAfter: 1050, flags: [] });
   assert.deepEqual(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 0, rent: 300 }).flags, ["no_task", "rent_shortage"]);
   assert.equal(settleWeek({ week: 2, cash: 0, savings: 0, tasksConfirmedThisWeek: 1, rent: 300 }).cashAfter, 700);
+  assert.deepEqual(settleWeek({ week: 2, cash: 100, savings: 1200, tasksConfirmedThisWeek: 0, rent: 300 }),
+    { salary: 0, rent: 300, rentFromSavings: 200, interest: 50, cashAfter: 0, savingsAfter: 1050, flags: ["no_task"] }, "현금을 다 쓰고 모자란 만큼만 저축에서");
+  assert.deepEqual(settleWeek({ week: 2, cash: 100, savings: 199, tasksConfirmedThisWeek: 0, rent: 300 }).flags, ["no_task", "rent_shortage"], "합쳐도 모자라면 받지 않음");
 });
 
 /** 실제 일정(12/23 시작, 2/5 마침)대로 학생 한 명의 돈을 흉내 낸다. 매일 출석, 공고는 3주차부터 매주 1개(400꿈)일 때와 없을 때, 주급날마다 현금 중 일정 비율 저축. */

@@ -2,7 +2,7 @@
 
 export const FLAG_GROUPS = [
   { kind: "rent_shortage", icon: "🏠", title: "주거비를 못 낸 학생", short: "주거비", tone: "coral",
-    hint: "걷을 때 현금이 모자라 주거비(세금)를 내지 못했어요. 저축에서 찾아 쓰거나 공고 업무로 벌도록 안내하고, 주거비 걷기에서 다시 걷어 주세요." },
+    hint: "정산 때 현금과 저축을 합쳐도 모자라 주거비(세금)를 내지 못했어요. 공고 업무로 벌 수 있게 안내해 주세요." },
   { kind: "no_task", icon: "💼", title: "주급을 못 받은 학생", short: "주급", tone: "sun",
     hint: "그 주에 확인받은 기본업무가 없어 주급이 나가지 않았어요. 이번 주에는 기본업무를 확인받도록 챙겨 주세요." },
   { kind: "no_seat", icon: "🪑", title: "자리가 없는 학생", short: "자리", tone: "sea",

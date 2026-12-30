@@ -5,7 +5,7 @@ import { classCounts, notChangedJob, openFlagGroups, pendingSubmissions, settlea
 import { dayLabel, koreanDate, weekDates, nextSeatChange } from "@/lib/odyssey/calendar.ts";
 import { ECONOMY, JOB_CHANGE_WEEK, PROGRAM_DAYS, PROGRAM_WEEKS, won } from "@/lib/odyssey/config.ts";
 import { pendingApplications, pendingSeatRequests } from "@/lib/server/services/life.ts";
-import { latestRentWeek, rentBoard } from "@/lib/server/services/bills.ts";
+import { rentStates } from "@/lib/server/services/bills.ts";
 import { flagSummary } from "@/lib/odyssey/flags.ts";
 import { cancelAttendanceAction, resolveFlagAction, resolveFlagKindAction, setStartDateAction, settleAction } from "../actions.ts";
 import { postingDrafts } from "@/lib/server/services/drafts.ts";
@@ -35,8 +35,7 @@ export default async function TeacherToday() {
   const flagCount = flagGroups.reduce((n, g) => n + g.items.length, 0);
   const roll = voyage.phase === "sailing" && !voyage.weekend ? await classAttendance(db, teacher.classId, today) : null;
   const draft = await postingDrafts(db, teacher.classId, today);
-  const rentWeek = latestRentWeek(teacher.startDate, today);
-  const unpaid = rentWeek ? (await rentBoard(db, teacher.classId, rentWeek)).filter((s) => s.state === "due" || s.state === "short").length : 0;
+  const early = new Map(await Promise.all(weeks.filter((w) => w >= ECONOMY.rentStartsWeek).map(async (w) => [w, [...(await rentStates(db, teacher.classId, w)).values()].filter((s) => s === "early").length] as const)));
   // 지금 처리하면 좋은 일만 순서대로. 없으면 '모두 끝냈어요'
   const actions = [
     counts.students === 0 ? { href: "/t/accounts", icon: "users", title: "학생 계정 만들기", desc: "명단을 붙여 넣으면 입장권이 만들어져요", tone: "sea" } : null,
@@ -45,7 +44,6 @@ export default async function TeacherToday() {
     draft.schoolDay && draft.readers && !draft.sentToday ? { href: "/t/jobs", icon: "compass", title: "오늘의 공고 확인하기", desc: "뽑아 둔 공고를 보고 학생에게 보내요", tone: "leaf" } : null,
     seatReqs.length ? { href: "/t/seats", icon: "chair", title: `자리 신청 ${seatReqs.length}건`, desc: "확인하면 자리 바꾸는 날에 옮겨요", tone: "sun" } : null,
     weeks.length ? { href: "#settle", icon: "coins", title: "주급날 정산", desc: weeks.some(paysSalary) ? `${weeks.join(", ")}주차 정산을 기다려요` : "1주차 저축 이자를 적립해 주세요", tone: "sun" } : null,
-    unpaid ? { href: "/t/rent", icon: "receipt", title: `${rentWeek}주차 주거비 걷기`, desc: `아직 안 낸 학생이 ${unpaid}명 있어요`, tone: "leaf" } : null,
     flagCount ? { href: "#flags", icon: "search", title: `살펴볼 학생 ${flagCount}건`, desc: flagSummary(flagGroups), tone: "violet" } : null,
   ].filter((a): a is NonNullable<typeof a> => Boolean(a));
   return (
@@ -121,11 +119,11 @@ export default async function TeacherToday() {
 
       {weeks.length ? (
         <section className="card stack" id="settle">
-          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>{weeks.some(paysSalary) ? "주급·저축 이자를 정산할 주가 있어요" : "1주차는 저축 이자만 적립돼요"}</h2></div>
+          <div><span className="eyebrow"><Icon name="coins" size={16} /> 주급날 정산</span><h2 style={{ fontSize: 19 }}>{weeks.some(paysSalary) ? "주급·주거비·저축 이자를 정산할 주가 있어요" : "1주차는 저축 이자만 적립돼요"}</h2></div>
           {weeks.some((week) => !paysSalary(week)) ? <p className="muted">1주차는 인턴 주간이라 주급과 주거비가 없어요. 저축한 돈의 {Math.round(ECONOMY.weeklyInterestRate * 100)}%가 이자로 적립돼요.</p> : null}
-          {weeks.some(paysSalary) ? <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요. 주거비는 정산에서 나가지 않고 <Link href="/t/rent">주거비 걷기</Link>에서 걷어요.</p> : null}
+          {weeks.some(paysSalary) ? <p className="muted">그 주에 기본업무를 1번 이상 확인받은 학생에게 주급이 나가요. 정산 전에 <Link href="/t/review">업무 확인</Link>을 먼저 끝내 주세요. 주급을 현금에 넣은 뒤 주거비 {ECONOMY.weeklyRent}꿈을 현금에서 먼저, 모자라면 저축에서 걷어요.</p> : null}
           {weeks.map((week) => (
-            <ActionForm key={week} action={settleAction} inline confirm={paysSalary(week) ? `${week}주차를 정산할까요? 한 번만 할 수 있어요.` : `${week}주차 저축 이자를 적립할까요? 이번에는 주급이 없고, 한 번만 할 수 있어요.`}>
+            <ActionForm key={week} action={settleAction} inline confirm={paysSalary(week) ? `${week}주차를 정산할까요? 주급을 넣고 주거비를 걷어요. 주거비를 미리 낸 ${early.get(week) ?? 0}명은 걷지 않아요. 한 번만 할 수 있어요.` : `${week}주차 저축 이자를 적립할까요? 이번에는 주급이 없고, 한 번만 할 수 있어요.`}>
               <input type="hidden" name="week" value={week} />
               <button className="btn btn--sun">{week}주차 {paysSalary(week) ? "정산하기" : "저축 이자 적립하기"} ({koreanDate(weekDates(teacher.startDate!, week).payday)})</button>
             </ActionForm>

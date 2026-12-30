@@ -1,0 +1,1 @@
+ALTER TABLE "odyssey"."postings" ADD COLUMN "targets" jsonb;

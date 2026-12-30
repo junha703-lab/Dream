@@ -327,3 +327,28 @@ test("무작위 배치: 선점한 학생은 그대로, 나머지는 남은 자�
     assert.equal(new Set(seated).size, 3, "모두 한 자리씩");
   }
 });
+
+test("공고 대상: 고른 학생에게만 보이고 그 학생만 맡으며, 안 고르면 모두에게", async () => {
+  const { db, classId, ids: [a, b, c], teacher } = await classWithStudents(3);
+  for (const id of [a, b, c]) await setFeature(db, classId, id, "job_board", true);
+  const { postingDrafts, sendPostings } = await import("../lib/server/services/drafts.ts");
+  const input = { title: "특별한 심부름", description: "교실에서 하는 일이에요", reward: 200, capacity: 1, worldKey: "express", competencies: { aesthetic_emotion: 1 } };
+  assert.ok((await createPosting(db, teacher, input, day(1), [a, a])).ok);
+  assert.ok((await createPosting(db, teacher, { ...input, title: "모두의 공고" }, day(1))).ok);
+  const seen = async (id: string) => (await jobBoard(db, id, classId, day(1))).open.map((p) => [p.title, p.forMe]).sort();
+  assert.deepEqual(await seen(a), [["모두의 공고", false], ["특별한 심부름", true]]);
+  assert.deepEqual(await seen(b), [["모두의 공고", false]]);
+  const special = (await jobBoard(db, a, classId, day(1))).open.find((p) => p.forMe)!;
+  assert.equal("targets" in special, false, "학생 화면에는 누구에게 갔는지 싣지 않음");
+  assert.equal((await applyPosting(db, b, special.id, day(1))).ok, false, "받지 않은 학생은 주소를 알아도 못 맡음");
+  assert.ok((await applyPosting(db, a, special.id, day(1))).ok);
+  assert.equal((await createPosting(db, teacher, input, day(1), ["00000000-0000-4000-8000-000000000000"])).ok, false, "우리 반 학생만");
+
+  // 뽑아 보내는 공고: 고른 두 명이 모두 맡을 수 있게 자리도 둘 이상
+  const { drafts } = await postingDrafts(db, classId, day(2));
+  assert.ok((await sendPostings(db, teacher, [drafts[0].key], 150, day(2), [b, c])).ok);
+  assert.equal((await jobBoard(db, a, classId, day(2))).open.length, 0);
+  const forB = (await jobBoard(db, b, classId, day(2))).open;
+  assert.equal(forB.length, 1);
+  for (const id of [b, c]) assert.ok((await applyPosting(db, id, forB[0].id, day(2))).ok);
+});

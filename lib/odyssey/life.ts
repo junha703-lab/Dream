@@ -61,6 +61,9 @@ export function checkPosting(input: PostingInput): Check {
   return { ok: true };
 }
 
+/** 인원을 따로 정하지 않는 공고를 고른 학생에게 보낼 때, 고른 학생이 모두 맡을 수 있게 자리를 늘린다 */
+export const roomFor = (capacity: number, targets: readonly string[]) => Math.min(POSTING.maxCapacity, Math.max(capacity, new Set(targets).size));
+
 /** 지금 남은 자리: 수행 중·확인 대기·완료한 사람을 뺀다(취소한 사람은 빼지 않음) */
 export function slotsLeft(capacity: number, taken: number): number {
   return Math.max(0, capacity - taken);

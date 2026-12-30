@@ -322,6 +322,8 @@ export const postings = odyssey.table("postings", {
   /** 직업별 업무에서 뽑아 보낸 공고면 그 업무와 보낸 날. 직접 만든 공고는 업무가 비어 있다. 공고는 올린 날(postedOn, 없으면 createdAt)에만 보인다 */
   taskKey: text("task_key"),
   postedOn: date("posted_on", { mode: "string" }),
+  /** 이 학생들에게만 보이는 공고(학생 id). 비어 있으면(null) 우리 반 모두 */
+  targets: jsonb("targets").$type<string[]>(),
   createdBy: uuid("created_by"),
   createdAt: createdAt(),
 }, (t) => [index("postings_class_idx").on(t.classId)]);

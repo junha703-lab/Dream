@@ -66,7 +66,7 @@ export default async function JobsPage() {
               <article key={p.id} className="task-item">
                 <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="money">{won(p.reward)}</span></div>
                 <p className="muted">{p.description}</p>
-                <div className="row">{worldName(p.worldKey) ? <span className="pill pill--sun">{worldName(p.worldKey)}</span> : null}{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
+                <div className="row">{p.forMe ? <span className="pill pill--leaf">🎯 나에게 온 공고</span> : null}{worldName(p.worldKey) ? <span className="pill pill--sun">{worldName(p.worldKey)}</span> : null}{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
                 <ActionForm action={postingAction}>
                   <input type="hidden" name="op" value="apply" />
                   <input type="hidden" name="postingId" value={p.id} />

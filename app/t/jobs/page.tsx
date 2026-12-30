@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { requireTeacher } from "@/lib/server/session.ts";
 import { postingTemplateList } from "@/lib/server/services/journey.ts";
-import { classPostings } from "@/lib/server/services/life.ts";
+import { classPostings, postingAudience } from "@/lib/server/services/life.ts";
 import { COMPETENCIES, JOB_WORLDS, POSTING, POSTING_TEMPLATES, won } from "@/lib/odyssey/config.ts";
 import { koreanDate } from "@/lib/odyssey/calendar.ts";
 import { postingDrafts } from "@/lib/server/services/drafts.ts";
 import { createPostingAction, postingStatusAction, sendPostingsAction, templateAction } from "../../actions.ts";
+import { TargetPicker } from "../../_components/target-picker.tsx";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { Icon } from "../../_components/icon.tsx";
 
@@ -14,7 +15,7 @@ const APP_LABEL: Record<string, string> = { working: "수행 중", submitted: "�
 export default async function TeacherJobsPage({ searchParams }: { searchParams: Promise<{ draw?: string }> }) {
   const { db, teacher, today } = await requireTeacher();
   const draw = Math.max(0, Math.min(999, Math.floor(Number((await searchParams).draw)) || 0));
-  const [board, list, templates] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId, today), postingTemplateList(db, teacher.classId)]);
+  const [board, list, templates, audience] = await Promise.all([postingDrafts(db, teacher.classId, today, draw), classPostings(db, teacher.classId, today), postingTemplateList(db, teacher.classId), postingAudience(db, teacher.classId)]);
   const competencyNames = (c: Record<string, number>) => COMPETENCIES.filter((x) => c[x.key]).map((x) => x.name).join(" · ");
   const worldName = (key: string | null) => JOB_WORLDS.find((w) => w.key === key)?.name;
   const opened = list.filter((p) => p.today && p.status === "open").sort((a, b) => Number(b.left > 0) - Number(a.left > 0));
@@ -30,7 +31,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
             {opened.map((p) => (
               <li key={p.id} className={p.left ? "" : "is-full"}>
                 <span className="slot-icon" aria-hidden="true">{p.icon}</span>
-                <span className="slot-name"><strong>{p.title}</strong><small>{p.applicants.length ? p.applicants.map((a) => a.tester ? `${a.name} 🧪` : a.name).join(", ") : "아직 맡은 사람이 없어요"}</small></span>
+                <span className="slot-name"><strong>{p.title}</strong>{p.targetNames.length ? <small>🎯 {p.targetNames.join(", ")}에게만</small> : null}<small>{p.applicants.length ? p.applicants.map((a) => a.tester ? `${a.name} 🧪` : a.name).join(", ") : "아직 맡은 사람이 없어요"}</small></span>
                 <span className="slot-dots" aria-hidden="true">{Array.from({ length: p.capacity }, (_, i) => <i key={i} className={i < p.capacity - p.left ? "on" : ""} />)}</span>
                 <b className="slot-count">{p.left ? `${p.left}자리` : "다 참"}</b>
               </li>
@@ -55,6 +56,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
                   </label>
                 ))}
               </div>
+              <TargetPicker students={audience} />
               <div className="row">
                 <label className="row"><span>보수</span><select className="select" name="reward" defaultValue={POSTING.rewards[0]} style={{ width: 120 }}>{POSTING.rewards.map((n) => <option key={n} value={n}>{n}꿈</option>)}</select></label>
                 <button className="btn">{board.sentToday ? "고른 공고 더 보내기" : "확인하고 보내기"}</button>
@@ -78,6 +80,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
                     <div className="row" style={{ justifyContent: "space-between" }}><strong>{t.icon} {t.title}</strong><span className="money">{won(t.reward)}</span></div>
                     <p className="muted">{t.description}</p>
                     <small className="muted">{t.capacity}명 · {worldName(t.worldKey)} · {competencyNames(t.competencies)}</small>
+                    <TargetPicker students={audience} />
                     <div className="row"><button className="btn btn--ghost btn--small" name="op" value="open">이 공고 열기</button><button className="btn btn--ghost btn--small" name="op" value="delete" aria-label={`${t.title} 템플릿 지우기`}>지우기</button></div>
                   </ActionForm>
                 ))}
@@ -92,6 +95,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
                 <div className="row" style={{ justifyContent: "space-between" }}><strong>{t.icon} {t.title}</strong><span className="money">{won(t.reward)}</span></div>
                 <p className="muted">{t.description}</p>
                 <small className="muted">{t.capacity}명 · {worldName(t.worldKey)} · {competencyNames(t.competencies)}</small>
+                <TargetPicker students={audience} />
                 <button className="btn btn--ghost btn--small">이 공고 열기</button>
               </ActionForm>
             ))}
@@ -117,6 +121,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
             <span>기를 수 있는 역량 (1~2개 권장)</span>
             <div className="row">{COMPETENCIES.map((c) => <label key={c.key} className="pill pill--gray"><input type="checkbox" name="competency" value={c.key} /> {c.name}</label>)}</div>
           </fieldset>
+          <TargetPicker students={audience} />
           <label className="row"><input type="checkbox" name="saveTemplate" value="1" /> 다음에도 쓰게 템플릿으로 저장 (같은 이름이면 새 내용으로 바뀌어요)</label>
           <button className="btn">공고 열기</button>
         </ActionForm>
@@ -131,6 +136,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
               <span className="row"><span className="money">{won(p.reward)}</span><span className="pill pill--gray">{p.applicants.length}/{p.capacity}명</span></span>
             </div>
             <p className="muted">{p.description}{worldName(p.worldKey) ? ` · ${worldName(p.worldKey)}` : ""}</p>
+            {p.targetNames.length ? <span className="pill pill--sun">🎯 {p.targetNames.join(", ")}</span> : null}
             {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {APP_LABEL[a.status] ?? a.status}</span>)}</div> : null}
             <ActionForm action={postingStatusAction} inline>
               <input type="hidden" name="postingId" value={p.id} />
@@ -147,6 +153,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
               {past.map((p) => (
                 <article key={p.id} className="task-item">
                   <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="pill pill--gray">{koreanDate(p.day)}</span></div>
+                  {p.targetNames.length ? <span className="pill pill--sun">🎯 {p.targetNames.join(", ")}</span> : null}
                   {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {a.status === "working" ? "끝내지 못함" : APP_LABEL[a.status] ?? a.status}</span>)}</div> : <small className="muted">맡은 학생 없음</small>}
                   {p.worldKey && !templates.some((t) => t.title === p.title) ? <ActionForm action={templateAction} inline><input type="hidden" name="id" value={p.id} /><button className="btn btn--ghost btn--small" name="op" value="save">템플릿으로 저장</button></ActionForm> : null}
                 </article>

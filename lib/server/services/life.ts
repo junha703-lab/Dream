@@ -2,7 +2,7 @@
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 다른 학생의 이름·금액을 싣지 않는다.
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, weeklySettlements, workPhotos } from "../db/schema.ts";
+import { classrooms, competencyEvents, featureUnlocks, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, weeklySettlements, workPhotos } from "../db/schema.ts";
 import { ECONOMY, PROGRAM_WEEKS, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
@@ -282,6 +282,8 @@ export async function rentByStudent(db: Db, classId: string): Promise<{ rents: M
 const postedDay = (p: { postedOn: string | null; createdAt: Date }) => p.postedOn ?? schoolDate(p.createdAt);
 /** 공고는 올린 날에만 살아 있다. 지나면 맡은 공고까지 학생 화면에서 사라진다(기록은 지우지 않는다) */
 const isToday = (p: { postedOn: string | null; createdAt: Date }, today: string) => postedDay(p) === today;
+/** 고른 학생에게만 보낸 공고면 그 학생에게만 보인다 */
+const isFor = (p: { targets: string[] | null }, studentId: string) => !p.targets?.length || p.targets.includes(studentId);
 const GONE = "공고는 올라온 날에만 할 수 있어요. 이 공고는 지나갔어요.";
 
 const ACTIVE = ["working", "submitted"] as const;
@@ -298,12 +300,30 @@ async function takenCounts(db: Db, postingIds: string[]) {
   return new Map(rows.map((r) => [r.postingId, r.n]));
 }
 
-export async function createPosting(db: Db, teacher: { id: string; classId: string }, input: PostingInput & { icon?: string }, today: string): Promise<Result> {
+/** 공고를 받을 학생을 고르는 칸에 쓰는 명단. open: 공고 메뉴가 열려 있는지 */
+export async function postingAudience(db: Db, classId: string) {
+  const rows = await db.select({ id: students.id, number: students.studentNumber, name: students.displayName, locked: featureUnlocks.teacherLocked })
+    .from(students).leftJoin(featureUnlocks, and(eq(featureUnlocks.studentId, students.id), eq(featureUnlocks.featureKey, "job_board")))
+    .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"))).orderBy(asc(students.studentNumber));
+  return rows.map(({ locked, ...s }) => ({ ...s, open: locked === false }));
+}
+
+/** 고른 학생이 모두 우리 반인지 본다. 아무도 고르지 않았으면 모두에게(null) */
+export async function checkTargets(db: Db, classId: string, ids: readonly string[]): Promise<Result<{ targets: string[] | null }>> {
+  const wanted = [...new Set(ids)];
+  if (!wanted.length) return { ok: true, targets: null };
+  const known = new Set((await postingAudience(db, classId)).map((s) => s.id));
+  return wanted.every((id) => known.has(id)) ? { ok: true, targets: wanted } : { ok: false, message: "받을 학생을 다시 골라 주세요." };
+}
+
+export async function createPosting(db: Db, teacher: { id: string; classId: string }, input: PostingInput & { icon?: string }, today: string, targetIds: readonly string[] = []): Promise<Result> {
   const check = checkPosting(input);
   if (!check.ok) return check;
+  const audience = await checkTargets(db, teacher.classId, targetIds);
+  if (!audience.ok) return audience;
   await db.insert(postings).values({
     classId: teacher.classId, title: input.title.trim(), description: input.description.trim(), icon: (input.icon || "🧭").slice(0, 4),
-    reward: input.reward, capacity: input.capacity, worldKey: input.worldKey, competencies: input.competencies, createdBy: teacher.id, postedOn: today,
+    reward: input.reward, capacity: input.capacity, worldKey: input.worldKey, competencies: input.competencies, createdBy: teacher.id, postedOn: today, targets: audience.targets,
   });
   return { ok: true };
 }
@@ -321,21 +341,22 @@ export async function classPostings(db: Db, classId: string, today: string) {
   const apps = list.length ? await db.select({ postingId: postingApplications.postingId, status: postingApplications.status, name: students.displayName, number: students.studentNumber, tester: students.tester })
     .from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(inArray(postingApplications.postingId, list.map((p) => p.id))).orderBy(asc(students.studentNumber)) : [];
+  const names = new Map((await db.select({ id: students.id, name: students.displayName }).from(students).where(eq(students.classId, classId))).map((s) => [s.id, s.name]));
   return list.map((p) => {
     const mine = apps.filter((a) => a.postingId === p.id && a.status !== "cancelled");
-    return { ...p, today: isToday(p, today), day: postedDay(p), applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
+    return { ...p, today: isToday(p, today), day: postedDay(p), targetNames: (p.targets ?? []).flatMap((id) => names.get(id) ?? []), applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
   });
 }
 
 /** 학생용 공고 게시판: 오늘 열린 공고 + 오늘 공고 중 내가 맡은 것. 다른 지원자 이름은 싣지 않는다 */
 export async function jobBoard(db: Db, studentId: string, classId: string, today: string) {
-  const list = (await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt))).filter((p) => isToday(p, today));
+  const list = (await db.select().from(postings).where(eq(postings.classId, classId)).orderBy(desc(postings.createdAt))).filter((p) => isToday(p, today) && isFor(p, studentId));
   const taken = await takenCounts(db, list.map((p) => p.id));
   const mine = (await db.select({ app: postingApplications, photoId: workPhotos.id }).from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id))
     .where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt))).map((r) => ({ ...r.app, photoId: r.photoId }));
   const byPosting = new Map(mine.map((a) => [a.postingId, a]));
   const items = list.map((p) => ({
-    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies,
+    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies, forMe: Boolean(p.targets?.length),
     open: p.status === "open", left: slotsLeft(p.capacity, taken.get(p.id) ?? 0), application: byPosting.get(p.id) ?? null,
   }));
   return {
@@ -351,7 +372,7 @@ export async function applyPosting(db: Db, studentId: string, postingId: string,
   const student = await getStudent(db, studentId);
   if (!student) return { ok: false, message: "다시 로그인해 주세요." };
   const [posting] = await db.select().from(postings).where(and(eq(postings.id, postingId), eq(postings.classId, student.classId)));
-  if (!posting) return { ok: false, message: "공고를 다시 골라 주세요." };
+  if (!posting || !isFor(posting, studentId)) return { ok: false, message: "공고를 다시 골라 주세요." };
   if (!isToday(posting, today)) return { ok: false, message: GONE };
   const voyage = await classVoyage(db, student.classId, today);
   return db.transaction(async (tx) => {

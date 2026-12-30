@@ -4,9 +4,10 @@ import { createHash } from "node:crypto";
 import { and, count, eq, isNotNull, lt, max } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { classrooms, featureUnlocks, jobs, postings, students } from "../db/schema.ts";
-import { checkPosting } from "../../odyssey/life.ts";
+import { checkPosting, roomFor } from "../../odyssey/life.ts";
 import { drawPostings, postingPool } from "../../odyssey/tasks.ts";
 import { isSchoolDay, weekday } from "../../odyssey/calendar.ts";
+import { checkTargets } from "./life.ts";
 import { classVoyage } from "./progress.ts";
 import type { Result } from "./student.ts";
 
@@ -43,16 +44,18 @@ export async function postingDrafts(db: Db, classId: string, today: string, draw
 }
 
 /** 선생님이 고른 초안을 공고로 보낸다. 공고는 보낸 날에만 살아 있다(life.ts isToday) */
-export async function sendPostings(db: Db, teacher: { id: string; classId: string }, keys: string[], reward: number, today: string): Promise<Result<{ sent: number }>> {
+export async function sendPostings(db: Db, teacher: { id: string; classId: string }, keys: string[], reward: number, today: string, targetIds: readonly string[] = []): Promise<Result<{ sent: number }>> {
   const voyage = await classVoyage(db, teacher.classId, today);
   if (voyage.phase !== "sailing" || !isSchoolDay(today)) return { ok: false, message: "공고는 항해 기간의 학교 오는 날에 보내요." };
   const wanted = new Set(keys);
   if (!wanted.size) return { ok: false, message: "보낼 공고를 하나 이상 골라 주세요." };
   const chosen = (await openPool(db, today)).filter((p) => wanted.has(p.task.key));
   if (chosen.length !== wanted.size) return { ok: false, message: "보낼 수 없는 공고가 있어요. 다시 뽑아 주세요." };
+  const audience = await checkTargets(db, teacher.classId, targetIds);
+  if (!audience.ok) return audience;
   const values = chosen.map(({ task, job }) => ({
-    classId: teacher.classId, title: task.title, description: task.description, icon: task.icon, reward, capacity: task.pair ? 2 : 1, worldKey: job.worldKey,
-    competencies: Object.fromEntries(Object.keys(job.competencies).map((k) => [k, 1])), createdBy: teacher.id, taskKey: task.key, postedOn: today,
+    classId: teacher.classId, title: task.title, description: task.description, icon: task.icon, reward, capacity: roomFor(task.pair ? 2 : 1, targetIds), worldKey: job.worldKey,
+    competencies: Object.fromEntries(Object.keys(job.competencies).map((k) => [k, 1])), createdBy: teacher.id, taskKey: task.key, postedOn: today, targets: audience.targets,
   }));
   for (const v of values) { const check = checkPosting(v); if (!check.ok) return check; }
   return db.transaction(async (tx) => {

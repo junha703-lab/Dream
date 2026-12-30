@@ -33,6 +33,7 @@ import { growthStage, heroLevel, heroXp } from "@/lib/odyssey/hero.ts";
 import { generateSeats, parseSeatLines } from "@/lib/odyssey/life.ts";
 import { parseLayout } from "@/lib/odyssey/seat-layout.ts";
 import { cancelAttendance, checkIn } from "@/lib/server/services/attendance.ts";
+import { roomFor } from "@/lib/odyssey/life.ts";
 import { COMPETENCIES, ECONOMY, POSTING_TEMPLATES, SEAT_KINDS, josa } from "@/lib/odyssey/config.ts";
 
 export type FormState = { ok?: boolean; message?: string; redirect?: string };
@@ -220,10 +221,13 @@ export async function salaryAction(_prev: FormState, form: FormData): Promise<Fo
   return { ok: true, message: "주급을 저장했어요. 다음 정산부터 적용돼요." };
 }
 
+/** 공고를 받을 학생으로 고른 id들. 비어 있으면 모두에게 */
+const targets = (form: FormData) => form.getAll("target").map(String);
+
 export async function templateAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, teacher, today } = await requireTeacher();
   const op = text(form, "op"); const id = text(form, "id");
-  const result = op === "save" ? await savePostingAsTemplate(db, teacher.classId, id) : op === "delete" ? await deleteTemplate(db, teacher.classId, id) : await openFromTemplate(db, teacher, id, today);
+  const result = op === "save" ? await savePostingAsTemplate(db, teacher.classId, id) : op === "delete" ? await deleteTemplate(db, teacher.classId, id) : await openFromTemplate(db, teacher, id, today, targets(form));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: op === "save" ? "템플릿으로 저장했어요." : op === "delete" ? "템플릿을 지웠어요." : "공고를 열었어요." };
@@ -481,7 +485,7 @@ export async function seatRequestReviewAction(_prev: FormState, form: FormData):
 /** 뽑은 초안 가운데 선생님이 고른 것만 공고로 보낸다 */
 export async function sendPostingsAction(_prev: FormState, form: FormData): Promise<FormState> {
   const { db, teacher, today } = await requireTeacher();
-  const result = await sendPostings(db, teacher, form.getAll("task").map(String), Number(text(form, "reward")), today);
+  const result = await sendPostings(db, teacher, form.getAll("task").map(String), Number(text(form, "reward")), today, targets(form));
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   revalidatePath("/s", "layout");
@@ -495,13 +499,13 @@ export async function createPostingAction(_prev: FormState, form: FormData): Pro
   if (template !== "") {
     const t = POSTING_TEMPLATES[Number(template)];
     if (!t) return { ok: false, message: "예시를 다시 골라 주세요." };
-    input = { ...t, competencies: { ...t.competencies } as Record<string, number> };
+    input = { ...t, competencies: { ...t.competencies } as Record<string, number>, capacity: roomFor(t.capacity, targets(form)) };
   } else {
     const keys = form.getAll("competency").map(String).filter((k) => COMPETENCIES.some((c) => c.key === k));
     input = { title: text(form, "title"), description: text(form, "description"), icon: text(form, "icon") || "🧭", reward: Number(text(form, "reward")), capacity: Number(text(form, "capacity")), worldKey: text(form, "worldKey"),
       competencies: Object.fromEntries(keys.map((k) => [k, 1])) };
   }
-  const result = await createPosting(db, teacher, input, today);
+  const result = await createPosting(db, teacher, input, today, targets(form));
   if (!result.ok) return { ok: false, message: result.message };
   const saved = text(form, "saveTemplate") ? await saveTemplate(db, teacher.classId, input) : null;
   revalidatePath("/t", "layout");

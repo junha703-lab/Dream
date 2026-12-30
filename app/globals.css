@@ -437,7 +437,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .seat--pending { border-color: #e9b949; background: var(--sun-soft); }
 .seat--taken { opacity: .55; background: #f4f7f8; }
 .seat-state { font-weight: 800; }
-.posting-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.posting-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
 .checklist { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .input--small { padding: 6px 10px; font-size: 14px; width: auto; min-height: 0; }
 
@@ -1519,3 +1519,15 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .desk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .desk-sum > div { padding: 14px 16px; border: 1.5px solid var(--line); border-radius: var(--r-inner); }
 .desk-sum > .is-interest { background: #f1faf4; border-color: #bfe3cd; }
+
+/* 교사: 공고를 받을 학생 고르기 */
+.target-pick { border: 1.5px solid var(--line); border-radius: var(--r-inner); padding: 10px 14px; }
+.target-pick summary { cursor: pointer; font-weight: 700; }
+.target-pick summary b { color: var(--muted); margin-left: 4px; }
+.target-pick .to-some, .target-pick:has(input:checked) .to-all { display: none; }
+.target-pick:has(input:checked) .to-some { display: inline; color: #1f6e4c; }
+.target-pick:has(input:checked) { border-color: #bfe3cd; background: #f1faf4; }
+.target-names { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.target-names label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
+.target-names label:has(input:checked) { border-color: #1f6e4c; font-weight: 700; }
+.target-names input { width: 18px; height: 18px; }

@@ -57,6 +57,13 @@
       "when": 1797961099928,
       "tag": "0007_work_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798599119722,
+      "tag": "0008_posting_targets",
+      "breakpoints": true
     }
   ]
 }

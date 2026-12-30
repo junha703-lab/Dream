@@ -9,7 +9,7 @@ import {
 } from "../db/schema.ts";
 import { workPhotos } from "../db/schema.ts";
 import { careSignals, checkReflection, checkSalary } from "../../odyssey/journey.ts";
-import { checkPosting, type PostingInput } from "../../odyssey/life.ts";
+import { checkPosting, roomFor, type PostingInput } from "../../odyssey/life.ts";
 import { BADGES, type BadgeKey } from "../../odyssey/badges.ts";
 import { addDays, type VoyageDay } from "../../odyssey/calendar.ts";
 import { COMPETENCIES, PROGRAM_DAYS, PROGRAM_WEEKS, type FeatureKey } from "../../odyssey/config.ts";
@@ -202,10 +202,10 @@ export async function savePostingAsTemplate(db: Db, classId: string, postingId: 
   return saveTemplate(db, classId, { ...p, worldKey: p.worldKey ?? "" });
 }
 
-export async function openFromTemplate(db: Db, teacher: { id: string; classId: string }, templateId: string, today: string): Promise<Result<{ title: string }>> {
+export async function openFromTemplate(db: Db, teacher: { id: string; classId: string }, templateId: string, today: string, targetIds: readonly string[] = []): Promise<Result<{ title: string }>> {
   const [t] = await db.select().from(postingTemplates).where(and(eq(postingTemplates.id, templateId), eq(postingTemplates.classId, teacher.classId)));
   if (!t) return { ok: false, message: "템플릿을 다시 골라 주세요." };
-  const result = await createPosting(db, teacher, t, today);
+  const result = await createPosting(db, teacher, { ...t, capacity: roomFor(t.capacity, targetIds) }, today, targetIds);
   return result.ok ? { ok: true, title: t.title } : result;
 }
 

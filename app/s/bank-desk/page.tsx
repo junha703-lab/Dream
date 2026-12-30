@@ -1,4 +1,4 @@
-// 은행원 창구: 기본직업이 은행원인 학생만. 개인 정보 보호를 위해 친구별 이름·금액 없이 반 전체 합계만 보여 준다.
+// 은행원 창구: 기본직업이 은행원인 학생만. 반 전체 합계와 학생별 저축 금액을 본다(현금은 보이지 않는다).
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireFeature } from "@/lib/server/session.ts";
@@ -18,7 +18,7 @@ export default async function BankDeskPage() {
     <>
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">우리 반 은행 장부</h2>
-          <p className="muted">친구 한 명 한 명의 돈은 비밀이에요. 은행원은 반 전체 합계를 보고 은행이 잘 돌아가는지 살펴요.</p></div></div>
+          <p className="muted">은행원만 볼 수 있는 장부예요. 🤫 친구의 저축 금액은 다른 사람에게 말하지 않아요.</p></div></div>
         <div className="desk-sum">
           <div><span className="muted">🏦 우리 반 {desk.students}명의 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p>
             <strong>{desk.changeFromYesterday > 0 ? `📈 어제보다 ${won(desk.changeFromYesterday)} 늘었어요` : desk.changeFromYesterday < 0 ? `📉 어제보다 ${won(-desk.changeFromYesterday)} 줄었어요` : "어제와 같아요"}</strong></div>
@@ -30,6 +30,13 @@ export default async function BankDeskPage() {
           ) : null}
         </div>
         {desk.nextSettle ? <p className="muted" style={{ marginTop: 10 }}>지금 저축으로 셈한 예상이에요. 정산 전에 저축하거나 찾으면, 또 주거비가 저축에서 나가면 달라져요.</p> : null}
+      </section>
+      <section className="card">
+        <div className="card-title"><div><h2>학생별 저축</h2></div></div>
+        <div className="table-wrap"><table className="table">
+          <thead><tr><th>번호·이름</th><th>저축</th>{desk.nextSettle ? <th>예상 이자</th> : null}</tr></thead>
+          <tbody>{desk.accounts.map((s) => <tr key={s.number}><td><strong>{s.number}. {s.name}</strong></td><td className="money">{won(s.savings)}</td>{desk.nextSettle ? <td className="money">+{won(s.interest)}</td> : null}</tr>)}</tbody>
+        </table></div>
       </section>
       <div className="grid-2">
         <section className="card stack">

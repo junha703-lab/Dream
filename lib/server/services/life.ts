@@ -458,10 +458,10 @@ export async function reviewApplication(db: Db, teacher: { id: string; classId: 
 // ── 은행원 창구 ──────────────────────────────────────
 
 /**
- * 은행원 학생이 보는 우리 반 은행 장부. 개인 정보 보호를 위해 학생별 이름·금액 없이 합계만 보여 준다.
+ * 은행원 학생만 보는 우리 반 은행 장부. 선생님이 정한 대로 학생별 저축 금액까지 싣는다(2026-12-30). 현금과 학생 id는 싣지 않는다.
  */
 export async function bankDesk(db: Db, classId: string, today: string) {
-  const list = await db.select({ savings: students.savings }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false)));
+  const list = await db.select({ number: students.studentNumber, name: students.displayName, savings: students.savings }).from(students).where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false))).orderBy(asc(students.studentNumber));
   const since = new Date(`${today}T00:00:00+09:00`);
   const todayRows = await db.select({ kind: transactions.kind, n: count(), total: sql<number>`coalesce(sum(abs(${transactions.savingsDelta})), 0)::int` })
     .from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
@@ -481,6 +481,7 @@ export async function bankDesk(db: Db, classId: string, today: string) {
   const pick = (kind: string) => todayRows.find((r) => r.kind === kind) ?? { n: 0, total: 0 };
   return {
     students: list.length,
+    accounts: list.map((s) => ({ ...s, interest: weeklyInterest(s.savings) })),
     savers: list.filter((s) => s.savings > 0).length,
     totalSavings: list.reduce((sum, s) => sum + s.savings, 0),
     changeFromYesterday: moved.net,

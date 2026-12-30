@@ -128,7 +128,9 @@ test("정산: 미리 낸 학생은 빼고, 현금에서 먼저 모자란 만큼�
   const { bankDesk } = await import("../lib/server/services/life.ts");
   const desk = await bankDesk(db, classId, day(8));
   assert.deepEqual([desk.totalSavings, desk.expectedInterest, desk.nextSettle], [900, 45, { week: 2, date: "2026-12-31" }], "은행원: 저축 합계와 다음 정산 때 예상 이자");
-  assert.equal(JSON.stringify(desk).includes(a), false);
+  assert.deepEqual(desk.accounts.map((s) => [s.number, s.savings, s.interest]), [[1, 0, 0], [2, 900, 45]], "학생별 저축");
+  assert.equal(JSON.stringify(desk).includes(a), false, "학생 id는 싣지 않음");
+  assert.equal("cash" in desk.accounts[0], false, "현금은 싣지 않음");
   assert.deepEqual(await states(), ["early", "unpaid"]);
   assert.ok((await settle(db, teacher, 2, "2026-12-31")).ok);
   assert.equal((await settle(db, teacher, 2, "2026-12-31")).ok, false, "정산은 한 번만");

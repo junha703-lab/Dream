@@ -2,13 +2,13 @@
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 다른 학생의 이름·금액을 싣지 않는다.
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, workPhotos } from "../db/schema.ts";
-import { ECONOMY, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
+import { classrooms, competencyEvents, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, weeklySettlements, workPhotos } from "../db/schema.ts";
+import { ECONOMY, PROGRAM_WEEKS, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
 import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
 import { randomInt } from "node:crypto";
-import { koreanDate, nextSeatChange, schoolDate } from "../../odyssey/calendar.ts";
+import { koreanDate, nextSeatChange, schoolDate, weekDates } from "../../odyssey/calendar.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney } from "./money.ts";
 import { seatFeeHolders } from "./bills.ts";
@@ -449,6 +449,14 @@ export async function bankDesk(db: Db, classId: string, today: string) {
   // 어제까지의 합계 = 지금 합계 - 오늘 늘고 준 만큼
   const [moved] = await db.select({ net: sql<number>`coalesce(sum(${transactions.savingsDelta}), 0)::int` }).from(transactions).innerJoin(students, eq(students.id, transactions.studentId))
     .where(and(eq(students.classId, classId), eq(students.accountStatus, "active"), eq(students.tester, false), gte(transactions.createdAt, since)));
+  // 다음 정산: 아직 하지 않은 주 가운데 가장 가까운 것. 1주차(인턴)는 정산하지 않는다
+  const [[room], settled] = await Promise.all([
+    db.select({ startDate: classrooms.startDate }).from(classrooms).where(eq(classrooms.id, classId)),
+    db.select({ week: weeklySettlements.week }).from(weeklySettlements).where(eq(weeklySettlements.classId, classId)),
+  ]);
+  const done = new Set(settled.map((r) => r.week));
+  let nextSettle: { week: number; date: string } | null = null;
+  for (let week = ECONOMY.salaryStartsWeek; room?.startDate && !nextSettle && week <= PROGRAM_WEEKS; week += 1) if (!done.has(week)) nextSettle = { week, date: weekDates(room.startDate, week).payday };
   const pick = (kind: string) => todayRows.find((r) => r.kind === kind) ?? { n: 0, total: 0 };
   return {
     students: list.length,
@@ -457,6 +465,7 @@ export async function bankDesk(db: Db, classId: string, today: string) {
     changeFromYesterday: moved.net,
     expectedInterest: list.reduce((sum, s) => sum + weeklyInterest(s.savings), 0),
     interestRate: ECONOMY.weeklyInterestRate,
+    nextSettle,
     todaySaving: pick("saving"),
     todayWithdrawal: pick("withdrawal"),
   };

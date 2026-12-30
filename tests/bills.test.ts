@@ -125,12 +125,17 @@ test("정산: 미리 낸 학생은 빼고, 현금에서 먼저 모자란 만큼�
   assert.ok((await payBill(db, a, "rent", day(8))).ok);
   await applyMoney(db, { studentId: b, kind: "saving", cashDelta: -900, savingsDelta: 900 });
   const states = async () => { const m = await rentStates(db, classId, 2); return [m.get(a), m.get(b)]; };
+  const { bankDesk } = await import("../lib/server/services/life.ts");
+  const desk = await bankDesk(db, classId, day(8));
+  assert.deepEqual([desk.totalSavings, desk.expectedInterest, desk.nextSettle], [900, 45, { week: 2, date: "2026-12-31" }], "은행원: 저축 합계와 다음 정산 때 예상 이자");
+  assert.equal(JSON.stringify(desk).includes(a), false);
   assert.deepEqual(await states(), ["early", "unpaid"]);
   assert.ok((await settle(db, teacher, 2, "2026-12-31")).ok);
   assert.equal((await settle(db, teacher, 2, "2026-12-31")).ok, false, "정산은 한 번만");
   const [sa, sb] = [(await getStudent(db, a))!, (await getStudent(db, b))!];
   assert.deepEqual([sa.cash, sa.savings], [600, 0], "미리 낸 학생은 그대로");
   assert.deepEqual([sb.cash, sb.savings], [0, 630], "현금 100 + 저축 300, 남은 600의 이자 30");
+  assert.equal((await bankDesk(db, classId, "2026-12-31")).nextSettle?.week, 3, "정산하면 다음 주로");
   assert.deepEqual(await states(), ["early", "settled"]);
   assert.equal((await classTaxTotals(db, classId)).rent, 800, "저축에서 낸 몫도 모인 세금에 들어감");
 });

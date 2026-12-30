@@ -1514,3 +1514,8 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .bill-lack { font-weight: 700; color: #a4462f; }
 .rent-bill .rent-bill-icon { font-size: 46px; }
 .rent-bill h2 { font-size: 30px; }
+
+/* 은행원 창구: 저축 합계 → 예상 이자 → 이자가 붙은 합계 */
+.desk-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.desk-sum > div { padding: 14px 16px; border: 1.5px solid var(--line); border-radius: var(--r-inner); }
+.desk-sum > .is-interest { background: #f1faf4; border-color: #bfe3cd; }

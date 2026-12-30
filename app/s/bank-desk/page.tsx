@@ -5,6 +5,7 @@ import { requireFeature } from "@/lib/server/session.ts";
 import { bankDesk } from "@/lib/server/services/life.ts";
 import { LockedView } from "../../_components/locked-view.tsx";
 import { won } from "@/lib/odyssey/config.ts";
+import { koreanDate } from "@/lib/odyssey/calendar.ts";
 import { weeklyInterest } from "@/lib/odyssey/economy.ts";
 
 export default async function BankDeskPage() {
@@ -18,11 +19,17 @@ export default async function BankDeskPage() {
       <section className="card">
         <div className="card-title"><div><h2 className="page-lead">우리 반 은행 장부</h2>
           <p className="muted">친구 한 명 한 명의 돈은 비밀이에요. 은행원은 반 전체 합계를 보고 은행이 잘 돌아가는지 살펴요.</p></div></div>
-        <div className="grid-2">
-          <div><span className="muted">우리 반 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p>
+        <div className="desk-sum">
+          <div><span className="muted">🏦 우리 반 {desk.students}명의 저축 합계</span><p className="big-number">{won(desk.totalSavings)}</p>
             <strong>{desk.changeFromYesterday > 0 ? `📈 어제보다 ${won(desk.changeFromYesterday)} 늘었어요` : desk.changeFromYesterday < 0 ? `📉 어제보다 ${won(-desk.changeFromYesterday)} 줄었어요` : "어제와 같아요"}</strong></div>
-          <div><span className="muted">이번 주급날 예상 이자 합계 ({Math.round(desk.interestRate * 100)}%)</span><p className="big-number">{won(desk.expectedInterest)}</p></div>
+          {desk.nextSettle ? (
+            <>
+              <div className="is-interest"><span className="muted">📈 {koreanDate(desk.nextSettle.date)} 정산 때 예상 이자 ({Math.round(desk.interestRate * 100)}%)</span><p className="big-number">+{won(desk.expectedInterest)}</p></div>
+              <div><span className="muted">💰 이자가 붙으면</span><p className="big-number">{won(desk.totalSavings + desk.expectedInterest)}</p></div>
+            </>
+          ) : null}
         </div>
+        {desk.nextSettle ? <p className="muted" style={{ marginTop: 10 }}>지금 저축으로 셈한 예상이에요. 정산 전에 저축하거나 찾으면, 또 주거비가 저축에서 나가면 달라져요.</p> : null}
       </section>
       <div className="grid-2">
         <section className="card stack">

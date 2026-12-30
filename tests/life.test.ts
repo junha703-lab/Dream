@@ -350,5 +350,7 @@ test("공고 대상: 고른 학생에게만 보이고 그 학생만 맡으며, �
   assert.equal((await jobBoard(db, a, classId, day(2))).open.length, 0);
   const forB = (await jobBoard(db, b, classId, day(2))).open;
   assert.equal(forB.length, 1);
+  assert.equal(forB[0].job, drafts[0].jobTitle, "뽑은 공고는 직업 이름");
+  assert.equal(special.job, "알리고 표현하는 일", "직접 만든 공고는 직업 세계");
   for (const id of [b, c]) assert.ok((await applyPosting(db, id, forB[0].id, day(2))).ok);
 });

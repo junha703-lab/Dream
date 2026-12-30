@@ -37,7 +37,7 @@ export default async function JobsPage() {
             return (
               <article key={p.id} className="task-item">
                 <div className="row" style={{ justifyContent: "space-between" }}>
-                  <strong>{p.icon} {p.title}</strong>
+                  <strong>{p.icon} {p.title}{p.job ? <> <span className="job-tag">{p.job}</span></> : null}</strong>
                   <span className="row"><span className="money">{won(p.reward)}</span><span className={`pill ${status.pill}`}>{status.label}</span></span>
                 </div>
                 <p className="muted">{p.description}</p>
@@ -64,9 +64,9 @@ export default async function JobsPage() {
           <div className="posting-grid">
             {board.open.map((p) => (
               <article key={p.id} className="task-item">
-                <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="money">{won(p.reward)}</span></div>
+                <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}{p.job ? <> <span className="job-tag">{p.job}</span></> : null}</strong><span className="money">{won(p.reward)}</span></div>
                 <p className="muted">{p.description}</p>
-                <div className="row">{p.forMe ? <span className="pill pill--leaf">🎯 나에게 온 공고</span> : null}{worldName(p.worldKey) ? <span className="pill pill--sun">{worldName(p.worldKey)}</span> : null}{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
+                <div className="row">{p.forMe ? <span className="pill pill--leaf">🎯 나에게 온 공고</span> : null}{worldName(p.worldKey) && worldName(p.worldKey) !== p.job ? <span className="pill pill--sun">{worldName(p.worldKey)}</span> : null}{competencyNames(p.competencies).map((n) => <span key={n} className="pill">{n}</span>)}<span className="pill pill--gray">남은 자리 {p.left}/{p.capacity}</span></div>
                 <ActionForm action={postingAction}>
                   <input type="hidden" name="op" value="apply" />
                   <input type="hidden" name="postingId" value={p.id} />

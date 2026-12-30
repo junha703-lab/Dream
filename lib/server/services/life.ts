@@ -2,8 +2,9 @@
 // 학생 함수는 로그인한 학생 ID만, 교사 함수는 교사의 학급 ID만 받는다. 학생 화면에는 다른 학생의 이름·금액을 싣지 않는다.
 import { and, asc, count, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
-import { classrooms, competencyEvents, featureUnlocks, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, weeklySettlements, workPhotos } from "../db/schema.ts";
-import { ECONOMY, PROGRAM_WEEKS, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
+import { classrooms, competencyEvents, featureUnlocks, jobs, postingApplications, postings, seatRequests, seats, studentProgress, students, transactions, weeklySettlements, workPhotos } from "../db/schema.ts";
+import { TASKS } from "../../odyssey/tasks.ts";
+import { ECONOMY, JOB_WORLDS, PROGRAM_WEEKS, SEAT_KINDS, TEACHER_SEAT, isSeatKind, type SeatKind } from "../../odyssey/config.ts";
 import { checkApply, checkPosting, slotsLeft, type PostingInput } from "../../odyssey/life.ts";
 import { weeklyInterest } from "../../odyssey/economy.ts";
 import { layoutLabels, layoutOrder, shuffleSeating, type LayoutCell } from "../../odyssey/seat-layout.ts";
@@ -300,6 +301,13 @@ async function takenCounts(db: Db, postingIds: string[]) {
   return new Map(rows.map((r) => [r.postingId, r.n]));
 }
 
+/** 공고가 어떤 직업의 일인지: 직업별 업무에서 뽑은 공고는 그 직업, 직접 만든 공고는 고른 직업 세계 */
+async function postingJobLabel(db: Db): Promise<(p: { taskKey: string | null; worldKey: string | null }) => string | null> {
+  const title = new Map((await db.select({ code: jobs.code, title: jobs.title }).from(jobs)).map((j) => [j.code, j.title]));
+  const jobOf = new Map(TASKS.map((t) => [t.key, title.get(t.jobCode)]));
+  return (p) => (p.taskKey ? jobOf.get(p.taskKey) : undefined) ?? JOB_WORLDS.find((w) => w.key === p.worldKey)?.name ?? null;
+}
+
 /** 공고를 받을 학생을 고르는 칸에 쓰는 명단. open: 공고 메뉴가 열려 있는지 */
 export async function postingAudience(db: Db, classId: string) {
   const rows = await db.select({ id: students.id, number: students.studentNumber, name: students.displayName, locked: featureUnlocks.teacherLocked })
@@ -341,10 +349,11 @@ export async function classPostings(db: Db, classId: string, today: string) {
   const apps = list.length ? await db.select({ postingId: postingApplications.postingId, status: postingApplications.status, name: students.displayName, number: students.studentNumber, tester: students.tester })
     .from(postingApplications).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(inArray(postingApplications.postingId, list.map((p) => p.id))).orderBy(asc(students.studentNumber)) : [];
+  const jobLabel = await postingJobLabel(db);
   const names = new Map((await db.select({ id: students.id, name: students.displayName }).from(students).where(eq(students.classId, classId))).map((s) => [s.id, s.name]));
   return list.map((p) => {
     const mine = apps.filter((a) => a.postingId === p.id && a.status !== "cancelled");
-    return { ...p, today: isToday(p, today), day: postedDay(p), targetNames: (p.targets ?? []).flatMap((id) => names.get(id) ?? []), applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
+    return { ...p, today: isToday(p, today), day: postedDay(p), job: jobLabel(p), targetNames: (p.targets ?? []).flatMap((id) => names.get(id) ?? []), applicants: mine, left: slotsLeft(p.capacity, mine.filter((a) => !a.tester).length) };
   });
 }
 
@@ -355,8 +364,9 @@ export async function jobBoard(db: Db, studentId: string, classId: string, today
   const mine = (await db.select({ app: postingApplications, photoId: workPhotos.id }).from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id))
     .where(eq(postingApplications.studentId, studentId)).orderBy(desc(postingApplications.appliedAt))).map((r) => ({ ...r.app, photoId: r.photoId }));
   const byPosting = new Map(mine.map((a) => [a.postingId, a]));
+  const jobLabel = await postingJobLabel(db);
   const items = list.map((p) => ({
-    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies, forMe: Boolean(p.targets?.length),
+    id: p.id, title: p.title, description: p.description, icon: p.icon, reward: p.reward, capacity: p.capacity, worldKey: p.worldKey, competencies: p.competencies, forMe: Boolean(p.targets?.length), job: jobLabel(p),
     open: p.status === "open", left: slotsLeft(p.capacity, taken.get(p.id) ?? 0), application: byPosting.get(p.id) ?? null,
   }));
   return {
@@ -429,9 +439,11 @@ export async function submitApplication(db: Db, studentId: string, applicationId
 }
 
 export async function pendingApplications(db: Db, classId: string) {
-  return db.select({ id: postingApplications.id, studentName: students.displayName, studentNumber: students.studentNumber, title: postings.title, icon: postings.icon, reward: postings.reward, summary: postingApplications.summary, evidenceUrl: postingApplications.evidenceUrl, photoId: workPhotos.id, day: postingApplications.day })
+  const jobLabel = await postingJobLabel(db);
+  const rows = await db.select({ id: postingApplications.id, taskKey: postings.taskKey, worldKey: postings.worldKey, studentName: students.displayName, studentNumber: students.studentNumber, title: postings.title, icon: postings.icon, reward: postings.reward, summary: postingApplications.summary, evidenceUrl: postingApplications.evidenceUrl, photoId: workPhotos.id, day: postingApplications.day })
     .from(postingApplications).leftJoin(workPhotos, eq(workPhotos.applicationId, postingApplications.id)).innerJoin(postings, eq(postings.id, postingApplications.postingId)).innerJoin(students, eq(students.id, postingApplications.studentId))
     .where(and(eq(postings.classId, classId), eq(postingApplications.status, "submitted"))).orderBy(asc(postingApplications.submittedAt));
+  return rows.map((r) => ({ ...r, job: jobLabel(r) }));
 }
 
 /** 공고 업무 확인: 보수 지급, 공고 경험 +1, 역량. 돌려보내면 다시 수행 중으로 */

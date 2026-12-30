@@ -1531,3 +1531,6 @@ fieldset.shop-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .target-names label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: #fff; cursor: pointer; }
 .target-names label:has(input:checked) { border-color: #1f6e4c; font-weight: 700; }
 .target-names input { width: 18px; height: 18px; }
+
+/* 공고 제목 옆: 어떤 직업의 일인지 */
+.job-tag { display: inline-block; padding: 1px 9px; border-radius: 999px; background: var(--sea-soft, #e3f3fd); color: #17648f; font-size: 13px; font-weight: 700; vertical-align: 2px; white-space: nowrap; }

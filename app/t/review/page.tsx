@@ -52,7 +52,7 @@ export default async function ReviewPage() {
             <div key={app.id} className="review-item">
               <input type="checkbox" name="applicationId" value={app.id} defaultChecked aria-label={`${app.studentName} ${app.title} 고르기`} />
               <div>
-                <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}</strong> <span className="pill pill--gray">{dayLabel(app.day)}</span> <span className="money">{won(app.reward)}</span>
+                <strong>{app.studentNumber}. {app.studentName} · {app.icon} {app.title}{app.job ? <> <span className="job-tag">{app.job}</span></> : null}</strong> <span className="pill pill--gray">{dayLabel(app.day)}</span> <span className="money">{won(app.reward)}</span>
                 <div className="record-row">{app.photoId ? <PhotoThumb id={app.photoId} large /> : null}<p>{app.summary}</p></div>
                 {app.evidenceUrl ? <p className="muted"><a href={app.evidenceUrl} target="_blank" rel="noopener noreferrer">결과물 열기</a></p> : null}
               </div>

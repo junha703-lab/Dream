@@ -31,7 +31,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
             {opened.map((p) => (
               <li key={p.id} className={p.left ? "" : "is-full"}>
                 <span className="slot-icon" aria-hidden="true">{p.icon}</span>
-                <span className="slot-name"><strong>{p.title}</strong>{p.targetNames.length ? <small>🎯 {p.targetNames.join(", ")}에게만</small> : null}<small>{p.applicants.length ? p.applicants.map((a) => a.tester ? `${a.name} 🧪` : a.name).join(", ") : "아직 맡은 사람이 없어요"}</small></span>
+                <span className="slot-name"><strong>{p.title}{p.job ? <> <span className="job-tag">{p.job}</span></> : null}</strong>{p.targetNames.length ? <small>🎯 {p.targetNames.join(", ")}에게만</small> : null}<small>{p.applicants.length ? p.applicants.map((a) => a.tester ? `${a.name} 🧪` : a.name).join(", ") : "아직 맡은 사람이 없어요"}</small></span>
                 <span className="slot-dots" aria-hidden="true">{Array.from({ length: p.capacity }, (_, i) => <i key={i} className={i < p.capacity - p.left ? "on" : ""} />)}</span>
                 <b className="slot-count">{p.left ? `${p.left}자리` : "다 참"}</b>
               </li>
@@ -52,7 +52,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
                 {board.drafts.map((d) => (
                   <label key={d.key} className="task-item draft" aria-label={`${d.title} 보내기`}>
                     <input type="checkbox" name="task" value={d.key} defaultChecked={!board.sentToday} />
-                    <span><small className="muted">{d.jobIcon} {d.jobTitle} · {d.capacity}명</small><strong>{d.icon} {d.title}</strong><span className="muted">{d.description}</span></span>
+                    <span><strong>{d.icon} {d.title} <span className="job-tag">{d.jobTitle}</span></strong><small className="muted">{d.capacity}명</small><span className="muted">{d.description}</span></span>
                   </label>
                 ))}
               </div>
@@ -132,10 +132,10 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
         {current.length ? current.map((p) => (
           <article key={p.id} className="task-item">
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <strong>{p.icon} {p.title} <span className={`pill ${p.status === "open" ? "pill--leaf" : "pill--gray"}`}>{p.status === "open" ? "모집 중" : "마감"}</span></strong>
+              <strong>{p.icon} {p.title}{p.job ? <> <span className="job-tag">{p.job}</span></> : null} <span className={`pill ${p.status === "open" ? "pill--leaf" : "pill--gray"}`}>{p.status === "open" ? "모집 중" : "마감"}</span></strong>
               <span className="row"><span className="money">{won(p.reward)}</span><span className="pill pill--gray">{p.applicants.length}/{p.capacity}명</span></span>
             </div>
-            <p className="muted">{p.description}{worldName(p.worldKey) ? ` · ${worldName(p.worldKey)}` : ""}</p>
+            <p className="muted">{p.description}{worldName(p.worldKey) && worldName(p.worldKey) !== p.job ? ` · ${worldName(p.worldKey)}` : ""}</p>
             {p.targetNames.length ? <span className="pill pill--sun">🎯 {p.targetNames.join(", ")}</span> : null}
             {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {APP_LABEL[a.status] ?? a.status}</span>)}</div> : null}
             <ActionForm action={postingStatusAction} inline>
@@ -152,7 +152,7 @@ export default async function TeacherJobsPage({ searchParams }: { searchParams: 
             <div className="stack" style={{ marginTop: 12 }}>
               {past.map((p) => (
                 <article key={p.id} className="task-item">
-                  <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}</strong><span className="pill pill--gray">{koreanDate(p.day)}</span></div>
+                  <div className="row" style={{ justifyContent: "space-between" }}><strong>{p.icon} {p.title}{p.job ? <> <span className="job-tag">{p.job}</span></> : null}</strong><span className="pill pill--gray">{koreanDate(p.day)}</span></div>
                   {p.targetNames.length ? <span className="pill pill--sun">🎯 {p.targetNames.join(", ")}</span> : null}
                   {p.applicants.length ? <div className="row">{p.applicants.map((a) => <span key={`${a.number}-${a.name}`} className="pill">{a.number}. {a.name} · {a.status === "working" ? "끝내지 못함" : APP_LABEL[a.status] ?? a.status}</span>)}</div> : <small className="muted">맡은 학생 없음</small>}
                   {p.worldKey && !templates.some((t) => t.title === p.title) ? <ActionForm action={templateAction} inline><input type="hidden" name="id" value={p.id} /><button className="btn btn--ghost btn--small" name="op" value="save">템플릿으로 저장</button></ActionForm> : null}

@@ -98,9 +98,7 @@ test("자리: 신청 → 승인 → 2주차 정산에서 주거비, 자리 없�
   assert.ok((await assignSeat(db, classId, basic1.id, b)).ok, "교사가 바로 배정");
 
   for (const id of ids) await confirmTask(db, teacher, id, 1);
-  const week1 = await settle(db, teacher, 1, day(5));
-  assert.ok(week1.ok);
-  assert.equal((await classSeats(db, classId)).find((s) => s.id === window1.id)?.occupantId, null, "정산 때는 자리를 옮기지 않음");
+  assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "1주차는 정산하지 않음");
   const { changeSeats } = await import("../lib/server/services/life.ts");
   const START = day(1);
   for (const n of [5, 8, 14, 16, 22, 36, 50]) assert.equal((await changeSeats(db, classId, START, day(n))).ok, false, `${n}일째는 바꾸는 날이 아님`);

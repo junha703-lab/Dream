@@ -8,7 +8,7 @@ import { classrooms, students } from "../lib/server/db/schema.ts";
 import { addDays, isSchoolDay } from "../lib/odyssey/calendar.ts";
 import { POSTING_TEMPLATES } from "../lib/odyssey/config.ts";
 import { CLASSROOM_PRESET } from "../lib/odyssey/seat-layout.ts";
-import { createClassWithTeacher, insertStudent, pendingSubmissions, reviewSubmission, settle } from "../lib/server/services/teacher.ts";
+import { createClassWithTeacher, insertStudent, pendingSubmissions, reviewSubmission } from "../lib/server/services/teacher.ts";
 import { chooseJob, finishOnboarding, saveMoney, submitTask, tasksForJob } from "../lib/server/services/student.ts";
 import { checkIn } from "../lib/server/services/attendance.ts";
 import { createPosting, randomSeating, replaceSeatsWithLayout } from "../lib/server/services/life.ts";
@@ -45,7 +45,6 @@ for (let n = 1; n <= 5; n += 1) {
   for (const p of await pendingSubmissions(db, classId)) must(await reviewSubmission(db, teacher, p.id, "confirm", "", date), "확인");
 }
 for (const id of ids) must(await saveMoney(db, id, 100, last), "저축");
-must(await settle(db, teacher, 1, last), "1주차 정산");
 for (const t of POSTING_TEMPLATES.slice(0, 4)) must(await createPosting(db, teacher, { ...t, competencies: { ...t.competencies } }, last), "공고");
 console.log(`연습 반(602)을 만들었어요. 1주차 마지막 등교일: ${last}`);
 process.exit(0);

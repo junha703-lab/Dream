@@ -257,12 +257,12 @@ const FLAG_MESSAGE: Record<"no_task" | "rent_shortage" | "no_seat", (name: strin
   no_seat: (name, week) => `${name}: ${week}주차에 배정된 자리가 없어 주거비를 받지 않았어요. 자리를 정해 주세요.`,
 };
 
-/** 정산할 수 있는 주차: 그 주 주급날(마지막 등교일)이 되었고 아직 정산하지 않은 주 */
+/** 정산할 수 있는 주차: 그 주 주급날(마지막 등교일)이 되었고 아직 정산하지 않은 주. 1주차는 인턴 주간이라 정산하지 않는다 */
 export async function settleableWeeks(db: Db, classId: string, startDate: string | null, today: string): Promise<number[]> {
   if (!startDate) return [];
   const done = new Set((await db.select({ week: weeklySettlements.week }).from(weeklySettlements).where(eq(weeklySettlements.classId, classId))).map((r) => r.week));
   const weeks: number[] = [];
-  for (let week = 1; week <= PROGRAM_WEEKS; week += 1) if (weekDates(startDate, week).payday <= today && !done.has(week)) weeks.push(week);
+  for (let week = ECONOMY.salaryStartsWeek; week <= PROGRAM_WEEKS; week += 1) if (weekDates(startDate, week).payday <= today && !done.has(week)) weeks.push(week);
   return weeks;
 }
 

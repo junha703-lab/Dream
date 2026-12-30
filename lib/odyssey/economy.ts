@@ -47,7 +47,7 @@ export type SettlementResult = {
 };
 
 /**
- * 주급날 정산: 주급(2주차부터, 그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자. 1주차는 인턴 주간.
+ * 주급날 정산: 주급(2주차부터, 그 주 기본업무 확인 1회 이상) → 주거비(2주차부터) → 저축 이자. 1주차는 인턴 주간이라 주급도 이자도 없다.
  * 주거비는 현금에서 먼저 내고 모자란 만큼만 저축에서 낸다. 둘을 합쳐도 모자라면 받지 않고 교사 확인 목록에 올린다.
  */
 export function settleWeek(input: SettlementInput): SettlementResult {
@@ -63,6 +63,6 @@ export function settleWeek(input: SettlementInput): SettlementResult {
   if (input.week >= ECONOMY.rentStartsWeek && input.rent > 0) {
     if (cash + savings >= input.rent) { rent = input.rent; rentFromSavings = Math.max(0, rent - cash); cash -= rent - rentFromSavings; savings -= rentFromSavings; } else flags.push("rent_shortage");
   }
-  const interest = weeklyInterest(savings);
+  const interest = intern ? 0 : weeklyInterest(savings);
   return { salary, rent, rentFromSavings, interest, cashAfter: cash, savingsAfter: savings + interest, flags };
 }

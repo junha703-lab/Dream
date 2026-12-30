@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { openPglite, type Db } from "../lib/server/db/client.ts";
 import { credentials, students, transactions } from "../lib/server/db/schema.ts";
 import { changeStudentPin, loginStudent, loginTeacher, sessionUser, endSession, MAX_FAILED } from "../lib/server/services/auth.ts";
-import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
+import { bulkCreateStudents, createClassWithTeacher, resetStudentPin, reviewSubmission, setFeature, setStudentStatus, changeStudentJob, setStageOverride, settle, settleableWeeks, pendingSubmissions, roster } from "../lib/server/services/teacher.ts";
 import { randomSeating, replaceSeatsWithLayout } from "../lib/server/services/life.ts";
 import { CLASSROOM_PRESET } from "../lib/odyssey/seat-layout.ts";
 import { applyMoney } from "../lib/server/services/money.ts";
@@ -163,14 +163,13 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   const [p] = await pendingSubmissions(db, classId);
   await reviewSubmission(db, teacher, p.id, "confirm", "", day(1));
 
-  assert.equal((await settle(db, teacher, 1, day(4))).ok, false, "주급날 전에는 정산 불가");
-  const intern = await settle(db, teacher, 1, day(5));
-  assert.ok(intern.ok && intern.paid === 0 && intern.flagged === 0, "1주차는 인턴 주간: 주급도, 업무 없음 표시도 없음");
+  assert.equal((await settle(db, teacher, 1, day(5))).ok, false, "1주차는 인턴 주간이라 정산하지 않음");
   assert.equal((await getStudent(db, a))?.cash, 0);
 
   await submitTask(db, a, { taskKey: task.key, summary: "학급 뉴스를 또 썼어요" }, day(8));
   const [p2] = await pendingSubmissions(db, classId);
   await reviewSubmission(db, teacher, p2.id, "confirm", "", day(8));
+  assert.equal((await settle(db, teacher, 2, day(9))).ok, false, "주급날 전에는 정산 불가");
   const r = await settle(db, teacher, 2, day(12));
   assert.ok(r.ok);
   assert.equal(r.paid, 1); assert.equal(r.flagged, 1);
@@ -180,7 +179,7 @@ test("금요일 정산: 주급·이자는 한 번만, 업무가 없으면 교사
   assert.equal(s.savings, 0);
 });
 
-test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자만 적립된다", async () => {
+test("1주차는 정산에서 빠진다: 업무·자리·저축이 있어도 주급·주거비·이자가 없고, 2주차부터 정산한다", async () => {
   const { db, classId, teacher } = await setup();
   const created = await bulkCreateStudents(db, classId, [{ name: "김민준", number: 1 }, { name: "박서윤", number: 2 }]);
   assert.ok(created.ok);
@@ -195,12 +194,13 @@ test("1주차 정산: 업무를 확인받고 자리가 있어도 저축 이자�
   await applyMoney(db, { studentId: a, kind: "adjustment", cashDelta: 500, savingsDelta: 500, memo: "준비", idempotencyKey: "seed:a" });
   await applyMoney(db, { studentId: b, kind: "adjustment", cashDelta: 500, memo: "준비", idempotencyKey: "seed:b" });
 
-  const r = await settle(db, teacher, 1, day(5));
-  assert.ok(r.ok && r.paid === 0 && r.flagged === 0);
+  assert.deepEqual(await settleableWeeks(db, classId, START, day(5)), []);
+  assert.equal((await settle(db, teacher, 1, day(5))).ok, false);
   const rows = (await db.select().from(transactions)).filter((t) => !t.idempotencyKey?.startsWith("seed:"));
-  assert.deepEqual(rows.map((t) => [t.studentId, t.kind, t.cashDelta, t.savingsDelta]), [[a, "interest", 0, 25]], "저축한 학생의 이자 한 건뿐");
+  assert.deepEqual(rows.map((t) => [t.studentId, t.kind, t.cashDelta, t.savingsDelta]), [], "아무 돈도 움직이지 않음");
   assert.equal((await getStudent(db, a))?.cash, 500);
   assert.equal((await getStudent(db, b))?.cash, 500);
+  assert.deepEqual(await settleableWeeks(db, classId, START, day(12)), [2]);
 });
 
 test("교사 예외: 성장단계 조정은 학생 화면 값에도 반영, 직업을 비우면 직업 고르기부터 다시", async () => {

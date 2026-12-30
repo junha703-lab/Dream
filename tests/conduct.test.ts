@@ -76,7 +76,7 @@ test("선생님 옆자리: 원래 자리는 비워 두고 지키다가 주급날
   assert.equal((await seat("교탁 옆")).occupantId, a, "무작위 배치에서도 옆자리 학생은 그대로");
   assert.equal((await seat("1")).occupantId, null, "비워 둔 자리에 다른 친구가 앉지 않음");
 
-  assert.ok((await settle(db, teacher, 1, day(5))).ok);
+  assert.ok((await settle(db, teacher, 2, day(12))).ok);
   assert.equal((await seat("1")).occupantId, a, "주급날 정산에서 원래 자리로");
   assert.equal((await seat("교탁 옆")).occupantId, null);
   assert.equal(await myTimeout(db, a), null);

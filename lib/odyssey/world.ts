@@ -244,6 +244,14 @@ export function checkDonation(amount: number, cash: number): Check {
   return { ok: true };
 }
 
+/** 선생님이 기금에 넣거나 뺄 금액. 100꿈 단위, 넣은 돈은 모두 합쳐 목표 최대 금액까지 */
+export function checkTeacherFund(amount: number, given: number, take: boolean): Check {
+  if (!Number.isInteger(amount) || amount < DONATION.targetUnit || amount % DONATION.targetUnit) return { ok: false, message: `금액은 ${DONATION.targetUnit}꿈 단위로 적어 주세요.` };
+  if (take && amount > given) return { ok: false, message: `선생님이 넣은 ${given.toLocaleString("ko-KR")}꿈까지만 뺄 수 있어요.` };
+  if (!take && given + amount > DONATION.maxTarget) return { ok: false, message: `선생님은 모두 합쳐 ${DONATION.maxTarget.toLocaleString("ko-KR")}꿈까지 넣을 수 있어요.` };
+  return { ok: true };
+}
+
 /** 목표 금액을 채우고, 사용 중인 모든 학생이 정한 횟수만큼 참여하면 달성 */
 export function goalReached(input: { target: number; total: number; minDonations: number; countsPerActiveStudent: number[] }): boolean {
   return input.total >= input.target && input.countsPerActiveStudent.length > 0 && input.countsPerActiveStudent.every((n) => n >= input.minDonations);

@@ -33,6 +33,7 @@ export default async function CommunityPage() {
         {active ? (
           <>
             <GoalProgress total={goal.total} target={goal.targetAmount} joined={goal.joined} members={goal.members} minDonations={goal.minDonations} />
+            {goal.teacherAmount ? <p>🧑‍🏫 선생님도 <strong className="money">{won(goal.teacherAmount)}</strong> 보탰어요.</p> : null}
             <p className="muted">목표 금액을 모으고, 우리 반 모두가 {goal.minDonations}번 이상 참여하면 이뤄져요. 많이 내는 것보다 함께하는 것이 중요해요.</p>
           </>
         ) : <p className="notice notice--ok">🎉 우리 반이 함께 {won(goal.total)}을 모아 목표를 이뤘어요! 다음 목표가 정해지면 여기에 나와요.</p>}

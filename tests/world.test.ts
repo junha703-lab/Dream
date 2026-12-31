@@ -11,7 +11,7 @@ import { chooseJob, finishOnboarding, getStudent, saveMoney, withdrawMoney } fro
 import { applyMoney } from "../lib/server/services/money.ts";
 import { markLevelSeen, openFeatures, syncUnlocks, unlockRows } from "../lib/server/services/progress.ts";
 import { myBadges } from "../lib/server/services/growth.ts";
-import { buyRoomItem, communityView, currentGoal, donate, finishGoal, goalParticipation, myRoom, pastGoals, saveGoal, toggleRoomItem, updateAvatar } from "../lib/server/services/world.ts";
+import { buyRoomItem, communityView, currentGoal, donate, finishGoal, goalParticipation, myRoom, pastGoals, saveGoal, teacherFund, toggleRoomItem, updateAvatar } from "../lib/server/services/world.ts";
 
 test("마이룸 소품: 레벨과 구매, 자리마다 하나, 기본 소품으로 돌아가기", () => {
   const none = new Set<string>();
@@ -173,6 +173,27 @@ test("마지막 참여로 목표가 바로 이뤄진다", async () => {
   const last = await donate(db, ids[1], goal.id, 500, day(24));
   assert.ok(first.ok && !first.achieved);
   assert.ok(last.ok && last.achieved);
+});
+
+test("선생님이 기금에 넣은 돈은 금액에만 더해지고, 이루기 전에는 뺄 수 있다", async () => {
+  const { db, classId, ids } = await setup(2);
+  for (const id of ids) { await pay(db, id, 1000); await syncUnlocks(db, id, 24); }
+  assert.ok((await saveGoal(db, classId, { title: "보드게임", description: "보드게임을 함께 해요", target: 1000, minDonations: 1 })).ok);
+  const goal = (await currentGoal(db, classId))!;
+  const give = (n: number, take = false, cls = classId) => teacherFund(db, cls, goal.id, n, take);
+  assert.equal((await give(500, false, crypto.randomUUID())).ok, false, "다른 반 기금에는 못 넣음");
+  for (const bad of [0, -100, 150, 0.5, Number.NaN, 100_100]) assert.equal((await give(bad)).ok, false, String(bad));
+  assert.deepEqual(await give(1000), { ok: true, achieved: false }, "금액이 차도 모두 참여해야 이룸");
+  const now = (await currentGoal(db, classId))!;
+  assert.deepEqual([now.total, now.teacherAmount, now.joined], [1000, 1000, 0]);
+  assert.equal((await give(1100, true)).ok, false, "넣은 것보다 많이 뺄 수 없음");
+  assert.ok((await give(300, true)).ok);
+  assert.equal((await currentGoal(db, classId))!.total, 700);
+  for (const id of ids) await donate(db, id, goal.id, 100, day(24));
+  assert.equal((await currentGoal(db, classId))!.status, "active");
+  assert.deepEqual(await give(300), { ok: true, achieved: true }, "모두 참여한 뒤 선생님 돈으로 금액이 차면 이룸");
+  assert.equal((await give(100)).ok, false, "이룬 목표에는 더 못 넣음");
+  assert.equal((await give(100, true)).ok, false, "이룬 목표에서는 못 뺌");
 });
 
 test("캐릭터 소품·배경은 성장단계마다 새로 열린다", async () => {

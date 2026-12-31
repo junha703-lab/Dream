@@ -5,7 +5,7 @@ import { DONATION } from "@/lib/odyssey/world.ts";
 import { won } from "@/lib/odyssey/config.ts";
 import { ActionForm } from "../../_components/action-form.tsx";
 import { GoalProgress } from "../../_components/goal-progress.tsx";
-import { finishGoalAction, saveGoalAction } from "../../actions.ts";
+import { finishGoalAction, saveGoalAction, teacherFundAction } from "../../actions.ts";
 import { Icon } from "../../_components/icon.tsx";
 
 export default async function TeacherCommunityPage() {
@@ -30,6 +30,20 @@ export default async function TeacherCommunityPage() {
           </>
         ) : null}
       </section>
+      {active ? (
+        <section className="card stack">
+          <div><span className="eyebrow">선생님이 보태기</span><h2 style={{ fontSize: 19 }}>지금까지 {won(active.teacherAmount)} 넣었어요</h2>
+            <p className="muted">금액에만 더해지고, 학생 참여 횟수에는 들어가지 않아요. 학생 화면에도 선생님이 보탠 금액이 보여요.</p></div>
+          <ActionForm action={teacherFundAction} className="stack">
+            <input type="hidden" name="goalId" value={active.id} />
+            <label className="field" style={{ maxWidth: 200 }}><span>금액(꿈)</span><input className="input" type="number" name="amount" min={DONATION.targetUnit} max={DONATION.maxTarget} step={DONATION.targetUnit} required defaultValue={500} /></label>
+            <div className="row">
+              <button className="btn" name="op" value="give">기금에 넣기</button>
+              {active.teacherAmount ? <button className="btn btn--ghost" name="op" value="take">잘못 넣은 돈 빼기</button> : null}
+            </div>
+          </ActionForm>
+        </section>
+      ) : null}
       <div className="grid-2">
         <section className="card stack">
           <div><span className="eyebrow">{active ? "목표 고치기" : "새 목표"}</span><h2 style={{ fontSize: 19 }}>{active ? "모은 기금은 그대로 이어져요" : "무엇을 함께 해 볼까요?"}</h2></div>

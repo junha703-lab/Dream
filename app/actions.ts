@@ -8,7 +8,7 @@ import { changeMyJob, chooseJob, finishOnboarding, saveMoney, submitTask, withdr
 import { markLevelSeen, markUnlocksSeen, openFeatures, unlockRows } from "@/lib/server/services/progress.ts";
 import { deleteTemplate, openFromTemplate, reviewAsFriend, savePostingAsTemplate, saveReflection, saveTemplate, setSalaries } from "@/lib/server/services/journey.ts";
 import { markBadgesSeen, setDisplayedBadge } from "@/lib/server/services/growth.ts";
-import { buyRoomItem, donate, finishGoal, saveGoal, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
+import { buyRoomItem, donate, finishGoal, saveGoal, teacherFund, toggleRoomItem, updateAvatar } from "@/lib/server/services/world.ts";
 import {
   bulkCreateStudents, changeStudentJob, deleteStudent, resetStudentPin, resolveFlag, resolveFlagsOfKind, reviewSubmission, setClassName, setFeature, setTester,
   setStageOverride, setStartDate, setStudentStatus, settle, type IssuedPin,
@@ -241,6 +241,17 @@ export async function saveGoalAction(_prev: FormState, form: FormData): Promise<
   if (!result.ok) return { ok: false, message: result.message };
   revalidatePath("/t", "layout");
   return { ok: true, message: result.achieved ? "저장했어요. 조건이 모두 채워져 목표를 이뤘어요!" : result.created ? "우리 반 목표를 정했어요." : "목표를 고쳤어요." };
+}
+
+export async function teacherFundAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const { db, teacher } = await requireTeacher();
+  const amount = Number(text(form, "amount"));
+  const take = text(form, "op") === "take";
+  const result = await teacherFund(db, teacher.classId, text(form, "goalId"), amount, take);
+  if (!result.ok) return { ok: false, message: result.message };
+  revalidatePath("/t", "layout");
+  revalidatePath("/s", "layout");
+  return { ok: true, message: result.achieved ? "우리 반 목표를 이뤘어요! 🎉" : `${amount.toLocaleString("ko-KR")}꿈을 ${take ? "뺐어요" : "기금에 넣었어요"}.` };
 }
 
 export async function finishGoalAction(_prev: FormState, form: FormData): Promise<FormState> {

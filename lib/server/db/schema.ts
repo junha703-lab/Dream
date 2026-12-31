@@ -141,6 +141,8 @@ export const communityGoals = odyssey.table("community_goals", {
   targetAmount: integer("target_amount").notNull(),
   /** 모든 학생이 이 횟수만큼 참여해야 달성 */
   minDonations: integer("min_donations_per_student").notNull().default(2),
+  /** 선생님이 보탠 금액. 목표 금액에만 더하고 참여 횟수에는 넣지 않는다 */
+  teacherAmount: integer("teacher_amount").notNull().default(0),
   /** active | achieved */
   status: text("status").notNull().default("active"),
   achievedAt: timestamp("achieved_at", { withTimezone: true }),

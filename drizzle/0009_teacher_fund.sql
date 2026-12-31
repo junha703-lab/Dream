@@ -1,0 +1,1 @@
+ALTER TABLE "odyssey"."community_goals" ADD COLUMN "teacher_amount" integer DEFAULT 0 NOT NULL;

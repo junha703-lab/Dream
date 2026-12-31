@@ -3,7 +3,7 @@
 import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client.ts";
 import { communityGoals, donations, studentProgress, studentRoom, students, teacherFlags, transactions } from "../db/schema.ts";
-import { checkDonation, checkEquip, checkGoal, checkRoomBuy, goalReached, isBackground, isBasicRoomItem, checkLookStage, normalizeLook, ROOM_ITEMS, roomItem, roomItemOpen, roomLook, type GoalInput } from "../../odyssey/world.ts";
+import { checkDonation, checkEquip, checkGoal, checkRoomBuy, checkTeacherFund, goalReached, isBackground, isBasicRoomItem, checkLookStage, normalizeLook, ROOM_ITEMS, roomItem, roomItemOpen, roomLook, type GoalInput } from "../../odyssey/world.ts";
 import type { FeatureKey } from "../../odyssey/config.ts";
 import { classVoyage, openFeatures, syncUnlocks, unlockRows } from "./progress.ts";
 import { applyMoney, MoneyError } from "./money.ts";
@@ -107,7 +107,9 @@ async function goalTotal(db: Db, goalId: string): Promise<number> {
   // 생활 규칙 과태료도 목표 금액에 더한다(참여 횟수에는 넣지 않는다)
   const [fines] = await db.select({ total: sql<number>`coalesce(sum(-${transactions.cashDelta}), 0)::int` }).from(transactions)
     .where(and(eq(transactions.kind, "fine"), like(transactions.idempotencyKey, `fine:${goalId}:%`)));
-  return (row?.total ?? 0) + (fines?.total ?? 0);
+  // 선생님이 보탠 돈도 금액에만 더한다
+  const [goal] = await db.select({ teacher: communityGoals.teacherAmount }).from(communityGoals).where(eq(communityGoals.id, goalId));
+  return (row?.total ?? 0) + (fines?.total ?? 0) + (goal?.teacher ?? 0);
 }
 
 /** 진행 중인 목표. 없으면 가장 최근에 이룬 목표 */
@@ -172,6 +174,19 @@ export async function donate(db: Db, studentId: string, goalId: string, amount: 
   }
   if (result.ok) await syncUnlocks(db, studentId, (await classVoyage(db, student.classId, today)).day);
   return result;
+}
+
+/** 교사: 기금에 돈을 넣는다. 잘못 넣은 돈은 목표를 이루기 전까지 뺄 수 있다(take) */
+export async function teacherFund(db: Db, classId: string, goalId: string, amount: number, take: boolean): Promise<Result<{ achieved: boolean }>> {
+  return db.transaction(async (raw) => {
+    const tx = raw as unknown as Db;
+    const [goal] = await tx.select().from(communityGoals).where(and(eq(communityGoals.id, goalId), eq(communityGoals.classId, classId))).for("update");
+    if (!goal || goal.status !== "active") return { ok: false, message: "지금은 모으고 있는 목표가 아니에요." } as const;
+    const check = checkTeacherFund(amount, goal.teacherAmount, take);
+    if (!check.ok) return check;
+    await tx.update(communityGoals).set({ teacherAmount: goal.teacherAmount + (take ? -amount : amount) }).where(eq(communityGoals.id, goal.id));
+    return { ok: true, achieved: await refreshGoal(tx, classId) } as const;
+  });
 }
 
 /** 교사: 진행 중인 목표가 있으면 고치고, 없으면 새로 만든다. 모은 돈은 그대로 이어진다 */
